@@ -32,8 +32,11 @@ POSIX-oriented (`lsof`, `bash launch.sh`), and the desktop work starts on top of
   Do not add analytics or crash reporting or any outbound reporting.
 - Never commit user data. `runs.jsonl` is private and git-ignored. It holds prompts, inputs and outputs.
   Do not commit it, and do not paste its contents into a PR, issue, or doc.
-- Do not bundle or redistribute model weights. Students bring their own MiniMax H3 weights. Never
-  download or commit weights, and never add a link to a weights mirror.
+- Do not bundle or redistribute model weights. The repo, releases and installers stay weight-free.
+  The setup wizard may fetch weights at runtime, on the student's explicit request, from official
+  upstream repositories only (for example Comfy-Org, MiniMax and Black Forest Labs on Hugging Face),
+  and only onto the student's own machine. Never commit weights. Never add a link to a weights
+  mirror: an official source is the owner's own repo, not a copy.
 - Preserve vendored files. `docs/prompt-guide-t2i.md` and `docs/prompt-guide-edit.md` are vendored
   verbatim (MIT © MiniMax). Keep their provenance headers. Do not rewrite or relicense them.
   Everything else is Apache-2.0 (see `LICENSE`).
