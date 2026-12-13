@@ -1270,8 +1270,35 @@ async function heartbeat() {
 }
 
 /* ───────── wiring ───────── */
+/* Sliding glass pill behind the active segment of every segmented control
+   (mode tabs, gallery filters, radio segs). Purely visual: it follows the
+   .on / :checked state app.js already manages. */
+function initSegIndicators() {
+  const tracks = () => $$('nav.tabs, .seg-track, .seg');
+  const place = (t) => {
+    let ind = t.querySelector('.seg-ind');
+    if (!ind) {
+      ind = document.createElement('i');
+      ind.className = 'seg-ind'; ind.setAttribute('aria-hidden', 'true');
+      t.append(ind); t.classList.add('has-ind');
+    }
+    const a = t.querySelector('button.on, .fbtn.on, input:checked + span');
+    if (!a || !a.offsetWidth) { ind.style.opacity = '0'; return; }
+    ind.style.opacity = '1';
+    ind.style.left = a.offsetLeft + 'px';
+    ind.style.width = a.offsetWidth + 'px';
+    ind.style.top = a.offsetTop + 'px';
+    ind.style.height = a.offsetHeight + 'px';
+    requestAnimationFrame(() => ind.classList.add('in'));   // animate only after first paint
+  };
+  const placeAll = () => tracks().forEach(place);
+  placeAll();
+  document.addEventListener('click', placeAll, true);
+  addEventListener('resize', placeAll);
+}
 function init() {
   $$('[data-key]').forEach(k => { k.textContent = KEY_MOD; });
+  initSegIndicators();
   S.runs = load('runs', []).map(r => (r.status === 'queued' || r.status === 'running') ? r : r);
   S.runs.forEach(r => { S.byId[r.id] = r; });
   const as = load('assets', null);
