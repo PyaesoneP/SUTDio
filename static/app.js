@@ -1310,6 +1310,13 @@ function initSegIndicators() {
     ro.observe(t);
     t.querySelectorAll('button, .fbtn, label > span').forEach(el => ro.observe(el));
   });
+  // Builder pickers are rebuilt each refresh, so watch radios globally:
+  // any radio click (or keyboard choice) moves its pill on that same click,
+  // even when the handler never runs refresh().
+  addEventListener('change', e => {
+    const t = e.target;
+    if (t instanceof HTMLInputElement && t.type === 'radio') placeAllSegs();
+  }, true);
   addEventListener('resize', placeAllSegs);
   placeAllSegs();
 }
