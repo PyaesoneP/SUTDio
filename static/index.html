@@ -41,22 +41,24 @@
 <header class="top">
   <div class="top-bar">
     <div class="brand"><img class="lockup lockup-light" src="/static/lockup-light.svg" alt="SUTDio logo" height="30" width="107"><img class="lockup lockup-dark" src="/static/lockup-dark.svg" alt="SUTDio logo" height="30" width="107"><small>MiniMax H3 · ComfyUI</small></div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Generation modes">
+      <button data-mode="t2i" class="on" role="tab" aria-selected="true" tabindex="0"><svg class="i tab-ic"><use href="#i-image"/></svg>Text → Image</button>
+      <button data-mode="i2i" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-send"/></svg>Image → Image</button>
+      <button data-mode="multi" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-layers"/></svg>Multi-image → Image</button>
+      <button data-mode="video" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-film"/></svg>Video</button>
+    </nav>
     <div class="status">
-    <span id="conn" class="dot off" title="ComfyUI connection"></span>
-    <span id="connText">offline</span>
-    <span id="vram" class="muted"></span>
-    <button id="startComfy" class="ghost hidden">Start ComfyUI</button>
-    <button id="stopComfy" class="ghost hidden" title="Stop the ComfyUI server (running jobs will be cancelled)">Stop ComfyUI</button>
-    <button id="freeMem" class="ghost" title="Unload models and free VRAM">Free VRAM</button>
-    <button id="themeBtn" class="icon-btn" title="Theme: system" aria-label="Switch theme"><svg class="i"><use href="#i-monitor"/></svg></button>
+      <span class="status-pill">
+        <span id="conn" class="dot off" title="ComfyUI connection"></span>
+        <span id="connText">offline</span>
+        <span id="vram" class="muted"></span>
+      </span>
+      <button id="startComfy" class="ghost hidden">Start ComfyUI</button>
+      <button id="stopComfy" class="ghost hidden" title="Stop the ComfyUI server (running jobs will be cancelled)">Stop ComfyUI</button>
+      <button id="freeMem" class="ghost" title="Unload models and free VRAM">Free VRAM</button>
+      <button id="themeBtn" class="icon-btn" title="Theme: system" aria-label="Switch theme"><svg class="i"><use href="#i-monitor"/></svg></button>
+    </div>
   </div>
-  </div>
-  <nav class="tabs" id="tabs" role="tablist" aria-label="Generation modes">
-    <button data-mode="t2i" class="on" role="tab" aria-selected="true" tabindex="0"><svg class="i tab-ic"><use href="#i-image"/></svg>Text → Image</button>
-    <button data-mode="i2i" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-send"/></svg>Image → Image</button>
-    <button data-mode="multi" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-layers"/></svg>Multi-image → Image</button>
-    <button data-mode="video" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-film"/></svg>Video</button>
-  </nav>
 </header>
 
 <main>
@@ -308,7 +310,7 @@
   </details>
 
   <div class="actions">
-    <button type="button" id="go" class="primary">Generate <kbd>Ctrl</kbd><kbd><svg class="i"><use href="#i-enter"/></svg></kbd></button>
+    <button type="button" id="go" class="primary">Generate <kbd data-key>Ctrl</kbd><kbd><svg class="i"><use href="#i-enter"/></svg></kbd></button>
     <button type="button" id="showApi" class="ghost">API JSON</button>
     <button type="button" id="interrupt" class="ghost">Interrupt</button>
     <button type="button" id="clearQueue" class="ghost">Clear queue</button>
@@ -328,10 +330,12 @@
   </div>
 
   <div class="gfilter" role="group" aria-label="Filter results">
-    <button type="button" class="fbtn on" data-filter="all">All <span class="fcount" id="fc-all">0</span></button>
-    <button type="button" class="fbtn" data-filter="images"><svg class="i"><use href="#i-image"/></svg>Images <span class="fcount" id="fc-images">0</span></button>
-    <button type="button" class="fbtn" data-filter="videos"><svg class="i"><use href="#i-film"/></svg>Videos <span class="fcount" id="fc-videos">0</span></button>
-    <button type="button" class="fbtn" data-filter="failed"><svg class="i"><use href="#i-warn"/></svg>Failed <span class="fcount" id="fc-failed">0</span></button>
+    <span class="seg-track">
+      <button type="button" class="fbtn on" data-filter="all">All <span class="fcount" id="fc-all">0</span></button>
+      <button type="button" class="fbtn" data-filter="images"><svg class="i"><use href="#i-image"/></svg>Images <span class="fcount" id="fc-images">0</span></button>
+      <button type="button" class="fbtn" data-filter="videos"><svg class="i"><use href="#i-film"/></svg>Videos <span class="fcount" id="fc-videos">0</span></button>
+      <button type="button" class="fbtn" data-filter="failed"><svg class="i"><use href="#i-warn"/></svg>Failed <span class="fcount" id="fc-failed">0</span></button>
+    </span>
     <label class="gsearch"><svg class="i"><use href="#i-search"/></svg><input id="gSearch" type="search" placeholder="seed, prompt, run id…" aria-label="Search runs"></label>
   </div>
   <div id="bulkBar" class="hidden">
