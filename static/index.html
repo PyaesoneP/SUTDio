@@ -317,82 +317,89 @@
 <div id="builder" class="bsheet hidden" role="dialog" aria-modal="true" aria-labelledby="bldTitle" data-form>
   <div class="bsheet-card">
     <div class="bsheet-head">
-      <div><b id="bldTitle">Prompt Builder</b><small class="muted" id="bldSummary">Step by step, following the official H3-Image guide</small></div>
-      <span class="spacer"></span>
-      <button type="button" class="accentbtn" id="bldDone">Done</button>
+      <button type="button" class="plain" id="bldClose" title="Close (Esc). Your draft is kept.">Close</button>
+      <div class="bsheet-title"><b id="bldTitle">Prompt Builder</b><small class="muted" id="bldSummary"></small></div>
+      <button type="button" class="ghost" id="bAppend" title="Add after what is already in the prompt box">Add to Prompt</button>
+      <button type="button" class="accentbtn" id="bUse" title="Replace the prompt box with this (Ctrl+Enter)">Use Prompt</button>
     </div>
     <div id="bldBody" class="bld">
 
       <div class="bldform">
-        <!-- Text → Image -->
+        <!-- Text to Image -->
         <section class="bstep" data-bld="t2i" data-step="1">
-          <h4><span class="num">1</span> Image type <small class="muted">sets the opening line</small></h4>
+          <h4><span class="num">1</span> Kind of image</h4>
           <div class="presets wide" id="bType"></div>
-          <p class="muted small" id="bOpenPreview"></p>
+          <p class="bhint" id="bOpenPreview"></p>
         </section>
         <section class="bstep" data-bld="t2i" data-step="2">
-          <h4><span class="num">2</span> Subject <small class="muted">what the image shows: one frozen moment</small></h4>
-          <textarea id="b-subject" rows="2" placeholder="a woman potter seated at a pottery wheel in a sunlit workshop, her left hand supporting the bowl's outer wall…"></textarea>
+          <h4><span class="num">2</span> Subject <small>Who or what, doing what, and where. Describe one moment.</small></h4>
+          <textarea id="b-subject" rows="2" placeholder="a woman potter at a wheel in a sunlit workshop, shaping a bowl"></textarea>
         </section>
         <section class="bstep" data-bld="t2i" data-step="3">
-          <h4><span class="num">3</span> Layout <small class="muted">where things are: left/right, foreground, grid rows × columns</small></h4>
-          <textarea id="b-layout" rows="2" placeholder="the title sits at the upper left; the chart fills the lower two-thirds…"></textarea>
+          <h4><span class="num">3</span> Framing and layout <small>Optional. How close the camera is, and where things sit.</small></h4>
+          <textarea id="b-layout" rows="2" placeholder="pick a few below, or write your own"></textarea>
+          <div class="presets bsugg" data-for="b-layout"></div>
         </section>
         <section class="bstep" data-bld="t2i" data-step="4">
-          <h4><span class="num">4</span> Text on the image <small class="muted">every visible word, quoted with its placement</small></h4>
+          <h4><span class="num">4</span> Text in the image <small>Every word that should appear, and where.</small></h4>
           <label class="check mb8"><input type="checkbox" id="b-noText"> No text in the image</label>
           <div id="bTextsT2i"></div>
-          <button type="button" class="ghost" data-addtext>+ Text element</button>
+          <button type="button" class="ghost" data-addtext>Add text</button>
         </section>
         <section class="bstep" data-bld="t2i" data-step="5">
-          <h4><span class="num">5</span> Look <small class="muted">light, materials, colour: visible attributes only</small></h4>
-          <textarea id="b-light" rows="2" placeholder="soft side-window sunlight catching moisture on the clay; warm earth tones…"></textarea>
+          <h4><span class="num">5</span> Light and look <small>Light, colour and materials.</small></h4>
+          <textarea id="b-light" rows="2" placeholder="pick a few below, or write your own"></textarea>
+          <div class="presets bsugg" data-for="b-light"></div>
         </section>
-        <section class="bstep opt" data-bld="t2i" data-step="6">
-          <h4><span class="num">6</span> Exclusions &amp; canvas <small class="muted">optional</small></h4>
-          <label>Nothing else should appear <input id="b-exclude" type="text" placeholder="people, brand names, watermarks"></label>
-          <p class="muted small mt8">Canvas ratio</p>
-          <div class="presets wide" id="bRatio" title="Click the active ratio again to clear it"></div>
-          <label class="check"><input type="checkbox" id="b-syncRatio" checked> Set Canvas ▸ Aspect ratio when replacing the prompt</label>
+        <section class="bstep" data-bld="t2i" data-step="6">
+          <h4><span class="num">6</span> Leave out and shape <small>Optional.</small></h4>
+          <label>Must not appear <input id="b-exclude" type="text" placeholder="watermarks, brand logos"></label>
+          <div class="presets bsugg" data-for="b-exclude"></div>
+          <p class="bhint mt8">Shape</p>
+          <div class="presets wide" id="bRatio" title="Click the chosen shape again to clear it"></div>
+          <label class="check"><input type="checkbox" id="b-syncRatio" checked> Also set the canvas to this shape</label>
         </section>
 
-        <!-- Image → Image / Multi-image -->
+        <!-- Image to Image / Multi-image -->
         <section class="bstep" data-bld="edit" data-step="1">
-          <h4><span class="num">1</span> References <small class="muted">what each Picture contributes and how it is used</small></h4>
-          <p class="muted small">For a person whose clothes, pose or expression change but whose face must stay: choose <b>partially preserved</b> and name the face in Detail.</p>
+          <h4><span class="num">1</span> Your pictures <small>Say what each one shows and what should happen to it.</small></h4>
           <div id="bSubjects"></div>
         </section>
         <section class="bstep" data-bld="edit" data-step="2">
-          <h4><span class="num">2</span> Target <small class="muted">the finished image in one line: “The target image …” is prepended</small></h4>
+          <h4><span class="num">2</span> Result <small>Finish the sentence “The target image …”</small></h4>
           <textarea id="b-target" rows="2" placeholder="shows &lt;Subject 1&gt; with a blue finish"></textarea>
         </section>
         <section class="bstep" data-bld="edit" data-step="3">
-          <h4><span class="num">3</span> Changes &amp; new content <small class="muted">the final state, not commands</small></h4>
-          <textarea id="b-changes" rows="2" placeholder="the blue finish follows the existing surface shading and highlights of &lt;Subject 1&gt;, with the rest of the source image unchanged"></textarea>
+          <h4><span class="num">3</span> What changes <small>Describe the finished state, not instructions.</small></h4>
+          <textarea id="b-changes" rows="2" placeholder="the blue finish follows the cup's existing shading and highlights"></textarea>
+          <div class="presets bsugg" data-for="b-changes"></div>
         </section>
-        <section class="bstep opt" data-bld="edit" data-step="4">
-          <h4><span class="num">4</span> Text on the image <small class="muted">optional</small></h4>
+        <section class="bstep" data-bld="edit" data-step="4">
+          <h4><span class="num">4</span> Text in the image <small>Optional.</small></h4>
           <div id="bTextsEdit"></div>
-          <button type="button" class="ghost" data-addtext>+ Text element</button>
+          <button type="button" class="ghost" data-addtext>Add text</button>
         </section>
       </div>
 
       <aside class="bldside">
         <div class="bldout">
-          <div class="row between"><b>Assembled prompt</b><span class="muted small" id="bCount"></span></div>
-          <div class="budget" id="bBudget" title="Token budget (approximate)"><i id="bBudgetFill"></i></div>
-          <div class="tokrow hidden" id="bTokRow" title="Click to insert a reference tag at the cursor of the last focused field"></div>
+          <div class="row between"><b>Preview</b><span class="muted small" id="bCount"></span></div>
+          <div class="budget" id="bBudget" title="Length against the 4096-token limit (approximate)"><i id="bBudgetFill"></i></div>
           <div id="bOut"></div>
-          <div class="row">
-            <button type="button" class="accentbtn" id="bUse" title="Replace everything in the prompt box (Ctrl+Enter while typing here)">Replace prompt</button>
-            <button type="button" class="ghost" id="bAppend" title="Append after the current prompt">Add to prompt</button>
+          <div class="bstart" id="bStart">
+            <p class="bhint">Not sure where to start? Load an example, then change the words.</p>
+            <div class="bexlist" id="bExList"></div>
+          </div>
+          <div class="tokwrap hidden" id="bTokWrap">
+            <p class="bhint">Insert a tag where you are typing</p>
+            <div class="tokrow" id="bTokRow"></div>
+          </div>
+          <div class="row bside-acts" id="bSideActs">
+            <select id="bExample" class="bex" title="Replace the steps with an example"></select>
             <button type="button" class="ghost" id="bCopy">Copy</button>
-          </div>
-          <div class="row">
-            <select id="bExample" class="bex" title="Load an official-style example into the steps"></select>
             <button type="button" class="ghost" id="bClear">Clear</button>
-            <button type="button" class="ghost" id="bGuide" title="Official writing guide"><svg class="i"><use href="#i-info"/></svg> Guide</button>
           </div>
+          <button type="button" class="plain small bguide" id="bGuide"><svg class="i"><use href="#i-info"/></svg> Official writing guide</button>
         </div>
       </aside>
     </div>
