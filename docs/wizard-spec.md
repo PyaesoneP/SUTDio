@@ -1,0 +1,163 @@
+# Setup wizard spec
+
+How a student gets from a fresh machine to a first image with as few clicks as
+possible. One primary button per screen. Advanced paths exist but stay folded
+away. Windows is the primary target, macOS and Linux follow the same flow.
+
+Status: draft for the v1.0 pilot. Implemented by issues #18 to #22 and the
+detection issue filed alongside this spec.
+
+## Design rules
+
+- No admin rights. Everything installs under the user profile.
+- Nothing touches PATH or a system Python.
+- One primary button per screen. Secondary paths (point at an existing
+  ComfyUI, skip the model, pick a weights folder) live under an advanced
+  disclosure.
+- Every step is retryable. Closing the window resumes where it left off.
+- Errors are plain sentences with a Copy details button, never a stack trace.
+- No telemetry. Detection results and progress stay on the machine. The run
+  log remains the only record, as always local.
+- Every download comes from the source allowlist below. Nothing else.
+
+## Flow
+
+### Phase 0. Preflight (instant, read only)
+
+Detect and show: OS, GPU name, VRAM, system RAM, free disk on the target
+drive. Methods:
+
+| Value | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| GPU, VRAM | `nvidia-smi` query, then `Get-CimInstance Win32_VideoController` | `system_profiler` | `lspci` plus driver query |
+| RAM | WMI `TotalPhysicalMemory` | `sysctl hw.memsize` | `/proc/meminfo` |
+| Disk | `shutil.disk_usage` on `%LOCALAPPDATA%` | on `~/Applications` | on `~` |
+
+Known pitfall: `AdapterRAM` in WMI caps at 4 GB on some drivers, so the
+`nvidia-smi` path comes first. Detection can never block the wizard. A manual
+dropdown (the six hardware tiers below) is always available.
+
+### Phase 1. Runtime install (one click)
+
+Pinned versions, resumable, no prompts. The same sequence on every OS:
+
+1. Fetch `uv` (single static binary from its GitHub releases).
+2. `uv python install 3.12` gives a private, embedded CPython. No system
+   Python required, nothing on PATH.
+3. Create the venv under the app data folder.
+4. Install PyTorch from the official index: CUDA wheels when an NVIDIA GPU is
+   detected, CPU wheels otherwise.
+5. Install ComfyUI requirements.
+6. Clone ComfyUI at a pinned release tag into the private app folder
+   (`%LOCALAPPDATA%\SUTDio\ComfyUI` on Windows). An existing ComfyUI is never
+   modified. If one is found, the advanced path can adopt it instead.
+7. Install the custom nodes the app needs, pinned to tested commits.
+   ComfyUI-GGUF is required for the quantized models.
+8. Launch ComfyUI headless and confirm readiness on `/system_stats`. This
+   doubles as the authoritative GPU re-read (the handshake in issue #15).
+
+State, logs and a retry point are written after every step (issue #22).
+
+### Phase 2. Model recommendation, one-click download
+
+The tier table decides the primary recommendation from VRAM and RAM together.
+The wizard shows the primary pick with honest numbers (download size, rough
+minutes per 1024px image, trade-offs) plus at most two alternatives, each with
+a download button.
+
+| Hardware | Primary | Alternative | Why |
+| --- | --- | --- | --- |
+| 24 GB VRAM | MiniMax H3 (w4a8 transformer, nvfp4 encoder) | H3 int8 set | Full H3 Studio experience |
+| 16 GB VRAM, 32 GB+ RAM | MiniMax H3 small official set | FLUX.2 [klein] 4B | H3 works, tight |
+| 8 GB VRAM, 32 GB+ RAM | FLUX.2 [klein] 4B (fp8) | H3 slow path (w4a8 + heavy offload) | H3 on 8 GB is a documented floor, but slow |
+| 8 GB VRAM, under 32 GB RAM | FLUX.2 [klein] 4B (fp8 or GGUF Q4) | SDXL-Lightning fp8 | RAM, not VRAM, gates H3 here |
+| 6 GB VRAM | SDXL-Lightning fp8 (4 or 8 step) | SD 1.5 fine-tune | Fast 1024px, big LoRA ecosystem |
+| 4 GB VRAM or no GPU | SD 1.5 | CPU ComfyUI with SD 1.5 | The only comfortable fit |
+
+RAM is stated next to the recommendation, not hidden. The 8 GB H3 path needs
+32 GB of system RAM, and the wizard says so before starting a 27 GB download,
+not after.
+
+Download manager behavior:
+
+- Every file pinned by URL and SHA256 in a manifest shipped with the app
+  (`models.json`, versioned in the repo). Checksums are verified before a file
+  is moved into place.
+- Resume via HTTP Range. A partial file survives a cancel or a crash.
+- Per-file progress, overall progress, cancel at any time.
+- Files land in the private ComfyUI folder's `models/` tree, with the
+  subfolder (`diffusion_models`, `text_encoders`, `vae`, `checkpoints`) named
+  in the manifest.
+- "I already have weights" points the wizard at an existing folder; it hashes
+  and recognizes known files instead of re-downloading.
+
+### Phase 3. Smoke test and launch (issue #21)
+
+One tiny generation on the chosen model through the real graph path. Pass
+means the window opens into the app. Fail shows the actual error in one
+sentence, the copy-details button, a retry, and a skip with a warning. Never
+block the app on a skipped smoke test.
+
+## Source allowlist
+
+Runtime (code):
+
+- GitHub releases of `astral-sh/uv` for the Python manager.
+- PyPI for Python packages.
+- The official PyTorch wheel index.
+- `github.com/comfyanonymous/ComfyUI` at a pinned tag.
+- Custom node repos, each pinned to a tested commit.
+
+Weights: official owner repositories only, per the AGENTS.md rule. The default
+lineup draws from Comfy-Org (MiniMax H3 repackages), MiniMax, Black Forest
+Labs (FLUX.2 klein), ByteDance (SDXL-Lightning), and the maintained
+stable-diffusion-v1-5 mirror of SD 1.5. Community quant repos are not in the
+default lineup. If the 8 GB H3 path needs a community GGUF, that is a policy
+change to discuss before the manifest ships.
+
+Nothing else may be downloaded at any point in the wizard, and this is
+enforceable: the downloader refuses any host outside the allowlist.
+
+## Model lineup and licenses
+
+| Model | License | Commercial | Gated (HF login)? | Download size |
+| --- | --- | --- | --- | --- |
+| MiniMax H3 (official Comfy-Org files) | See MiniMax terms on each file | Check per file | No | 29 to 38 GB by set |
+| FLUX.2 [klein] 4B | Apache 2.0 | Yes | No | ~9 GB (fp8 set) |
+| SDXL-Lightning | OpenRAIL++ (light use restrictions) | Mostly | No | ~7 GB |
+| SD 1.5 fine-tune | CreativeML OpenRAIL-M | Mostly | No | 2 to 4 GB |
+
+The lineup is deliberately gated-free: no model in the default set requires a
+Hugging Face login or a click-through agreement, because a login wall breaks
+the one-click promise. SD 3.5 and FLUX.1 dev stay out for that reason (and
+FLUX.1 dev is non-commercial besides).
+
+## State and resume (issue #22)
+
+One JSON file in the app data folder: step list with per-step status, pinned
+versions chosen on first run, model manifest entries completed, partial
+download sizes, chosen model, last error. Atomic writes. Re-opening the wizard
+resumes; cancel and retry are always available; reset means deleting one file.
+
+## Acceptance criteria
+
+- A clean Windows 11 machine with no Python goes from wizard launch to a
+  generated smoke-test image with exactly three clicks (start, pick model,
+  done) plus any network time.
+- Killing the app at any point resumes without a redo of completed steps.
+- No step requests admin rights.
+- The downloader refuses any URL outside the allowlist, with a test proving it.
+- Every recommended model's smoke test passes on its tier's reference hardware
+  (the QA matrix in issue #26).
+- The advanced path can adopt an existing ComfyUI and existing weights without
+  downloading anything.
+
+## Out of scope for v1
+
+- Auto-update (issue #16 stays separate).
+- H3 video weights. The wizard recommends image models only; video guidance
+  goes in the student guide.
+- Multi-GPU machines; the first detected GPU wins.
+- Silent network installs on managed campus machines with proxy auth. Known
+  corporate proxies may need the advanced folder picker; documented, not
+  solved.
