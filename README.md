@@ -54,16 +54,16 @@ Nothing else to install: the UI, prompt builder and proxy are served by the one 
 
 | Tab | ComfyUI graph |
 |---|---|
-| Text → Image | H3 Models → H3 LoRA chain → H3 Text to Image → H3 Render Image → Save / Preview (or the official standalone-checkpoint path: `UNETLoader`/`CLIPLoader`/`VAELoader` → `MiniMaxH3ImageConditioning` → `KSampler` → tiled `VAEDecodeTiled`) |
-| Image → Image | same, with H3 Image Edit and `<Picture 1>` |
-| Multi-image → Image | H3 Image Edit with up to 8 extra references (`references.reference_image_N`) |
+| Text to Image | H3 Models → H3 LoRA chain → H3 Text to Image → H3 Render Image → Save / Preview (or the official standalone-checkpoint path: `UNETLoader`/`CLIPLoader`/`VAELoader` → `MiniMaxH3ImageConditioning` → `KSampler` → tiled `VAEDecodeTiled`) |
+| Image to Image | same, with H3 Image Edit and `<Picture 1>` |
+| Multi-image | H3 Image Edit with up to 8 extra references (`references.reference_image_N`) |
 | Video | `UNETLoader`/GGUF → LoRAs → optional sigma shift → `MiniMaxH3ImageToVideo` (text / first / first+last) or `MiniMaxH3ReferenceToVideo` (images, videos with their soundtrack, audio) → keyframe guides (`MiniMaxH3AddGuide`) → `SamplerCustomAdvanced` → video + audio `VAEDecode` → `CreateVideo` → `SaveVideo` |
 
 The image modes follow the official MiniMax H3-Image checkpoint (`h3_image` in the model filename) with a dedicated core-node graph path (tiled VAE decode); other checkpoints use the H3 Studio custom nodes (`H3StudioModels` / `H3StudioGenerate` / `H3StudioEdit` / `H3StudioRender`). Option lists (models, LoRAs, samplers, schedulers, aspect ratios) are read live from ComfyUI `/object_info`.
 
 ## Features
 
-- **Prompt builder** (Text → Image and the edit tabs): numbered steps with a live assembled preview pinned beside them, following the official H3-Image writing guides. Text → Image: image type (sets the opening line) → subject → layout → quoted lettering with placement (+ no-text toggle) → light/material/colour → optional exclusions and canvas ratio (optionally synced to Canvas). Editing: one card per uploaded Picture (thumbnail + `⟨Picture N⟩ → ⟨Subject N⟩` relationship: fully / partially preserved, exact property transfer, weak reference), with quick chips for identity-locked edits (change clothes/pose/expression, keep the face) → target overview → changed details. Official-style examples in **Load example…**; runs logged from the builder carry `prompt_source: "builder"` in `runs.jsonl`.
+- **Prompt builder** (Text to Image and the edit tabs): numbered steps with a live assembled preview pinned beside them, following the official H3-Image writing guides. Text to Image: image type (sets the opening line) → subject → layout → quoted lettering with placement (+ no-text toggle) → light/material/colour → optional exclusions and canvas ratio (optionally synced to Canvas). Editing: one card per uploaded Picture (thumbnail + `⟨Picture N⟩ → ⟨Subject N⟩` relationship: fully / partially preserved, exact property transfer, weak reference), with quick chips for identity-locked edits (change clothes/pose/expression, keep the face) → target overview → changed details. Official-style examples in **Load example…**; runs logged from the builder carry `prompt_source: "builder"` in `runs.jsonl`.
 - **Keyframe guides** (video): image or audio anchors at any frame (negative indices count from the end), wired into the conditioning chain.
 - **Results gallery**: filter chips (All / Images / Videos / Failed) with counts, search (seed, prompt, run id), multi-select with bulk download / send-to-Edit / remove, lightbox, drag any result into any drop zone, paste images with Ctrl+V, and **↺ Settings** to restore a run's full settings.
 - **Run logging**: every finished or failed run is appended to `runs.jsonl` with its prompt, inputs, outputs, settings and full API graph, an AI-use record. Point it at a project with `--log`.

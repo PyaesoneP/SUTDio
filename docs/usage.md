@@ -21,18 +21,18 @@ Header buttons:
 
 | Tab | Use for |
 |---|---|
-| Text → Image | New images from a prompt. |
-| Image → Image | One-source editing: upload exactly one Picture 1. `<Picture 1>` is auto-prepended to the prompt. |
-| Multi-image → Image | Up to 9 Pictures (Picture 1 is the source); extra references are referenced as `<Picture 2>`…. The builder supports one card per Picture. |
+| Text to Image | New images from a prompt. |
+| Image to Image | One-source editing: upload exactly one Picture 1. `<Picture 1>` is auto-prepended to the prompt. |
+| Multi-image | Up to 9 Pictures (Picture 1 is the source); extra references are referenced as `<Picture 2>`…. The builder supports one card per Picture. |
 | Video | Text → video, first/first+last frame, or reference-guided video (see below). |
 
 Each mode has separate persisted form state (`localStorage`, prefix `h3studio.`).
 
 ## Prompt builder
 
-Pinned next to the prompt field on Text → Image and the edit tabs. It assembles an official-style prompt from numbered steps instead of free typing.
+Pinned next to the prompt field on Text to Image and the edit tabs. It assembles an official-style prompt from numbered steps instead of free typing.
 
-**Text → Image**
+**Text to Image**
 
 1. Image type (photo, cinematic, illustration, painting, poster, infographic, UI screen, product shot, logo, grid/storyboard, free): sets the opening line, shown as a live preview.
 2. Subject: one frozen moment: what the image shows.
@@ -41,7 +41,7 @@ Pinned next to the prompt field on Text → Image and the edit tabs. It assemble
 5. Look: light, materials, colour (visible attributes only).
 6. Exclusions & canvas: optional; an exclusions line and a canvas ratio, with the option to sync the canvas ratio back to the Canvas section when the prompt is replaced.
 
-**Image → Image / Multi-image**
+**Image to Image / Multi-image**
 
 1. References: one card per uploaded Picture: what the picture contributes, and how it is used (`fully preserved` / `partially preserved` / `exact property transfer` / `weak reference`), plus a Detail line. Quick chips cover identity-locked edits (e.g. change clothes/pose/expression, keep the face).
 2. Target: the finished image in one line ("The target image …" is prepended).
@@ -50,7 +50,7 @@ Pinned next to the prompt field on Text → Image and the edit tabs. It assemble
 
 The right-hand panel shows the assembled paragraph live, an approximate token budget (4096 cap), a per-step checklist, a chip row that inserts `<Picture N>` / `<Subject N>` / `<Video N>` / `<Audio N>` at the cursor, and the actions **Replace prompt**, **Add to prompt**, **Copy**, **Clear**, **Load example…**, Guide (opens the vendored official guide). Runs produced from the builder are logged with `prompt_source: "builder"`; typing raw into the prompt box logs `prompt_source: "raw"`.
 
-Builder examples are official-style briefs (potter photograph, sales dashboard for Text → Image; blue-cup local colour edit, fashion-poster property transfer, identity-locked café portrait for editing). Nothing in the app writes anything outside the brief.
+Builder examples are official-style briefs (potter photograph, sales dashboard for Text to Image; blue-cup local colour edit, fashion-poster property transfer, identity-locked café portrait for editing). Nothing in the app writes anything outside the brief.
 
 ## Canvas
 
@@ -62,7 +62,7 @@ Video modes: aspect (or `match first frame`, or `custom pixels`) with an area ca
 
 Variables:
 
-- **Video mode**: Text → Video / First frame / First + last frame / References → Video.
+- **Video mode**: Text to Video / First frame / First + last frame / References.
 - **Reference images**: up to 9, `<Picture N>`; draggable to reorder. **Reference videos**: up to 3, `<Video N>`, 2–15 s each. **Reference audio**: up to 3, `<Audio N>`. Toggle **Use each reference video's soundtrack** to also pass each video's audio as `<Audio N>` input.
 - **Reference image size**: `match` (generation area, faster) or `max` (2048 px, best identity, slower).
 - **Duration**: 0.5–15 s slider; output frame count is `max(5, round(sec × 24))` advanced to `n % 17 === 5` (H3 samples on a 17k+5 frame grid; the trained range is ≈ 5–15 s / 124–362 frames).
@@ -74,14 +74,14 @@ Keyframe guides pin an image or audio anchor at a frame index (negative = count 
 
 ## Sampling & models
 
-- **Steps / Sampler / Scheduler**: read live from ComfyUI `/object_info`. Sampling presets render per mode: Text → Image shows official-checkpoint (6 steps, CFG 1, auto-selected for `h3_image` checkpoints) / Quality / Turbo / Preview / Final; Video shows Template / Turbo LoRA / Draft / Final. LoRA strength 0 or None is skipped.
+- **Steps / Sampler / Scheduler**: read live from ComfyUI `/object_info`. Sampling presets render per mode: Text to Image shows official-checkpoint (6 steps, CFG 1, auto-selected for `h3_image` checkpoints) / Quality / Turbo / Preview / Final; Video shows Template / Turbo LoRA / Draft / Final. LoRA strength 0 or None is skipped.
 - **Seed**: number + dice randomizer; **After each run**: keep / increment / randomize (index 0 keeps the base seed); **Batch count**: 1–64 runs, with per-index seeds.
 - **Models & LoRAs**: diffusion model, text encoder, (image) VAE or (video) video VAE + audio VAE, weight dtype (video), and a multi-row LoRA stack. The turbo LoRA is detected from its filename.
 - **Output**: filename prefix (with a video default `video/h3studio`) plus the video output options above.
 
 ## Results gallery
 
-Every queued run appears immediately and updates live over the websocket (`executing` → per-node progress, `executed` → outputs, `execution_success` / `execution_error` → finished). Result cards show mode, seed, status, a one-line summary, the prompt, outputs (with a live-preview overlay while generating) and any error. Filter chips (All / Images / Videos / Failed) with counts, a search box (seed, prompt, run id), and bulk actions: download, send-to-Edit (single image → Image → Image; multi-image → Multi-image), remove, clear. Clicking a card opens a lightbox (arrows to navigate, Escape to close).
+Every queued run appears immediately and updates live over the websocket (`executing` → per-node progress, `executed` → outputs, `execution_success` / `execution_error` → finished). Result cards show mode, seed, status, a one-line summary, the prompt, outputs (with a live-preview overlay while generating) and any error. Filter chips (All / Images / Videos / Failed) with counts, a search box (seed, prompt, run id), and bulk actions: download, send-to-Edit (single image → Image to Image; multi-image → Multi-image), remove, clear. Clicking a card opens a lightbox (arrows to navigate, Escape to close).
 
 Drag any result image into a drop zone, or paste with Ctrl+V, to use it as an input. On a card: **Send to Edit**, **↺ Settings** (restores mode + every form setting + lists + guides), copy seed.
 
