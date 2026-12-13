@@ -37,7 +37,7 @@ Thin reverse proxy + small API. Binds `127.0.0.1` only.
 
 The whole UI in one file. Key pieces:
 
-- **State**: a single `S` object: `mode`, `lists` (uploaded assets per slot group), `guides` (video keyframe anchors), `loras`, `bld` (prompt-builder drafts), `runs` (the gallery; the last 200 persisted, graphs stripped), `bands`, `theme`, `promptSource`. All persisted under `localStorage` keys prefixed `h3studio.`.
+- **State**: a single `S` object: `mode`, `lists` (uploaded assets per slot group), `guides` (video keyframe anchors), `loras`, `bld` (prompt-builder drafts), `runs` (the gallery; the last 200 persisted, graphs stripped), `bands` (inspector groups open or closed), `panes` (sidebar/inspector hidden), `theme`, `promptSource`. All persisted under `localStorage` keys prefixed `h3studio.`.
 - **Graph builders**: `buildImage()` and `buildVideo()` return a flat `{node: {class_type, inputs}}` API graph. Two image paths:
   - **Official standalone checkpoint** (model filename matches `/h3_image/i`): `UNETLoader` → `LoraLoaderModelOnly` chain → `CLIPLoader` (type `minimax`) → `VAELoader` → `MiniMaxH3ImageConditioning` (width/height + `images.image_N`) → `ConditioningZeroOut` → `KSampler` (CFG 1, any sampler, usually 6 steps) → `VAEDecodeTiled` (1024 tile / 64 temporal / 64 overlap) → `SaveImage`.
   - **H3 Studio custom nodes**: `H3StudioModels` (+ one `H3StudioLoRA` per LoRA, strengths 0/None skipped) → `H3StudioGenerate` (text → image) or `H3StudioEdit` (image → image; multi-reference passes `references.reference_image_N`) → `H3StudioRender` → `SaveImage` + `PreviewAny`.
@@ -65,7 +65,7 @@ build(seed) ──► POST /comfy/prompt ──► run {id, graph, restore}
 |---|---|
 | `server.py` | aiohttp app: static serving, ComfyUI proxy, start/stop ComfyUI, run logging |
 | `run.sh` | execs ComfyUI's venv Python with `server.py` |
-| `static/index.html` | the single page: header (tabs, status, buttons), form, results panel, modal, toasts |
+| `static/index.html` | the single page: toolbar (pane toggles, search, connection popover), sidebar (modes, library), stage (results grid, floating composer), inspector (settings), prompt-builder sheet, modal, toasts |
 | `static/app.js` | all client logic: state, graph builders, prompt builder, video/guides, results, persistence |
 | `static/style.css` | the two-palette (light / system-dark / dark) design |
 | `docs/` | this file, `usage.md`, `runs-log.md`, and the vendored official prompt guides (`prompt-guide-t2i.md`, `prompt-guide-edit.md`; MIT © MiniMax) |
