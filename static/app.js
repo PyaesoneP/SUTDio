@@ -1076,8 +1076,9 @@ function runStatus() {
 function setRunbar() {
   const st = runStatus();
   const pending = S.runs.filter(r => r.status === 'queued').length;
-  $('#runTitle').textContent = st ? `RUNNING ${st.run.mode === 'video' ? 'VIDEO' : 'IMAGE'} · seed ${st.run.seed}`
-    : pending ? `${pending} WAITING` : 'IDLE';
+  $('#runTitle').textContent = st ? `Generating ${st.run.mode === 'video' ? 'video' : 'image'} · seed ${st.run.seed}`
+    : pending ? `${pending} waiting` : 'Ready';
+  $('.runbar').classList.toggle('busy', !!st);
   $('#barFill').style.width = (st ? st.pct : 0) + '%';
   $('#runPct').textContent = st && st.pct ? `${Math.round(st.pct)}%` : '';
   $('#runNode').textContent = st ? (S.node || 'starting…') : '';
@@ -1088,7 +1089,7 @@ function setRunbar() {
 }
 
 /* ───────── gallery: contact sheet + filter + multi-select ───────── */
-const MODE_LBL = { t2i: 'Text → Image', i2i: 'Image → Image', multi: 'Multi-image', video: 'Video' };
+const MODE_LBL = { t2i: 'Text to Image', i2i: 'Image to Image', multi: 'Multi-image', video: 'Video' };
 function runMatches(r) {
   const outs = r.outputs || [];
   if (S.gFilter === 'images' && !outs.some(o => o.kind === 'image')) return false;
@@ -1109,6 +1110,7 @@ function setGalleryFilter(f) {
 function updateBulk() {
   const bar = $('#bulkBar'); if (!bar) return;
   bar.classList.toggle('hidden', !S.sel.size);
+  $('#gallery').classList.toggle('selecting', S.sel.size > 0);
   $('#bulkN').textContent = S.sel.size;
 }
 function renderGallery() {
@@ -1144,11 +1146,13 @@ function renderGallery() {
 }
 function cardEl(run, shown) {
   const c = document.createElement('div');
-  const head = `<b>${MODE_LBL[run.mode]}</b>${run.vmode ? ` · ${run.vmode}` : ''}`
-    + `${run.promptSource === 'builder' ? ` <span title="Prompt assembled with the Prompt builder">${icon('blocks')}builder</span>` : ''} · seed ${run.seed}`;
+  const head = `${MODE_LBL[run.mode]}${run.vmode ? ` · ${run.vmode}` : ''}`
+    + `${run.promptSource === 'builder' ? ` · <span title="Prompt assembled with the Prompt builder">${icon('blocks')}builder</span>` : ''} · seed ${run.seed}`;
+  const cap = (meta) => `<div class="cap"><p class="ptxt" title="${esc(run.prompt)}">${esc(run.prompt || 'Untitled')}</p>${meta}</div>`;
   if (run.status === 'queued' || run.status === 'running') {
     c.className = `card ${run.status === 'running' ? 'run' : 'queue'}`;
-    c.innerHTML = `<div class="thumb">${icon('clock', 'i play')}<div class="spin"></div></div><div class="meta">${head}<br>${run.status}… <span class="muted">${esc(run.summary)}</span></div>`;
+    c.innerHTML = `<div class="thumb pending"><div class="spin"></div><span class="plabel">${run.status === 'running' ? 'Generating' : 'Queued'}</span></div>`
+      + cap(`<div class="meta">${head}</div><div class="meta sub">${esc(run.summary)}</div>`);
     return c;
   }
   const outs = run.outputs || [];
@@ -1157,18 +1161,19 @@ function cardEl(run, shown) {
     ? (first.kind === 'video'
         ? `<video src="${viewUrl(first)}" preload="metadata" muted loop playsinline></video>`
         : `<img src="${viewUrl(first)}" loading="lazy" decoding="async" alt="${esc((run.prompt || 'result').slice(0, 80))}">`)
-    : '';
+    : run.status === 'error' ? icon('warn') : '';
   const secs = run.t1 ? ` · ${((run.t1 - (run.tStart || run.t0)) / 1000).toFixed(0)}s` : '';
+  const badge = run.status === 'error' ? `<span class="tag bad">Failed</span>`
+    : first?.kind === 'video' ? `<span class="tag">${icon('film')}Video${outs.length > 1 ? ` +${outs.length - 1}` : ''}</span>`
+    : outs.length > 1 ? `<span class="tag">+${outs.length - 1}</span>` : '';
   c.className = 'card ' + (run.status === 'error' ? 'error' : 'done') + (S.sel.has(run.id) ? ' sel' : '');
-  c.innerHTML = `<div class="thumb">${media}
-      <span class="tag">${run.status === 'error' ? 'FAILED' : first?.kind === 'video' ? 'VIDEO' : 'IMAGE'}${outs.length > 1 ? ` +${outs.length - 1}` : ''}</span>
+  c.innerHTML = `<div class="thumb">${media}${badge}
       <label class="sel-box"><input type="checkbox" ${S.sel.has(run.id) ? 'checked' : ''} aria-label="Select run ${esc(run.id)}"></label>
-    </div>
-    <div class="meta">${head}${secs}</div>
-    <div class="prompts"><p title="${esc(run.prompt)}">${esc(run.prompt)}</p></div>
-    ${run.status === 'error' ? `<div class="errtxt">${esc(run.error)}</div>` : ''}
-    <div class="meta"><span>${esc(run.summary)}${run.loras?.length ? ' · ' + esc(run.loras.join(', ')) : ''}</span></div>
-    <div class="acts"></div>`;
+    </div>`
+    + cap(`<div class="meta">${head}${secs}</div>`
+      + (run.status === 'error' ? `<div class="errtxt">${esc(run.error)}</div>` : '')
+      + `<div class="meta sub">${esc(run.summary)}${run.loras?.length ? ' · ' + esc(run.loras.join(', ')) : ''}</div>`)
+    + `<div class="acts"></div>`;
   const acts = $('.acts', c);
   const act = (ic, title, fn) => {
     const b = document.createElement('button');
@@ -1178,7 +1183,7 @@ function cardEl(run, shown) {
   };
   if (first?.kind === 'image') {
     const asset = { filename: first.filename, subfolder: first.subfolder, type: first.type, kind: 'image' };
-    act('send', 'Use as Picture 1 in Image → Image', () => sendTo('i2i', asset));
+    act('send', 'Use as Picture 1 in Image to Image', () => sendTo('i2i', asset));
     act('plus', 'Add to Multi-image pictures', () => sendTo('multi', asset));
     act('film', 'Use as first frame', () => sendTo('first', asset));
     act('film', 'Use as last frame', () => sendTo('last', asset));
@@ -1216,7 +1221,7 @@ function lbRender() {
     ? `<video src="${viewUrl(o)}" controls autoplay loop playsinline></video>`
     : `<img src="${viewUrl(o)}" alt="">`).join('')
     || `<p class="muted" style="padding:12px">No outputs (still ${run.status}).</p>`;
-  LB.html = nav + media + `<p class="muted small" style="margin:0 14px 12px">${esc(run.prompt)}</p>`;
+  LB.html = nav + media + `<p class="lbcap">${esc(run.prompt)}</p>`;
   $('#modalBody').innerHTML = LB.html;
   $('#modal').classList.remove('hidden');
   $('#lbPrev').onclick = () => lbStep(-1);
@@ -1262,14 +1267,18 @@ async function heartbeat() {
     const st = await api('system_stats');
     const was = S.online; S.online = true;
     const d = st.devices?.[0];
-    $('#vram').textContent = d ? `${d.name.replace(/^cuda:\d+\s*/, '').split(':')[0]} · VRAM ${(d.vram_free / 2 ** 30).toFixed(1)}/${(d.vram_total / 2 ** 30).toFixed(1)} GB free` : '';
-    $('#connText').textContent = 'ComfyUI ' + (st.system?.comfyui_version || 'online');
+    const gpu = d ? d.name.replace(/^cuda:\d+\s*/, '').split(':')[0].trim() : '';
+    $('#vram').textContent = d ? `${(d.vram_free / 2 ** 30).toFixed(1)} GB free` : '';
+    $('#connText').textContent = 'Connected';
+    $('#statusPill').title = `ComfyUI ${st.system?.comfyui_version || ''}`.trim()
+      + (d ? `\n${gpu}\nVRAM ${(d.vram_free / 2 ** 30).toFixed(1)} of ${(d.vram_total / 2 ** 30).toFixed(1)} GB free` : '');
     $('#startComfy').classList.add('hidden');
     $('#stopComfy').classList.remove('hidden');
     if (!was) { await loadInfo(); applySnap(load('form.' + S.mode, null)); renderLoras(); refresh(); pollPending(); }
   } catch {
     S.online = false;
     $('#connText').textContent = 'ComfyUI offline'; $('#vram').textContent = '';
+    $('#statusPill').title = 'ComfyUI is not reachable';
     $('#startComfy').classList.remove('hidden');
     $('#stopComfy').classList.add('hidden');
   }
@@ -1331,7 +1340,7 @@ function initHeadMeasure() {
   }).observe(head);
 }
 function init() {
-  $$('[data-key]').forEach(k => { k.textContent = KEY_MOD; });
+  $('#go').title = `Generate (${KEY_MOD === '⌘' ? '⌘↩' : 'Ctrl+Enter'})`;
   initSegIndicators();
   initHeadMeasure();
   S.runs = load('runs', []).map(r => (r.status === 'queued' || r.status === 'running') ? r : r);

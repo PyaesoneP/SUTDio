@@ -22,7 +22,6 @@
 <symbol id="i-image" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="5.5" cy="6.5" r="1.2"/><path d="M2.5 11.5l3.5-3 3 2.5 2.5-2 2 2"/></symbol>
 <symbol id="i-film" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M5 3v10M11 3v10M2 6.5h3M2 9.5h3M11 6.5h3M11 9.5h3"/></symbol>
 <symbol id="i-layers" viewBox="0 0 16 16"><path d="M8 2L2 5.5 8 9l6-3.5L8 2zM2 9.5l6 3.5 6-3.5"/></symbol>
-<symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.8"/></symbol>
 <symbol id="i-cpu" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1"/><path d="M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/></symbol>
 <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2 4.5h7M13.5 4.5H14M2 8h2M8.5 8H14M2 11.5h7M13.5 11.5H14"/><circle cx="11.2" cy="4.5" r="1.6"/><circle cx="6" cy="8" r="1.6"/><circle cx="11.2" cy="11.5" r="1.6"/></symbol>
 <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10.5V2.5M4.5 6L8 2.5 11.5 6M2.5 13.5h11"/></symbol>
@@ -31,7 +30,6 @@
 <symbol id="i-arrow-r" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></symbol>
 <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.5 3.5h7l2 6v4h-11v-4zM2.5 9.5h3.6l1 2h1.8l1-2h3.6"/></symbol>
 <symbol id="i-play" viewBox="0 0 16 16"><path d="M5.5 3.5l7 4.5-7 4.5v-9z"/></symbol>
-<symbol id="i-enter" viewBox="0 0 16 16"><path d="M13.5 3v4.5a2 2 0 0 1-2 2H4.5M7.5 7L4 9.5l3.5 2.5"/></symbol>
 <symbol id="i-blocks" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="8" y="8" width="5.5" height="5.5" rx="1"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 1.8v2.8h-2.8"/></symbol>
 <symbol id="i-dice" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="1.5"/><path d="M5.8 5.8v.01M10.2 5.8v.01M8 8v.01M5.8 10.2v.01M10.2 10.2v.01"/></symbol>
@@ -42,18 +40,18 @@
   <div class="top-bar">
     <div class="brand"><img class="lockup lockup-light" src="/static/lockup-light.svg" alt="SUTDio logo" height="30" width="107"><img class="lockup lockup-dark" src="/static/lockup-dark.svg" alt="SUTDio logo" height="30" width="107"><small>MiniMax H3 · ComfyUI</small></div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Generation modes">
-      <button data-mode="t2i" class="on" role="tab" aria-selected="true" tabindex="0"><svg class="i tab-ic"><use href="#i-image"/></svg>Text → Image</button>
-      <button data-mode="i2i" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-send"/></svg>Image → Image</button>
-      <button data-mode="multi" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-layers"/></svg>Multi-image → Image</button>
+      <button data-mode="t2i" class="on" role="tab" aria-selected="true" tabindex="0"><svg class="i tab-ic"><use href="#i-image"/></svg>Text to Image</button>
+      <button data-mode="i2i" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-send"/></svg>Image to Image</button>
+      <button data-mode="multi" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-layers"/></svg>Multi-image</button>
       <button data-mode="video" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-film"/></svg>Video</button>
     </nav>
     <div class="status">
-      <span class="status-pill">
+      <span class="status-pill" id="statusPill">
         <span id="conn" class="dot off" title="ComfyUI connection"></span>
-        <span id="connText">offline</span>
+        <span id="connText">Offline</span>
         <span id="vram" class="muted"></span>
       </span>
-      <button id="startComfy" class="ghost hidden">Start ComfyUI</button>
+      <button id="startComfy" class="accentbtn small hidden">Start ComfyUI</button>
       <button id="stopComfy" class="ghost hidden" title="Stop the ComfyUI server (running jobs will be cancelled)">Stop ComfyUI</button>
       <button id="freeMem" class="ghost" title="Unload models and free VRAM">Free VRAM</button>
       <button id="themeBtn" class="icon-btn" title="Theme: system" aria-label="Switch theme"><svg class="i"><use href="#i-monitor"/></svg></button>
@@ -78,10 +76,10 @@
   <section data-show="video">
     <h3>Video mode</h3>
     <div class="seg" id="vmodeSeg">
-      <label><input type="radio" name="vmode" value="t2v" data-persist checked><span>Text → Video</span></label>
+      <label><input type="radio" name="vmode" value="t2v" data-persist checked><span>Text to Video</span></label>
       <label><input type="radio" name="vmode" value="first" data-persist><span>First frame</span></label>
       <label><input type="radio" name="vmode" value="firstlast" data-persist><span>First + last frame</span></label>
-      <label><input type="radio" name="vmode" value="ref" data-persist><span>References → Video</span></label>
+      <label><input type="radio" name="vmode" value="ref" data-persist><span>References</span></label>
     </div>
     <div class="row frames" data-vshow="first firstlast">
       <div><h4>First frame</h4><div class="slots" data-list="first" data-max="1" data-kind="image"></div></div>
@@ -209,9 +207,10 @@
     <div class="grid3">
       <label>Aspect ratio <select id="aspect" data-persist></select></label>
       <label>Megapixels <input type="number" id="mp" data-persist value="3" min="0.1" max="32" step="0.1"></label>
-      <div class="presets"><span class="muted small">MP</span>
+      <div class="mpset"><span class="lbl">Presets</span>
+        <span class="presets seg-track" role="group" aria-label="Megapixel presets">
         <button type="button" data-mp="1">1</button><button type="button" data-mp="1.5">1.5</button>
-        <button type="button" data-mp="3">3</button><button type="button" data-mp="4">4</button><button type="button" data-mp="8">8</button><button type="button" data-mp="16">16</button></div>
+        <button type="button" data-mp="3">3</button><button type="button" data-mp="4">4</button><button type="button" data-mp="8">8</button><button type="button" data-mp="16">16</button></span></div>
     </div>
     <div class="grid3" data-custom>
       <label>Width <input type="number" id="width" data-persist value="2048" min="64" max="16384" step="32"></label>
@@ -309,13 +308,14 @@
     </div>
   </details>
 
-  <div class="actions">
-    <button type="button" id="go" class="primary">Generate <kbd data-key>Ctrl</kbd><kbd><svg class="i"><use href="#i-enter"/></svg></kbd></button>
-    <button type="button" id="showApi" class="ghost">API JSON</button>
-    <button type="button" id="interrupt" class="ghost">Interrupt</button>
-    <button type="button" id="clearQueue" class="ghost">Clear queue</button>
-  </div>
   <div id="err" class="err hidden"></div>
+  <div class="actions">
+    <button type="button" id="showApi" class="plain">API JSON</button>
+    <span class="spacer"></span>
+    <button type="button" id="interrupt" class="plain">Interrupt</button>
+    <button type="button" id="clearQueue" class="plain">Clear queue</button>
+    <button type="button" id="go" class="primary">Generate</button>
+  </div>
 </form>
 
 <aside class="results">
