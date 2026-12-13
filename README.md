@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/PyaesoneP/SUTDio/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/status-v0.2.0--beta.1--draft-orange" alt="Status: v0.2.0-beta.1 draft" /></a>
+  <a href="https://github.com/PyaesoneP/SUTDio/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/status-v0.2.0--beta.2%20pre--release-orange" alt="Status: v0.2.0-beta.2 pre-release" /></a>
   <img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+" />
   <img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS-lightgrey" alt="Platform: Linux / macOS" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-lightgrey" alt="License: Apache 2.0" /></a>
