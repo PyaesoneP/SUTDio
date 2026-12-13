@@ -139,6 +139,7 @@ function setMode(m, { keepForm = false } = {}) {
   if (!keepForm) persistForm();
   S.mode = m;
   save('mode', m);
+  document.body.classList.remove('sb-open');
   $$('#tabs button').forEach(b => { const on = b.dataset.mode === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   S.sel.clear(); updateBulk();
   if (!keepForm) {
@@ -174,10 +175,17 @@ function refresh() {
   updateCanvas();
   updateDuration();
   renderPresets();
-  $('#promptCount').textContent = `${val('prompt').length} chars`;
+  $('#promptCount').textContent = val('prompt').length ? `${val('prompt').length} chars` : '';
+  autosize($('#prompt'));
   renderBuilder();
   syncBandSummaries();
   placeAllSegs();
+}
+
+/* The composer's prompt field grows with its text up to a cap, like Messages. */
+function autosize(ta) {
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight + 2, 220) + 'px';
 }
 
 function tagsForMode() {
@@ -322,7 +330,7 @@ function assemblePrompt() {
 function renderBuilder() {
   const host = $('#builder'), v = bldVariant();
   if (!host) return;
-  if (!v) { host.classList.add('hidden'); return; }
+  if (!v) { closeBuilder(); return; }
   $$('#bldBody [data-bld]').forEach(el => el.classList.toggle('hidden', el.dataset.bld !== v));
   const b = bldState();
   for (const [id, key] of Object.entries(BLD_TEXT_FIELDS)) {
@@ -330,7 +338,6 @@ function renderBuilder() {
     if (el && el.value !== v) el.value = v;   // don't reset the caret when re-rendering mid-typing
   }
   setVal('b-noText', !!b.noText); setVal('b-syncRatio', S.bld.syncRatio !== false);
-  if (S.bld.open !== undefined && host.open !== S.bld.open) host.open = S.bld.open;
   if (v === 't2i') {
     renderBChips('bType', BLD_TYPES.map(t => [t[0], t[1]]), b.type, x => { b.type = x; saveBld(); renderBuilder(); });
     renderBChips('bRatio', BLD_RATIOS.map(r => [r, r]), b.ratio || '',
@@ -341,6 +348,20 @@ function renderBuilder() {
   renderBTexts(b);
   renderBExample();
   updateBldOut();
+}
+const bldOpen = () => !$('#builder').classList.contains('hidden');
+function openBuilder() {
+  if (!bldVariant()) return;
+  renderBuilder();
+  $('#builder').classList.remove('hidden');
+  $('#bldBtn').setAttribute('aria-expanded', 'true');
+  ($('#bldBody .bstep:not(.hidden) textarea') || $('#bldDone')).focus();
+}
+function closeBuilder() {
+  if (!bldOpen()) return;
+  $('#builder').classList.add('hidden');
+  $('#bldBtn').setAttribute('aria-expanded', 'false');
+  if (!$('#bldBtn').classList.contains('hidden')) $('#bldBtn').focus();
 }
 function renderBChips(hostId, pairs, cur, onPick) {
   const host = document.getElementById(hostId);
@@ -495,7 +516,7 @@ function applyBld(append) {
     if (opt) setVal('aspect', opt.value);
   }
   persistForm(); refresh();
-  ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  closeBuilder(); ta.focus();
   ta.classList.remove('flash'); void ta.offsetWidth; ta.classList.add('flash');
   setTimeout(() => ta.classList.remove('flash'), 1100);
   toast('ok', append ? 'Builder draft appended' : 'Prompt replaced', `${txt.length} characters · from the builder steps`);
@@ -904,11 +925,14 @@ function cycleTheme() {
 function initBands() {
   const saved = load('bands', {});
   $$('details[data-band]').forEach(d => {
-    d.open = !!saved[d.dataset.band];
+    d.open = saved[d.dataset.band] ?? d.hasAttribute('open');
     d.addEventListener('toggle', () => { const b = load('bands', {}); b[d.dataset.band] = d.open; save('bands', b); });
   });
 }
 const BAND_SUM = {
+  canvas: () => { const c = imgCanvas(); return c ? `${c[0]} × ${c[1]}` : 'from Picture 1'; },
+  vcanvas: () => `${r32(+val('vWidth'))} × ${r32(+val('vHeight'))} · ${val('vSec')} s`,
+  guides: () => S.guides.length ? `${S.guides.length}` : '',
   sampling: () => {
     const parts = [`${val('steps')} steps`, `${val('sampler') || '—'}/${val('scheduler') || '—'}`,
       `seed ${val('seed')}`, `×${val('batch') || 1}`];
@@ -1042,10 +1066,14 @@ function livePreview(buf) {
   if (dv.getUint32(0) !== 1) return;
   const type = dv.getUint32(4) === 2 ? 'image/png' : 'image/jpeg';
   const url = URL.createObjectURL(new Blob([buf.slice(8)], { type }));
-  let im = $('#livePrev');
-  if (!im) { im = document.createElement('img'); im.id = 'livePrev'; im.alt = 'live preview'; document.body.append(im); }
-  if (im.dataset.url) URL.revokeObjectURL(im.dataset.url);
-  im.src = url; im.dataset.url = url;
+  const old = S.liveUrl; S.liveUrl = url;
+  const th = $('.card.run .thumb.pending');
+  if (th) {
+    let im = $('img.live', th);
+    if (!im) { im = document.createElement('img'); im.className = 'live'; im.alt = 'Live preview'; th.prepend(im); }
+    im.src = url;
+  }
+  if (old) URL.revokeObjectURL(old);
 }
 async function pollPending() {      // backstop when websocket messages were missed
   for (const run of S.runs.filter(r => r.status === 'queued' || r.status === 'running')) {
@@ -1076,19 +1104,21 @@ function runStatus() {
 function setRunbar() {
   const st = runStatus();
   const pending = S.runs.filter(r => r.status === 'queued').length;
-  $('#runTitle').textContent = st ? `RUNNING ${st.run.mode === 'video' ? 'VIDEO' : 'IMAGE'} · seed ${st.run.seed}`
-    : pending ? `${pending} WAITING` : 'IDLE';
+  $('#runTitle').textContent = st ? `Generating ${st.run.mode === 'video' ? 'video' : 'image'} · seed ${st.run.seed}`
+    : pending ? `${pending} waiting` : 'Ready';
+  $('.runbar').classList.toggle('busy', !!st);
+  $('.runbar').classList.toggle('idle', !st && !pending);
   $('#barFill').style.width = (st ? st.pct : 0) + '%';
   $('#runPct').textContent = st && st.pct ? `${Math.round(st.pct)}%` : '';
   $('#runNode').textContent = st ? (S.node || 'starting…') : '';
   $('#runTime').textContent = st ? fmtS(st.el) : '';
   $('#runEta').textContent = st ? (st.eta || 'eta —') : '';
   $('#conn').className = 'dot ' + (S.online ? (st ? 'busy' : 'on') : 'off');
-  if (!st) $('#livePrev')?.remove();
+  if (!st && S.liveUrl) { URL.revokeObjectURL(S.liveUrl); S.liveUrl = null; }
 }
 
 /* ───────── gallery: contact sheet + filter + multi-select ───────── */
-const MODE_LBL = { t2i: 'Text → Image', i2i: 'Image → Image', multi: 'Multi-image', video: 'Video' };
+const MODE_LBL = { t2i: 'Text to Image', i2i: 'Image to Image', multi: 'Multi-image', video: 'Video' };
 function runMatches(r) {
   const outs = r.outputs || [];
   if (S.gFilter === 'images' && !outs.some(o => o.kind === 'image')) return false;
@@ -1101,14 +1131,18 @@ function runMatches(r) {
   return true;
 }
 const saveGFilter = () => save('galleryFilter', { f: S.gFilter, q: S.gQ });
+const LIB_TITLE = { all: 'All Results', images: 'Images', videos: 'Videos', failed: 'Failed' };
 function setGalleryFilter(f) {
   S.gFilter = f;
-  $$('.gfilter .fbtn').forEach(b => b.classList.toggle('on', b.dataset.filter === f));
+  $$('.gfilter .fbtn').forEach(b => { b.classList.toggle('on', b.dataset.filter === f); b.setAttribute('aria-pressed', b.dataset.filter === f); });
+  $('#libTitle').textContent = LIB_TITLE[f];
+  document.body.classList.remove('sb-open');
   saveGFilter(); renderGallery(); placeAllSegs();
 }
 function updateBulk() {
   const bar = $('#bulkBar'); if (!bar) return;
   bar.classList.toggle('hidden', !S.sel.size);
+  $('#gallery').classList.toggle('selecting', S.sel.size > 0);
   $('#bulkN').textContent = S.sel.size;
 }
 function renderGallery() {
@@ -1144,11 +1178,14 @@ function renderGallery() {
 }
 function cardEl(run, shown) {
   const c = document.createElement('div');
-  const head = `<b>${MODE_LBL[run.mode]}</b>${run.vmode ? ` · ${run.vmode}` : ''}`
-    + `${run.promptSource === 'builder' ? ` <span title="Prompt assembled with the Prompt builder">${icon('blocks')}builder</span>` : ''} · seed ${run.seed}`;
+  const head = `${MODE_LBL[run.mode]}${run.vmode ? ` · ${run.vmode}` : ''}`
+    + `${run.promptSource === 'builder' ? ` · <span title="Prompt assembled with the Prompt builder">${icon('blocks')}builder</span>` : ''} · seed ${run.seed}`;
+  const cap = (meta) => `<div class="cap"><p class="ptxt" title="${esc(run.prompt)}">${esc(run.prompt || 'Untitled')}</p>${meta}</div>`;
   if (run.status === 'queued' || run.status === 'running') {
     c.className = `card ${run.status === 'running' ? 'run' : 'queue'}`;
-    c.innerHTML = `<div class="thumb">${icon('clock', 'i play')}<div class="spin"></div></div><div class="meta">${head}<br>${run.status}… <span class="muted">${esc(run.summary)}</span></div>`;
+    const live = run.status === 'running' && S.liveUrl ? `<img class="live" src="${S.liveUrl}" alt="Live preview">` : '';
+    c.innerHTML = `<div class="thumb pending">${live}<div class="spin"></div><span class="plabel">${run.status === 'running' ? 'Generating' : 'Queued'}</span></div>`
+      + cap(`<div class="meta">${head}</div><div class="meta sub">${esc(run.summary)}</div>`);
     return c;
   }
   const outs = run.outputs || [];
@@ -1157,18 +1194,19 @@ function cardEl(run, shown) {
     ? (first.kind === 'video'
         ? `<video src="${viewUrl(first)}" preload="metadata" muted loop playsinline></video>`
         : `<img src="${viewUrl(first)}" loading="lazy" decoding="async" alt="${esc((run.prompt || 'result').slice(0, 80))}">`)
-    : '';
+    : run.status === 'error' ? icon('warn') : '';
   const secs = run.t1 ? ` · ${((run.t1 - (run.tStart || run.t0)) / 1000).toFixed(0)}s` : '';
+  const badge = run.status === 'error' ? `<span class="tag bad">Failed</span>`
+    : first?.kind === 'video' ? `<span class="tag">${icon('film')}Video${outs.length > 1 ? ` +${outs.length - 1}` : ''}</span>`
+    : outs.length > 1 ? `<span class="tag">+${outs.length - 1}</span>` : '';
   c.className = 'card ' + (run.status === 'error' ? 'error' : 'done') + (S.sel.has(run.id) ? ' sel' : '');
-  c.innerHTML = `<div class="thumb">${media}
-      <span class="tag">${run.status === 'error' ? 'FAILED' : first?.kind === 'video' ? 'VIDEO' : 'IMAGE'}${outs.length > 1 ? ` +${outs.length - 1}` : ''}</span>
+  c.innerHTML = `<div class="thumb">${media}${badge}
       <label class="sel-box"><input type="checkbox" ${S.sel.has(run.id) ? 'checked' : ''} aria-label="Select run ${esc(run.id)}"></label>
-    </div>
-    <div class="meta">${head}${secs}</div>
-    <div class="prompts"><p title="${esc(run.prompt)}">${esc(run.prompt)}</p></div>
-    ${run.status === 'error' ? `<div class="errtxt">${esc(run.error)}</div>` : ''}
-    <div class="meta"><span>${esc(run.summary)}${run.loras?.length ? ' · ' + esc(run.loras.join(', ')) : ''}</span></div>
-    <div class="acts"></div>`;
+    </div>`
+    + cap(`<div class="meta">${head}${secs}</div>`
+      + (run.status === 'error' ? `<div class="errtxt">${esc(run.error)}</div>` : '')
+      + `<div class="meta sub">${esc(run.summary)}${run.loras?.length ? ' · ' + esc(run.loras.join(', ')) : ''}</div>`)
+    + `<div class="acts"></div>`;
   const acts = $('.acts', c);
   const act = (ic, title, fn) => {
     const b = document.createElement('button');
@@ -1178,7 +1216,7 @@ function cardEl(run, shown) {
   };
   if (first?.kind === 'image') {
     const asset = { filename: first.filename, subfolder: first.subfolder, type: first.type, kind: 'image' };
-    act('send', 'Use as Picture 1 in Image → Image', () => sendTo('i2i', asset));
+    act('send', 'Use as Picture 1 in Image to Image', () => sendTo('i2i', asset));
     act('plus', 'Add to Multi-image pictures', () => sendTo('multi', asset));
     act('film', 'Use as first frame', () => sendTo('first', asset));
     act('film', 'Use as last frame', () => sendTo('last', asset));
@@ -1216,7 +1254,7 @@ function lbRender() {
     ? `<video src="${viewUrl(o)}" controls autoplay loop playsinline></video>`
     : `<img src="${viewUrl(o)}" alt="">`).join('')
     || `<p class="muted" style="padding:12px">No outputs (still ${run.status}).</p>`;
-  LB.html = nav + media + `<p class="muted small" style="margin:0 14px 12px">${esc(run.prompt)}</p>`;
+  LB.html = nav + media + `<p class="lbcap">${esc(run.prompt)}</p>`;
   $('#modalBody').innerHTML = LB.html;
   $('#modal').classList.remove('hidden');
   $('#lbPrev').onclick = () => lbStep(-1);
@@ -1262,15 +1300,22 @@ async function heartbeat() {
     const st = await api('system_stats');
     const was = S.online; S.online = true;
     const d = st.devices?.[0];
-    $('#vram').textContent = d ? `${d.name.replace(/^cuda:\d+\s*/, '').split(':')[0]} · VRAM ${(d.vram_free / 2 ** 30).toFixed(1)}/${(d.vram_total / 2 ** 30).toFixed(1)} GB free` : '';
-    $('#connText').textContent = 'ComfyUI ' + (st.system?.comfyui_version || 'online');
-    $('#startComfy').classList.add('hidden');
+    const gpu = d ? d.name.replace(/^cuda:\d+\s*/, '').split(':')[0].trim() : '';
+    $('#vram').textContent = d ? `${(d.vram_free / 2 ** 30).toFixed(1)} GB free` : '';
+    $('#connText').textContent = 'Connected';
+    $('#statusInfo').innerHTML = [`Connected · version ${esc(st.system?.comfyui_version || 'unknown')}`,
+      d && esc(gpu), d && `VRAM ${(d.vram_free / 2 ** 30).toFixed(1)} of ${(d.vram_total / 2 ** 30).toFixed(1)} GB free`]
+      .filter(Boolean).map(x => `<span>${x}</span>`).join('');
+    $$('[data-act="start"]').forEach(b => b.classList.add('hidden'));
+    $('#offlineNote').classList.add('hidden');
     $('#stopComfy').classList.remove('hidden');
     if (!was) { await loadInfo(); applySnap(load('form.' + S.mode, null)); renderLoras(); refresh(); pollPending(); }
   } catch {
     S.online = false;
     $('#connText').textContent = 'ComfyUI offline'; $('#vram').textContent = '';
-    $('#startComfy').classList.remove('hidden');
+    $('#statusInfo').innerHTML = '<span>Not reachable at the configured address.</span>';
+    $$('[data-act="start"]').forEach(b => b.classList.remove('hidden'));
+    $('#offlineNote').classList.remove('hidden');
     $('#stopComfy').classList.add('hidden');
   }
   setRunbar();
@@ -1282,7 +1327,7 @@ async function heartbeat() {
    .on / :checked state app.js already manages. Geometry is re-read through
    placeAllSegs(), called after every state change that can move a segment;
    a ResizeObserver covers size drift (filter count badges) and reflows. */
-const segTracks = () => $$('nav.tabs, .seg-track, .seg');
+const segTracks = () => $$('.seg-track, .seg');
 function segPlace(t) {
   let ind = t.querySelector('.seg-ind');
   if (!ind) {
@@ -1290,7 +1335,7 @@ function segPlace(t) {
     ind.className = 'seg-ind'; ind.setAttribute('aria-hidden', 'true');
     t.append(ind); t.classList.add('has-ind');
   }
-  const a = t.querySelector('button.on, .fbtn.on, input:checked + span');
+  const a = t.querySelector('button.on, input:checked + span');
   if (!a || !a.offsetWidth) { ind.style.opacity = '0'; return; }
   ind.style.opacity = '1';
   ind.style.left = a.offsetLeft + 'px';
@@ -1308,7 +1353,7 @@ function initSegIndicators() {
   const ro = new ResizeObserver(placeAllSegs);
   segTracks().forEach(t => {
     ro.observe(t);
-    t.querySelectorAll('button, .fbtn, label > span').forEach(el => ro.observe(el));
+    t.querySelectorAll('button, label > span').forEach(el => ro.observe(el));
   });
   // Builder pickers are rebuilt each refresh, so watch radios globally:
   // any radio click (or keyboard choice) moves its pill on that same click,
@@ -1320,20 +1365,60 @@ function initSegIndicators() {
   addEventListener('resize', placeAllSegs);
   placeAllSegs();
 }
-/* The top bar may wrap when crowded, so measure its real height into --head-h;
-   the sticky panels offset by it and can never be covered by the header. */
-function initHeadMeasure() {
-  const root = document.documentElement, head = $('header.top');
+/* Live sizes as CSS variables: the toolbar height places the panes below it, and the
+   floating composer's height pads the results grid so the last row can scroll clear of it. */
+function measureInto(el, name) {
   let last = 0;
   new ResizeObserver(() => {
-    const h = Math.round(head.getBoundingClientRect().height);
-    if (h && h !== last) { last = h; root.style.setProperty('--head-h', h + 'px'); }
-  }).observe(head);
+    const h = Math.round(el.getBoundingClientRect().height);
+    if (h && h !== last) { last = h; document.documentElement.style.setProperty(name, h + 'px'); }
+  }).observe(el);
+}
+/* Sidebar and inspector: docked on wide windows (closing is remembered), overlays on narrow ones. */
+const SB_NARROW = 760, INSP_NARROW = 1100;
+function syncPaneToggles() {
+  const b = document.body;
+  $('#sbToggle').setAttribute('aria-expanded', innerWidth <= SB_NARROW ? b.classList.contains('sb-open') : !b.classList.contains('sb-closed'));
+  $('#inspToggle').setAttribute('aria-expanded', innerWidth <= INSP_NARROW ? b.classList.contains('insp-open') : !b.classList.contains('insp-closed'));
+}
+function togglePane(kind, narrowAt) {
+  const b = document.body;
+  if (innerWidth <= narrowAt) {
+    const other = kind === 'sb' ? 'insp-open' : 'sb-open';
+    b.classList.remove(other);
+    b.classList.toggle(kind + '-open');
+  } else {
+    b.classList.toggle(kind + '-closed');
+    save('panes', { sb: b.classList.contains('sb-closed'), insp: b.classList.contains('insp-closed') });
+  }
+  syncPaneToggles();
+}
+function initPanes() {
+  const st = load('panes', {});
+  document.body.classList.toggle('sb-closed', !!st.sb);
+  document.body.classList.toggle('insp-closed', !!st.insp);
+  $('#sbToggle').onclick = () => togglePane('sb', SB_NARROW);
+  $('#inspToggle').onclick = () => togglePane('insp', INSP_NARROW);
+  $('#scrim').onclick = () => { document.body.classList.remove('sb-open', 'insp-open'); syncPaneToggles(); };
+  addEventListener('resize', syncPaneToggles);
+  syncPaneToggles();
+}
+/* ComfyUI status popover, anchored to the toolbar pill. */
+function setPop(open) {
+  $('#statusPop').classList.toggle('hidden', !open);
+  $('#statusPill').setAttribute('aria-expanded', open);
+}
+function initStatusPop() {
+  $('#statusPill').onclick = e => { e.stopPropagation(); setPop($('#statusPop').classList.contains('hidden')); };
+  document.addEventListener('click', e => { if (!e.target.closest('.status-wrap')) setPop(false); });
 }
 function init() {
-  $$('[data-key]').forEach(k => { k.textContent = KEY_MOD; });
+  $('#go').title = `Generate (${KEY_MOD === '⌘' ? '⌘↩' : 'Ctrl+Enter'})`;
   initSegIndicators();
-  initHeadMeasure();
+  measureInto($('header.top'), '--head-h');
+  measureInto($('#composer'), '--composer-h');
+  initPanes();
+  initStatusPop();
   S.runs = load('runs', []).map(r => (r.status === 'queued' || r.status === 'running') ? r : r);
   S.runs.forEach(r => { S.byId[r.id] = r; });
   const as = load('assets', null);
@@ -1359,8 +1444,8 @@ function init() {
     const i = tabs.indexOf(document.activeElement);
     if (i < 0) return;
     let n = null;
-    if (e.key === 'ArrowRight') n = (i + 1) % tabs.length;
-    else if (e.key === 'ArrowLeft') n = (i - 1 + tabs.length) % tabs.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') n = (i + 1) % tabs.length;
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') n = (i - 1 + tabs.length) % tabs.length;
     else if (e.key === 'Home') n = 0;
     else if (e.key === 'End') n = tabs.length - 1;
     if (n === null) return;
@@ -1369,12 +1454,13 @@ function init() {
     tabs[n].focus();
   });
   $('#gSearch').value = S.gQ;
-  $$('.gfilter .fbtn').forEach(b => b.classList.toggle('on', b.dataset.filter === S.gFilter));
+  $$('.gfilter .fbtn').forEach(b => { b.classList.toggle('on', b.dataset.filter === S.gFilter); b.setAttribute('aria-pressed', b.dataset.filter === S.gFilter); });
+  $('#libTitle').textContent = LIB_TITLE[S.gFilter];
   const d = DEFAULTS[group(S.mode)];
   setVal('steps', d.steps); setVal('prefix', d.prefix);
   applySnap(load('form.' + S.mode, null));
 
-  $('#form').addEventListener('input', e => {
+  const onFormInput = e => {
     if (e.target.id === 'prompt') S.promptSource = 'raw';
     if (e.target.closest('#builder')) {   // builder fields write straight to state; only the preview refreshes
       const key = BLD_TEXT_FIELDS[e.target.id];
@@ -1386,8 +1472,9 @@ function init() {
     if (e.target.id === 'vWidth' || e.target.id === 'vHeight') setVal('vAspect', 'custom');
     if (e.target.matches('[data-persist]')) persistForm();
     if (e.target.name === 'vmode' || e.target.id === 'refVidAudio') changed(); else refresh();
-  });
-  $('#form').addEventListener('change', e => { if (e.target.matches('select[data-persist]')) { persistForm(); refresh(); } });
+  };
+  const onFormChange = e => { if (e.target.matches('select[data-persist]')) { persistForm(); refresh(); } };
+  $$('[data-form]').forEach(r => { r.addEventListener('input', onFormInput); r.addEventListener('change', onFormChange); });
   $('#tagChips').onclick = e => { const t = e.target.dataset.tag; if (t) insertAtCursor(t); };
   $$('.presets [data-mp]').forEach(b => b.onclick = () => { setVal('mp', b.dataset.mp); persistForm(); refresh(); });
   $('#dice').onclick = () => { setVal('seed', randSeed()); persistForm(); };
@@ -1410,13 +1497,15 @@ function init() {
   };
   $('#bExample').onchange = () => bldExample($('#bExample').value);
   $('#bGuide').onclick = bldGuide;
-  $('#builder').ontoggle = () => { S.bld.open = $('#builder').open; saveBld(); };
+  $('#bldBtn').onclick = openBuilder;
+  $('#bldDone').onclick = closeBuilder;
+  $('#builder').onclick = e => { if (e.target.id === 'builder') closeBuilder(); };
   $('#go').onclick = generate;
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       // while writing in the builder, the same shortcut applies the draft instead of generating
-      const inBld = $('#builder')?.open && !$('#builder').classList.contains('hidden') && e.target.closest('#bldBody');
+      const inBld = bldOpen() && e.target.closest('#bldBody');
       if (inBld) applyBld(false); else generate();
       return;
     }
@@ -1424,6 +1513,9 @@ function init() {
       if (confirmResolve) closeConfirm(false);
       else if (LB) lbClose();
       else if (!$('#modal').classList.contains('hidden')) $('#modal').classList.add('hidden');
+      else if (!$('#statusPop').classList.contains('hidden')) { setPop(false); $('#statusPill').focus(); }
+      else if (bldOpen()) closeBuilder();
+      else if (document.body.matches('.sb-open, .insp-open')) { document.body.classList.remove('sb-open', 'insp-open'); syncPaneToggles(); }
       return;
     }
     if (LB && !$('#modal').classList.contains('hidden')) {
@@ -1446,18 +1538,26 @@ function init() {
       <textarea readonly>${esc(json)}</textarea>`);
     $('#cpy').onclick = () => navigator.clipboard.writeText(json);
   };
-  $('#interrupt').onclick = () => post('interrupt', {}).catch(e => showErr(e.message));
+  const interrupt = () => post('interrupt', {}).catch(e => showErr(e.message));
+  $('#interrupt').onclick = () => { setPop(false); interrupt(); };
+  $('#runStop').onclick = interrupt;
   $('#clearQueue').onclick = async () => {
+    setPop(false);
     await post('queue', { clear: true }).catch(e => showErr(e.message));
     S.runs.filter(r => r.status === 'queued').forEach(r => finish(r, 'error', 'Removed from queue'));
   };
   $('#freeMem').onclick = () => post('free', { unload_models: true, free_memory: true }).then(heartbeat).catch(e => showErr(e.message));
-  $('#startComfy').onclick = async () => {
-    $('#startComfy').textContent = 'Starting…';
+  const starts = $$('[data-act="start"]');
+  starts.forEach(b => b.onclick = async () => {
+    starts.forEach(x => { x.textContent = 'Starting…'; x.disabled = true; });
     await fetch('/api/start-comfy', { method: 'POST' });
-    const t = setInterval(async () => { await heartbeat(); if (S.online) { clearInterval(t); $('#startComfy').textContent = 'Start ComfyUI'; } }, 3000);
-  };
+    const t = setInterval(async () => {
+      await heartbeat();
+      if (S.online) { clearInterval(t); starts.forEach(x => { x.textContent = 'Start ComfyUI'; x.disabled = false; }); setPop(false); }
+    }, 3000);
+  });
   $('#stopComfy').onclick = async () => {
+    setPop(false);
     if (!await confirmDialog('Stop ComfyUI', 'Any running generation will be cancelled.', { okLabel: 'Stop ComfyUI' })) return;
     const btn = $('#stopComfy');
     const done = () => { btn.textContent = 'Stop ComfyUI'; btn.disabled = false; };

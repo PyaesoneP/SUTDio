@@ -22,7 +22,6 @@
 <symbol id="i-image" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="5.5" cy="6.5" r="1.2"/><path d="M2.5 11.5l3.5-3 3 2.5 2.5-2 2 2"/></symbol>
 <symbol id="i-film" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M5 3v10M11 3v10M2 6.5h3M2 9.5h3M11 6.5h3M11 9.5h3"/></symbol>
 <symbol id="i-layers" viewBox="0 0 16 16"><path d="M8 2L2 5.5 8 9l6-3.5L8 2zM2 9.5l6 3.5 6-3.5"/></symbol>
-<symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.8"/></symbol>
 <symbol id="i-cpu" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1"/><path d="M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/></symbol>
 <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2 4.5h7M13.5 4.5H14M2 8h2M8.5 8H14M2 11.5h7M13.5 11.5H14"/><circle cx="11.2" cy="4.5" r="1.6"/><circle cx="6" cy="8" r="1.6"/><circle cx="11.2" cy="11.5" r="1.6"/></symbol>
 <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10.5V2.5M4.5 6L8 2.5 11.5 6M2.5 13.5h11"/></symbol>
@@ -31,91 +30,297 @@
 <symbol id="i-arrow-r" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></symbol>
 <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.5 3.5h7l2 6v4h-11v-4zM2.5 9.5h3.6l1 2h1.8l1-2h3.6"/></symbol>
 <symbol id="i-play" viewBox="0 0 16 16"><path d="M5.5 3.5l7 4.5-7 4.5v-9z"/></symbol>
-<symbol id="i-enter" viewBox="0 0 16 16"><path d="M13.5 3v4.5a2 2 0 0 1-2 2H4.5M7.5 7L4 9.5l3.5 2.5"/></symbol>
 <symbol id="i-blocks" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="8" y="8" width="5.5" height="5.5" rx="1"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 1.8v2.8h-2.8"/></symbol>
 <symbol id="i-dice" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="1.5"/><path d="M5.8 5.8v.01M10.2 5.8v.01M8 8v.01M5.8 10.2v.01M10.2 10.2v.01"/></symbol>
 <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11"/></symbol>
+<symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11M3.3 5h1M3.3 7h1"/></symbol>
+<symbol id="i-inspector" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11M11.8 5h1M11.8 7h1"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 0 16 16"><path d="M8 13V3.5M3.8 7.5L8 3.3l4.2 4.2"/></symbol>
+<symbol id="i-wand" viewBox="0 0 16 16"><path d="M2.5 13.5l7.5-7.5M8.8 4.8l2.4 2.4M11.5 1.8v2M10.5 2.8h2M13.8 5.2v1.6M13 6h1.6M5 2v1.6M4.2 2.8h1.6"/></symbol>
+<symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1.2"/></symbol>
+<symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+<symbol id="i-text" viewBox="0 0 16 16"><path d="M3 4.5V3h10v1.5M8 3v10M6 13h4"/></symbol>
 </defs></svg>
 
+<!-- Window toolbar: pane toggles, brand, search, connection status -->
 <header class="top">
   <div class="top-bar">
+    <button type="button" class="icon-btn" id="sbToggle" aria-controls="sidebar" aria-expanded="true" title="Show or hide the sidebar" aria-label="Toggle sidebar"><svg class="i"><use href="#i-sidebar"/></svg></button>
     <div class="brand"><img class="lockup lockup-light" src="/static/lockup-light.svg" alt="SUTDio logo" height="30" width="107"><img class="lockup lockup-dark" src="/static/lockup-dark.svg" alt="SUTDio logo" height="30" width="107"><small>MiniMax H3 · ComfyUI</small></div>
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Generation modes">
-      <button data-mode="t2i" class="on" role="tab" aria-selected="true" tabindex="0"><svg class="i tab-ic"><use href="#i-image"/></svg>Text → Image</button>
-      <button data-mode="i2i" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-send"/></svg>Image → Image</button>
-      <button data-mode="multi" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-layers"/></svg>Multi-image → Image</button>
-      <button data-mode="video" role="tab" aria-selected="false" tabindex="-1"><svg class="i tab-ic"><use href="#i-film"/></svg>Video</button>
-    </nav>
-    <div class="status">
-      <span class="status-pill">
-        <span id="conn" class="dot off" title="ComfyUI connection"></span>
-        <span id="connText">offline</span>
+    <span class="spacer"></span>
+    <label class="gsearch"><svg class="i"><use href="#i-search"/></svg><input id="gSearch" type="search" placeholder="Search" aria-label="Search runs by seed, prompt or run id"></label>
+    <div class="status-wrap">
+      <button type="button" class="status-pill" id="statusPill" aria-haspopup="dialog" aria-expanded="false" aria-controls="statusPop">
+        <span id="conn" class="dot off"></span>
+        <span id="connText">Offline</span>
         <span id="vram" class="muted"></span>
-      </span>
-      <button id="startComfy" class="ghost hidden">Start ComfyUI</button>
-      <button id="stopComfy" class="ghost hidden" title="Stop the ComfyUI server (running jobs will be cancelled)">Stop ComfyUI</button>
-      <button id="freeMem" class="ghost" title="Unload models and free VRAM">Free VRAM</button>
-      <button id="themeBtn" class="icon-btn" title="Theme: system" aria-label="Switch theme"><svg class="i"><use href="#i-monitor"/></svg></button>
+      </button>
+      <div id="statusPop" class="popover hidden" role="dialog" aria-label="ComfyUI server">
+        <b class="pop-title">ComfyUI</b>
+        <div id="statusInfo" class="pop-info"></div>
+        <div class="pop-acts">
+          <button type="button" id="startComfy" class="accentbtn hidden" data-act="start">Start ComfyUI</button>
+          <button type="button" id="interrupt" class="pop-btn"><svg class="i"><use href="#i-stop"/></svg>Interrupt current run</button>
+          <button type="button" id="clearQueue" class="pop-btn"><svg class="i"><use href="#i-x"/></svg>Clear queue</button>
+          <button type="button" id="freeMem" class="pop-btn"><svg class="i"><use href="#i-cpu"/></svg>Free VRAM</button>
+          <button type="button" id="stopComfy" class="pop-btn danger hidden">Stop ComfyUI</button>
+        </div>
+      </div>
     </div>
+    <button type="button" id="themeBtn" class="icon-btn" title="Theme: system" aria-label="Switch theme"><svg class="i"><use href="#i-monitor"/></svg></button>
+    <button type="button" class="icon-btn" id="inspToggle" aria-controls="inspector" aria-expanded="true" title="Show or hide the inspector" aria-label="Toggle inspector"><svg class="i"><use href="#i-inspector"/></svg></button>
   </div>
 </header>
 
-<main>
-<form id="form" class="panel" autocomplete="off" onsubmit="return false">
+<div class="app">
 
-  <!-- ───── Inputs ───── -->
-  <section data-show="i2i">
-    <h3>Source image <span class="tag">&lt;Picture 1&gt;</span></h3>
-    <div class="slots" id="slots-i2i" data-list="i2i" data-max="1" data-kind="image" data-tag="Picture"></div>
-  </section>
-
-  <section data-show="multi">
-    <h3>Pictures <small class="muted">Picture 1 is the source; up to 8 more references. Drag cards to reorder.</small></h3>
-    <div class="slots" id="slots-multi" data-list="multi" data-max="9" data-kind="image" data-tag="Picture"></div>
-  </section>
-
-  <section data-show="video">
-    <h3>Video mode</h3>
-    <div class="seg" id="vmodeSeg">
-      <label><input type="radio" name="vmode" value="t2v" data-persist checked><span>Text → Video</span></label>
-      <label><input type="radio" name="vmode" value="first" data-persist><span>First frame</span></label>
-      <label><input type="radio" name="vmode" value="firstlast" data-persist><span>First + last frame</span></label>
-      <label><input type="radio" name="vmode" value="ref" data-persist><span>References → Video</span></label>
+<!-- ───── Sidebar: what to make, and which results to show ───── -->
+<aside class="sidebar" id="sidebar" aria-label="Sidebar">
+  <div class="sb-sec">
+    <h6>Create</h6>
+    <nav class="sb-list" id="tabs" role="tablist" aria-orientation="vertical" aria-label="Generation modes">
+      <button type="button" data-mode="t2i" class="on" role="tab" aria-selected="true" tabindex="0"><svg class="i"><use href="#i-text"/></svg><span>Text to Image</span></button>
+      <button type="button" data-mode="i2i" role="tab" aria-selected="false" tabindex="-1"><svg class="i"><use href="#i-image"/></svg><span>Image to Image</span></button>
+      <button type="button" data-mode="multi" role="tab" aria-selected="false" tabindex="-1"><svg class="i"><use href="#i-layers"/></svg><span>Multi-image</span></button>
+      <button type="button" data-mode="video" role="tab" aria-selected="false" tabindex="-1"><svg class="i"><use href="#i-film"/></svg><span>Video</span></button>
+    </nav>
+  </div>
+  <div class="sb-sec">
+    <h6>Library</h6>
+    <div class="sb-list gfilter" role="group" aria-label="Filter results">
+      <button type="button" class="fbtn on" data-filter="all"><svg class="i"><use href="#i-grid"/></svg><span>All Results</span><span class="fcount" id="fc-all">0</span></button>
+      <button type="button" class="fbtn" data-filter="images"><svg class="i"><use href="#i-image"/></svg><span>Images</span><span class="fcount" id="fc-images">0</span></button>
+      <button type="button" class="fbtn" data-filter="videos"><svg class="i"><use href="#i-film"/></svg><span>Videos</span><span class="fcount" id="fc-videos">0</span></button>
+      <button type="button" class="fbtn" data-filter="failed"><svg class="i"><use href="#i-warn"/></svg><span>Failed</span><span class="fcount" id="fc-failed">0</span></button>
     </div>
-    <div class="row frames" data-vshow="first firstlast">
-      <div><h4>First frame</h4><div class="slots" data-list="first" data-max="1" data-kind="image"></div></div>
-      <div data-vshow="firstlast"><h4>Last frame</h4><div class="slots" data-list="last" data-max="1" data-kind="image"></div></div>
+  </div>
+</aside>
+
+<!-- ───── Stage: results grid with the prompt composer floating over it ───── -->
+<main class="stage" id="stage">
+  <div class="stage-scroll">
+    <div class="stage-head">
+      <h2 id="libTitle">All Results</h2>
+      <span class="spacer"></span>
+      <button type="button" class="plain small" id="clearGallery">Clear List</button>
     </div>
-    <div data-vshow="ref">
-      <h4>Reference images <small class="muted">up to 9 · &lt;Picture N&gt;</small></h4>
-      <div class="slots" data-list="refImg" data-max="9" data-kind="image" data-tag="Picture"></div>
-      <h4>Reference videos <small class="muted">up to 3 · 2–15 s · &lt;Video N&gt;</small></h4>
-      <div class="slots" data-list="refVid" data-max="3" data-kind="video" data-tag="Video"></div>
-      <h4>Reference audio <small class="muted">up to 3 · &lt;Audio N&gt;</small></h4>
-      <div class="slots" data-list="refAud" data-max="3" data-kind="audio" data-tag="Audio"></div>
+    <div id="bulkBar" class="hidden">
+      <b id="bulkN">0</b> selected
+      <span class="spacer"></span>
+      <button type="button" class="bulk-btn" id="bulkDl"><svg class="i"><use href="#i-dl"/></svg>Download</button>
+      <button type="button" class="bulk-btn" id="bulkEdit"><svg class="i"><use href="#i-send"/></svg>Send to Edit</button>
+      <button type="button" class="bulk-btn" id="bulkDel"><svg class="i"><use href="#i-trash"/></svg>Remove</button>
+      <button type="button" class="bulk-btn" id="bulkClear"><svg class="i"><use href="#i-x"/></svg>Clear</button>
+    </div>
+    <div id="gallery" class="gallery"></div>
+  </div>
+
+  <div class="composer" id="composer" data-form>
+    <div class="runbar idle">
+      <span class="rb-spin" aria-hidden="true"></span>
+      <b id="runTitle">Ready</b>
+      <span id="runNode"></span>
+      <span id="runPct"></span>
+      <span id="runTime"></span>
+      <span id="runEta"></span>
+      <span id="queueInfo"></span>
+      <button type="button" class="plain small" id="runStop" title="Interrupt the current run"><svg class="i"><use href="#i-stop"/></svg>Stop</button>
+      <div class="bar"><div id="barFill"></div></div>
+    </div>
+    <div id="offlineNote" class="note hidden">
+      <span class="dot off"></span><span>ComfyUI isn't running.</span>
+      <button type="button" class="accentbtn small" id="startComfy2" data-act="start">Start ComfyUI</button>
+    </div>
+    <div id="err" class="err hidden"></div>
+
+    <div class="cm-card">
+      <div class="cm-inputs">
+        <div data-show="video" class="cm-row">
+          <div class="seg" id="vmodeSeg" role="radiogroup" aria-label="Video mode">
+            <label><input type="radio" name="vmode" value="t2v" data-persist checked><span>Text to Video</span></label>
+            <label><input type="radio" name="vmode" value="first" data-persist><span>First frame</span></label>
+            <label><input type="radio" name="vmode" value="firstlast" data-persist><span>First + last frame</span></label>
+            <label><input type="radio" name="vmode" value="ref" data-persist><span>References</span></label>
+          </div>
+        </div>
+        <div data-show="i2i" class="cm-group"><span class="cm-lbl">Source image</span>
+          <div class="slots" id="slots-i2i" data-list="i2i" data-max="1" data-kind="image" data-tag="Picture"></div></div>
+        <div data-show="multi" class="cm-group"><span class="cm-lbl">Pictures <small>Picture 1 is the source; drag to reorder</small></span>
+          <div class="slots" id="slots-multi" data-list="multi" data-max="9" data-kind="image" data-tag="Picture"></div></div>
+        <div data-show="video">
+          <div class="cm-frames" data-vshow="first firstlast">
+            <div class="cm-group"><span class="cm-lbl">First frame</span><div class="slots" data-list="first" data-max="1" data-kind="image"></div></div>
+            <div class="cm-group" data-vshow="firstlast"><span class="cm-lbl">Last frame</span><div class="slots" data-list="last" data-max="1" data-kind="image"></div></div>
+          </div>
+          <div class="cm-frames" data-vshow="ref">
+            <div class="cm-group"><span class="cm-lbl">Images <small>up to 9</small></span><div class="slots" data-list="refImg" data-max="9" data-kind="image" data-tag="Picture"></div></div>
+            <div class="cm-group"><span class="cm-lbl">Videos <small>up to 3 · 2–15 s</small></span><div class="slots" data-list="refVid" data-max="3" data-kind="video" data-tag="Video"></div></div>
+            <div class="cm-group"><span class="cm-lbl">Audio <small>up to 3</small></span><div class="slots" data-list="refAud" data-max="3" data-kind="audio" data-tag="Audio"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="chips" id="tagChips"></div>
+      <label id="promptLabel" class="sr-only" for="prompt">Prompt</label>
+      <textarea id="prompt" data-persist rows="2" placeholder="Describe the image…"></textarea>
+      <div class="cm-foot">
+        <button type="button" class="plain small" id="bldBtn" data-show="t2i i2i multi" aria-controls="builder"><svg class="i"><use href="#i-wand"/></svg>Prompt Builder</button>
+        <span class="cm-hint" id="promptHint"></span>
+        <span class="cm-count" id="promptCount"></span>
+        <button type="button" id="go" class="send" aria-label="Generate"><svg class="i"><use href="#i-arrow-up"/></svg></button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ───── Inspector: every setting that shapes the run ───── -->
+<aside class="inspector" id="inspector" aria-label="Inspector" data-form>
+  <details class="sec" data-band="canvas" data-show="t2i i2i multi" open>
+    <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Canvas</span><span class="sum" id="sum-canvas"></span></summary>
+    <div class="inner">
+    <div class="grid3">
+      <label>Aspect ratio <select id="aspect" data-persist></select></label>
+      <label>Megapixels <input type="number" id="mp" data-persist value="3" min="0.1" max="32" step="0.1"></label>
+      <div class="mpset"><span class="lbl">Presets</span>
+        <span class="presets seg-track" role="group" aria-label="Megapixel presets">
+        <button type="button" data-mp="1">1</button><button type="button" data-mp="1.5">1.5</button>
+        <button type="button" data-mp="3">3</button><button type="button" data-mp="4">4</button><button type="button" data-mp="8">8</button><button type="button" data-mp="16">16</button></span></div>
+    </div>
+    <div class="grid3" data-custom>
+      <label>Width <input type="number" id="width" data-persist value="2048" min="64" max="16384" step="32"></label>
+      <label>Height <input type="number" id="height" data-persist value="1536" min="64" max="16384" step="32"></label>
+      <div></div>
+    </div>
+    <p class="muted small" id="canvasOut"></p>
+    </div>
+  </details>
+
+  <details class="sec" data-band="vcanvas" data-show="video" open>
+    <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Canvas &amp; Duration</span><span class="sum" id="sum-vcanvas"></span></summary>
+    <div class="inner">
+    <div class="grid3">
+      <label>Aspect <select id="vAspect" data-persist>
+        <option value="16:9">16:9 landscape</option><option value="9:16">9:16 portrait</option>
+        <option value="1:1">1:1 square</option><option value="4:3">4:3</option><option value="3:4">3:4</option>
+        <option value="3:2">3:2</option><option value="2:3">2:3</option><option value="21:9">21:9 cinema</option>
+        <option value="first">match first frame</option><option value="custom">custom pixels</option></select></label>
+      <label>Size <select id="vSize" data-persist>
+        <option value="0.2">Draft · 0.2 MP</option><option value="0.4" selected>Preview · 0.4 MP</option>
+        <option value="0.6">0.6 MP</option><option value="0.8">0.8 MP</option>
+        <option value="native">Native · 768 short edge (≈1 MP)</option></select></label>
+      <div></div>
+    </div>
+    <div class="grid3">
+      <label>Width <input type="number" id="vWidth" data-persist value="864" min="32" max="4096" step="32"></label>
+      <label>Height <input type="number" id="vHeight" data-persist value="480" min="32" max="4096" step="32"></label>
+      <div></div>
+    </div>
+    <div class="grid3">
+      <label>Duration (s) <input type="range" id="vSec" data-persist min="0.5" max="15" step="0.25" value="5"></label>
+      <label>Frame rate (output) <input type="number" id="vFps" data-persist value="24" min="1" max="120" step="1"></label>
+      <div class="muted small" id="durOut"></div>
+    </div>
+    <p class="muted small">H3 samples at 24 fps on a 17k+5 frame grid; trained range ≈ 5–15 s (124–362 frames). Native area cap 768×1344.</p>
+    </div>
+  </details>
+
+  <details class="sec" data-band="refs" data-show="video" data-vshow="ref" open>
+    <summary><svg class="i chev"><use href="#i-chev"/></svg><span>References</span></summary>
+    <div class="inner">
       <div class="grid2">
         <label>Reference image size
           <select id="refSize" data-persist><option value="match">match (generation area, faster)</option><option value="max">max (2048 px, best identity, slower)</option></select></label>
         <label class="check"><input type="checkbox" id="refVidAudio" data-persist checked> Use each reference video's soundtrack</label>
       </div>
     </div>
-  </section>
+  </details>
 
-  <!-- ───── Prompt ───── -->
-  <section>
-    <h3 id="promptLabel">Prompt</h3>
-    <div class="chips" id="tagChips"></div>
-    <textarea id="prompt" data-persist rows="7" placeholder="Describe the image…"></textarea>
-    <div class="row between">
-      <span class="muted small" id="promptHint"></span>
-      <span class="muted small" id="promptCount"></span>
+  <details class="sec" data-band="guides" data-show="video">
+    <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Keyframe Guides</span><span class="sum" id="sum-guides"></span></summary>
+    <div class="inner">
+      <p class="muted small">Anchor an image or a sound at any frame.</p>
+      <div id="guides"></div>
+      <div class="row">
+        <button type="button" class="ghost" id="addGuideImg">+ Image guide</button>
+        <button type="button" class="ghost" id="addGuideAud">+ Audio guide</button>
+      </div>
     </div>
-  </section>
+  </details>
 
-  <!-- ───── Prompt builder ───── -->
-  <details class="sec builder" id="builder" data-show="t2i i2i multi">
-    <summary><span>Prompt builder</span><small class="muted" id="bldSummary">step by step · official H3-Image guide</small></summary>
+  <details class="sec" data-band="sampling">
+    <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Sampling</span><span class="sum" id="sum-sampling"></span></summary>
+    <div class="inner">
+      <div class="presets wide" id="presetBtns"></div>
+      <div class="grid3">
+        <label>Steps <input type="number" id="steps" data-persist value="50" min="1" max="200"></label>
+        <label>Sampler <select id="sampler" data-persist></select></label>
+        <label>Scheduler <select id="scheduler" data-persist></select></label>
+      </div>
+      <div class="grid3">
+        <label>Seed <span class="inline"><input type="number" id="seed" data-persist value="42" min="0"><button type="button" class="ghost icon-only" id="dice" title="Random seed" aria-label="Randomize seed"><svg class="i"><use href="#i-dice"/></svg></button></span></label>
+        <label>After each run <select id="seedMode" data-persist><option value="fixed">keep seed</option><option value="increment">increment</option><option value="random">randomize</option></select></label>
+        <label>Batch count <input type="number" id="batch" data-persist value="1" min="1" max="64"></label>
+      </div>
+      <div data-show="video" class="grid3">
+        <label class="check"><input type="checkbox" id="shiftOn" data-persist> Override sigma shift</label>
+        <label>Video shift <input type="number" id="shiftV" data-persist value="12" min="0.01" max="100" step="0.01"></label>
+        <label>Audio shift <input type="number" id="shiftA" data-persist value="3" min="0.01" max="100" step="0.01"></label>
+      </div>
+    </div>
+  </details>
+
+  <details class="sec" data-band="models">
+    <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Models &amp; LoRAs</span><span class="sum" id="sum-models"></span></summary>
+    <div class="inner">
+      <div class="grid3">
+        <label>Diffusion model <select id="model" data-persist></select></label>
+        <label>Text encoder <select id="te" data-persist></select></label>
+        <label>Video VAE <select id="vae" data-persist></select></label>
+      </div>
+      <div class="grid3" data-show="video">
+        <label>Audio VAE <select id="avae" data-persist></select></label>
+        <label>Weight dtype <select id="dtype" data-persist></select></label>
+        <div></div>
+      </div>
+      <h4>LoRA stack <small class="muted">applied in order; strength 0 or None is skipped</small></h4>
+      <div id="loras"></div>
+      <button type="button" class="ghost" id="addLora">+ LoRA</button>
+    </div>
+  </details>
+
+  <details class="sec" data-band="output">
+    <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Output</span><span class="sum" id="sum-output"></span></summary>
+    <div class="inner">
+      <div class="grid3">
+        <label>Filename prefix <input type="text" id="prefix" data-persist value="h3studio/img"></label>
+        <label data-show="video">Container <select id="vFormat" data-persist><option>auto</option><option>mp4</option><option>mkv</option><option>webm</option></select></label>
+        <label data-show="video">Codec <select id="vCodec" data-persist><option>auto</option><option>h264</option><option>av1</option></select></label>
+      </div>
+      <div class="grid3" data-show="video">
+        <label>H.264 CRF <small class="muted">(blank = auto)</small><input type="number" id="vCrf" data-persist min="0" max="51" step="1" placeholder="auto"></label>
+        <label>Bit depth <select id="vBits" data-persist><option value="auto">auto</option><option value="8">8</option><option value="10">10</option></select></label>
+        <label>Colour space <select id="vColor" data-persist><option>sRGB</option><option>HDR</option><option>HDR PQ</option></select></label>
+      </div>
+      <label class="check" data-show="video"><input type="checkbox" id="vAudio" data-persist checked> Include generated audio track</label>
+    </div>
+  </details>
+
+  <div class="insp-foot">
+    <button type="button" id="showApi" class="plain small">Show API JSON</button>
+  </div>
+</aside>
+
+</div>
+<div id="scrim" class="scrim" aria-hidden="true"></div>
+
+<!-- ───── Prompt builder sheet ───── -->
+<div id="builder" class="bsheet hidden" role="dialog" aria-modal="true" aria-labelledby="bldTitle" data-form>
+  <div class="bsheet-card">
+    <div class="bsheet-head">
+      <div><b id="bldTitle">Prompt Builder</b><small class="muted" id="bldSummary">Step by step, following the official H3-Image guide</small></div>
+      <span class="spacer"></span>
+      <button type="button" class="accentbtn" id="bldDone">Done</button>
+    </div>
     <div id="bldBody" class="bld">
 
       <div class="bldform">
@@ -191,166 +396,8 @@
         </div>
       </aside>
     </div>
-  </details>
-
-  <!-- ───── Keyframe guides (video) ───── -->
-  <section data-show="video">
-    <h3>Keyframe guides <small class="muted">anchor an image or a sound at any frame</small></h3>
-    <div id="guides"></div>
-    <div class="row">
-      <button type="button" class="ghost" id="addGuideImg">+ Image guide</button>
-      <button type="button" class="ghost" id="addGuideAud">+ Audio guide</button>
-    </div>
-  </section>
-
-  <!-- ───── Canvas ───── -->
-  <section data-show="t2i i2i multi">
-    <h3>Canvas</h3>
-    <div class="grid3">
-      <label>Aspect ratio <select id="aspect" data-persist></select></label>
-      <label>Megapixels <input type="number" id="mp" data-persist value="3" min="0.1" max="32" step="0.1"></label>
-      <div class="presets"><span class="muted small">MP</span>
-        <button type="button" data-mp="1">1</button><button type="button" data-mp="1.5">1.5</button>
-        <button type="button" data-mp="3">3</button><button type="button" data-mp="4">4</button><button type="button" data-mp="8">8</button><button type="button" data-mp="16">16</button></div>
-    </div>
-    <div class="grid3" data-custom>
-      <label>Width <input type="number" id="width" data-persist value="2048" min="64" max="16384" step="32"></label>
-      <label>Height <input type="number" id="height" data-persist value="1536" min="64" max="16384" step="32"></label>
-      <div></div>
-    </div>
-    <p class="muted small" id="canvasOut"></p>
-  </section>
-
-  <section data-show="video">
-    <h3>Canvas & duration</h3>
-    <div class="grid3">
-      <label>Aspect <select id="vAspect" data-persist>
-        <option value="16:9">16:9 landscape</option><option value="9:16">9:16 portrait</option>
-        <option value="1:1">1:1 square</option><option value="4:3">4:3</option><option value="3:4">3:4</option>
-        <option value="3:2">3:2</option><option value="2:3">2:3</option><option value="21:9">21:9 cinema</option>
-        <option value="first">match first frame</option><option value="custom">custom pixels</option></select></label>
-      <label>Size <select id="vSize" data-persist>
-        <option value="0.2">Draft · 0.2 MP</option><option value="0.4" selected>Preview · 0.4 MP</option>
-        <option value="0.6">0.6 MP</option><option value="0.8">0.8 MP</option>
-        <option value="native">Native · 768 short edge (≈1 MP)</option></select></label>
-      <div></div>
-    </div>
-    <div class="grid3">
-      <label>Width <input type="number" id="vWidth" data-persist value="864" min="32" max="4096" step="32"></label>
-      <label>Height <input type="number" id="vHeight" data-persist value="480" min="32" max="4096" step="32"></label>
-      <div></div>
-    </div>
-    <div class="grid3">
-      <label>Duration (s) <input type="range" id="vSec" data-persist min="0.5" max="15" step="0.25" value="5"></label>
-      <label>Frame rate (output) <input type="number" id="vFps" data-persist value="24" min="1" max="120" step="1"></label>
-      <div class="muted small" id="durOut"></div>
-    </div>
-    <p class="muted small">H3 samples at 24 fps on a 17k+5 frame grid; trained range ≈ 5–15 s (124–362 frames). Native area cap 768×1344.</p>
-  </section>
-
-  <!-- ───── Sampling ───── -->
-  <details class="sec" data-band="sampling">
-    <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Sampling</span><span class="sum" id="sum-sampling"></span></summary>
-    <div class="inner">
-      <div class="presets wide" id="presetBtns"></div>
-      <div class="grid3">
-        <label>Steps <input type="number" id="steps" data-persist value="50" min="1" max="200"></label>
-        <label>Sampler <select id="sampler" data-persist></select></label>
-        <label>Scheduler <select id="scheduler" data-persist></select></label>
-      </div>
-      <div class="grid3">
-        <label>Seed <span class="inline"><input type="number" id="seed" data-persist value="42" min="0"><button type="button" class="ghost icon-only" id="dice" title="Random seed" aria-label="Randomize seed"><svg class="i"><use href="#i-dice"/></svg></button></span></label>
-        <label>After each run <select id="seedMode" data-persist><option value="fixed">keep seed</option><option value="increment">increment</option><option value="random">randomize</option></select></label>
-        <label>Batch count <input type="number" id="batch" data-persist value="1" min="1" max="64"></label>
-      </div>
-      <div data-show="video" class="grid3">
-        <label class="check"><input type="checkbox" id="shiftOn" data-persist> Override sigma shift</label>
-        <label>Video shift <input type="number" id="shiftV" data-persist value="12" min="0.01" max="100" step="0.01"></label>
-        <label>Audio shift <input type="number" id="shiftA" data-persist value="3" min="0.01" max="100" step="0.01"></label>
-      </div>
-    </div>
-  </details>
-
-  <!-- ───── Models ───── -->
-  <details class="sec" data-band="models">
-    <summary><svg class="i chev"><use href="#i-layers"/></svg><span>Models &amp; LoRAs</span><span class="sum" id="sum-models"></span></summary>
-    <div class="inner">
-      <div class="grid3">
-        <label>Diffusion model <select id="model" data-persist></select></label>
-        <label>Text encoder <select id="te" data-persist></select></label>
-        <label>Video VAE <select id="vae" data-persist></select></label>
-      </div>
-      <div class="grid3" data-show="video">
-        <label>Audio VAE <select id="avae" data-persist></select></label>
-        <label>Weight dtype <select id="dtype" data-persist></select></label>
-        <div></div>
-      </div>
-      <h4>LoRA stack <small class="muted">applied in order; strength 0 or None is skipped</small></h4>
-      <div id="loras"></div>
-      <button type="button" class="ghost" id="addLora">+ LoRA</button>
-    </div>
-  </details>
-
-  <!-- ───── Output ───── -->
-  <details class="sec" data-band="output">
-    <summary><svg class="i chev"><use href="#i-out"/></svg><span>Output</span><span class="sum" id="sum-output"></span></summary>
-    <div class="inner">
-      <div class="grid3">
-        <label>Filename prefix <input type="text" id="prefix" data-persist value="h3studio/img"></label>
-        <label data-show="video">Container <select id="vFormat" data-persist><option>auto</option><option>mp4</option><option>mkv</option><option>webm</option></select></label>
-        <label data-show="video">Codec <select id="vCodec" data-persist><option>auto</option><option>h264</option><option>av1</option></select></label>
-      </div>
-      <div class="grid3" data-show="video">
-        <label>H.264 CRF <small class="muted">(blank = auto)</small><input type="number" id="vCrf" data-persist min="0" max="51" step="1" placeholder="auto"></label>
-        <label>Bit depth <select id="vBits" data-persist><option value="auto">auto</option><option value="8">8</option><option value="10">10</option></select></label>
-        <label>Colour space <select id="vColor" data-persist><option>sRGB</option><option>HDR</option><option>HDR PQ</option></select></label>
-      </div>
-      <label class="check" data-show="video"><input type="checkbox" id="vAudio" data-persist checked> Include generated audio track</label>
-    </div>
-  </details>
-
-  <div class="actions">
-    <button type="button" id="go" class="primary">Generate <kbd data-key>Ctrl</kbd><kbd><svg class="i"><use href="#i-enter"/></svg></kbd></button>
-    <button type="button" id="showApi" class="ghost">API JSON</button>
-    <button type="button" id="interrupt" class="ghost">Interrupt</button>
-    <button type="button" id="clearQueue" class="ghost">Clear queue</button>
   </div>
-  <div id="err" class="err hidden"></div>
-</form>
-
-<aside class="results">
-  <div class="runbar">
-    <b id="runTitle">Idle</b>
-    <span id="runNode"></span>
-    <span id="runPct"></span>
-    <span id="runTime"></span>
-    <span id="runEta"></span>
-    <span id="queueInfo"></span>
-    <div class="bar"><div id="barFill"></div></div>
-  </div>
-
-  <div class="gfilter" role="group" aria-label="Filter results">
-    <span class="seg-track">
-      <button type="button" class="fbtn on" data-filter="all">All <span class="fcount" id="fc-all">0</span></button>
-      <button type="button" class="fbtn" data-filter="images"><svg class="i"><use href="#i-image"/></svg>Images <span class="fcount" id="fc-images">0</span></button>
-      <button type="button" class="fbtn" data-filter="videos"><svg class="i"><use href="#i-film"/></svg>Videos <span class="fcount" id="fc-videos">0</span></button>
-      <button type="button" class="fbtn" data-filter="failed"><svg class="i"><use href="#i-warn"/></svg>Failed <span class="fcount" id="fc-failed">0</span></button>
-    </span>
-    <label class="gsearch"><svg class="i"><use href="#i-search"/></svg><input id="gSearch" type="search" placeholder="seed, prompt, run id…" aria-label="Search runs"></label>
-  </div>
-  <div id="bulkBar" class="hidden">
-    <b id="bulkN">0</b> selected
-    <span class="spacer"></span>
-    <button type="button" class="bulk-btn" id="bulkDl"><svg class="i"><use href="#i-dl"/></svg>Download</button>
-    <button type="button" class="bulk-btn" id="bulkEdit"><svg class="i"><use href="#i-send"/></svg>Send to Edit</button>
-    <button type="button" class="bulk-btn" id="bulkDel"><svg class="i"><use href="#i-trash"/></svg>Remove</button>
-    <button type="button" class="bulk-btn" id="bulkClear"><svg class="i"><use href="#i-x"/></svg>Clear</button>
-  </div>
-
-  <div class="row between"><h3>Results</h3><button class="ghost small" id="clearGallery">Clear list</button></div>
-  <div id="gallery" class="gallery"></div>
-</aside>
-</main>
+</div>
 
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Details">
   <div class="sheet">
