@@ -2,9 +2,33 @@
 
 All notable changes to H3 Studio are recorded here. This project is pre-release: tags move fast and the UI is not yet stable.
 
-## [v0.2.0-beta.1]: draft
+## [v0.2.0-beta.2]: draft
 
-Status: **draft pre-release**. Not published yet. The `v0.2.0-beta.1` tag points at the commit containing this work.
+Status: **draft pre-release**. Published once #47 and #48 are merged; the tag is created from `main` at that point.
+
+A new window layout and an easier prompt builder.
+
+### Changed
+
+- **SUTDio name and logo**: a new mark, wordmark and palette ([#31](https://github.com/PyaesoneP/SUTDio/pull/31), [#32](https://github.com/PyaesoneP/SUTDio/pull/32)).
+- **Three-pane window.** Modes and library filters sit in a sidebar, results fill the middle with the prompt in a floating composer, and settings move to an inspector on the right. Either side pane can be hidden; on narrow windows they slide in over the results.
+- **ComfyUI controls** (Start, Stop, Interrupt, Clear queue, Free VRAM) moved into a popover on the connection pill. The composer offers Start ComfyUI when ComfyUI is down.
+- **Prompt builder** opens as a sheet. Steps use plain words, phrase chips add common wording in one click, and Use Prompt / Add to Prompt sit in the header. Examples are listed when the draft is empty.
+- **Look and feel.** Cards lead with the prompt, the live preview shows inside the running card, progress shows in a slim strip above the composer, and confirmations are small alerts. Modes are named Text to Image, Image to Image, Multi-image and References.
+
+### Fixed
+
+- Toolbar controls could sit off-screen below 680px ([#46](https://github.com/PyaesoneP/SUTDio/issues/46)).
+- Ticking No text in the image ticked the wrong builder step.
+
+### Known limitations
+
+- On phones the prompt builder's preview sits below its steps.
+- Still checked by scripted browser runs against a mocked ComfyUI only; there is no test suite in the repo yet.
+
+## [v0.2.0-beta.1]: 2026-11-25
+
+Status: **pre-release**.
 
 ### Added
 
@@ -31,3 +55,4 @@ Status: **draft pre-release**. Not published yet. The `v0.2.0-beta.1` tag points
 - Persisted gallery keeps the last 200 runs with graphs stripped; the full API graph lives only in the `runs.jsonl` record.
 
 [v0.2.0-beta.1]: https://github.com/PyaesoneP/SUTDio/releases/tag/v0.2.0-beta.1
+[v0.2.0-beta.2]: https://github.com/PyaesoneP/SUTDio/releases/tag/v0.2.0-beta.2
