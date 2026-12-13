@@ -22,6 +22,11 @@
 
 SUTDio is a local web frontend for [MiniMax H3](https://github.com/MiniMax-AI/MiniMax-H3-Image) in ComfyUI. It covers text to image, image to image, multi-reference edits and video in one window laid out like a macOS app: modes and library on the left, results in the middle with a floating prompt composer, and settings in an inspector on the right.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/window-dark.webp">
+  <img src="docs/screenshots/window-light.webp" width="100%" alt="SUTDio window: modes and library in the sidebar, a grid of results with the prompt composer at the bottom, and Canvas, Sampling, Models and Output settings in the inspector">
+</picture>
+
 ## System requirements
 
 - **A working ComfyUI install** with MiniMax H3 support: the H3 Studio custom nodes (`H3StudioModels` / `H3StudioGenerate` / `H3StudioEdit` / `H3StudioRender`) **or** the official standalone-checkpoint path (`h3_image` diffusion checkpoint + `CLIPLoader` with type `minimax` + image VAE). Default location: `~/comfyui` (override with `--comfy-dir`).
@@ -69,6 +74,24 @@ The image modes follow the official MiniMax H3-Image checkpoint (`h3_image` in t
 - **Run logging**: every finished or failed run is appended to `runs.jsonl` with its prompt, inputs, outputs, settings and full API graph, an AI-use record. Point it at a project with `--log`.
 - **API JSON**: shows or downloads the exact graph for the current seed, so a run can be repeated from a script.
 - **Theme** (system / light / dark), per-mode form persistence (`localStorage`), keyboard shortcuts (Ctrl/Cmd+Enter to generate, Escape to close, arrows in the lightbox).
+
+## Screenshots
+
+The prompt builder turns a few short steps into a full prompt in the official guide's order. Phrase chips add common wording in one click.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/builder-dark.webp">
+  <img src="docs/screenshots/builder-light.webp" width="100%" alt="Prompt Builder sheet with a subject filled in, framing and light phrase chips selected, and the assembled prompt in the preview column">
+</picture>
+
+Video with references: pictures, videos and audio go into the composer, and duration, size and keyframe guides sit in the inspector.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/video-dark.webp">
+  <img src="docs/screenshots/video-light.webp" width="100%" alt="Video mode with two reference pictures in the composer and Canvas & Duration and References settings in the inspector">
+</picture>
+
+<sub>Screenshots follow your light or dark theme. Result thumbnails are placeholders standing in for generated images.</sub>
 
 ## Documentation
 
