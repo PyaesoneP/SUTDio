@@ -130,6 +130,7 @@ function applySnap(s) {
       setVal(k, x); }
   }
   if (s.loras) S.loras = s.loras.map(l => ({ ...l }));
+  placeAllSegs();   // code-driven radio/segment changes produce no events
 }
 const persistForm = () => save('form.' + S.mode, snap());
 const persistAssets = () => save('assets', { lists: S.lists, guides: S.guides });
@@ -176,6 +177,7 @@ function refresh() {
   $('#promptCount').textContent = `${val('prompt').length} chars`;
   renderBuilder();
   syncBandSummaries();
+  placeAllSegs();
 }
 
 function tagsForMode() {
@@ -1102,7 +1104,7 @@ const saveGFilter = () => save('galleryFilter', { f: S.gFilter, q: S.gQ });
 function setGalleryFilter(f) {
   S.gFilter = f;
   $$('.gfilter .fbtn').forEach(b => b.classList.toggle('on', b.dataset.filter === f));
-  saveGFilter(); renderGallery();
+  saveGFilter(); renderGallery(); placeAllSegs();
 }
 function updateBulk() {
   const bar = $('#bulkBar'); if (!bar) return;
@@ -1119,6 +1121,7 @@ function renderGallery() {
   }
   for (const k of Object.keys(total)) { const el = document.getElementById('fc-' + k); if (el) el.textContent = total[k]; }
   const shown = S.runs.filter(runMatches).slice(0, 60);
+  const prevShown = new Set(S.gShown.map(r => r.id));   // entrance plays only for newcomers
   S.gShown = shown;
   if (!shown.length) {
     const box = document.createElement('div'); box.className = 'gempty';
@@ -1132,7 +1135,11 @@ function renderGallery() {
     updateBulk();
     return;
   }
-  for (const run of shown) host.append(cardEl(run, shown));
+  for (const run of shown) {
+    const el = cardEl(run, shown);
+    if (!prevShown.has(run.id)) el.classList.add('enter');
+    host.append(el);
+  }
   updateBulk();
 }
 function cardEl(run, shown) {
@@ -1272,29 +1279,39 @@ async function heartbeat() {
 /* ───────── wiring ───────── */
 /* Sliding glass pill behind the active segment of every segmented control
    (mode tabs, gallery filters, radio segs). Purely visual: it follows the
-   .on / :checked state app.js already manages. */
+   .on / :checked state app.js already manages. Geometry is re-read through
+   placeAllSegs(), called after every state change that can move a segment;
+   a ResizeObserver covers size drift (filter count badges) and reflows. */
+const segTracks = () => $$('nav.tabs, .seg-track, .seg');
+function segPlace(t) {
+  let ind = t.querySelector('.seg-ind');
+  if (!ind) {
+    ind = document.createElement('i');
+    ind.className = 'seg-ind'; ind.setAttribute('aria-hidden', 'true');
+    t.append(ind); t.classList.add('has-ind');
+  }
+  const a = t.querySelector('button.on, .fbtn.on, input:checked + span');
+  if (!a || !a.offsetWidth) { ind.style.opacity = '0'; return; }
+  ind.style.opacity = '1';
+  ind.style.left = a.offsetLeft + 'px';
+  ind.style.width = a.offsetWidth + 'px';
+  ind.style.top = a.offsetTop + 'px';
+  ind.style.height = a.offsetHeight + 'px';
+  requestAnimationFrame(() => ind.classList.add('in'));   // animate only after first paint
+}
+let segRaf = 0;
+function placeAllSegs() {
+  if (segRaf) return;   // coalesce bursts (keystrokes, RO callbacks) into one reflow next frame
+  segRaf = requestAnimationFrame(() => { segRaf = 0; segTracks().forEach(segPlace); });
+}
 function initSegIndicators() {
-  const tracks = () => $$('nav.tabs, .seg-track, .seg');
-  const place = (t) => {
-    let ind = t.querySelector('.seg-ind');
-    if (!ind) {
-      ind = document.createElement('i');
-      ind.className = 'seg-ind'; ind.setAttribute('aria-hidden', 'true');
-      t.append(ind); t.classList.add('has-ind');
-    }
-    const a = t.querySelector('button.on, .fbtn.on, input:checked + span');
-    if (!a || !a.offsetWidth) { ind.style.opacity = '0'; return; }
-    ind.style.opacity = '1';
-    ind.style.left = a.offsetLeft + 'px';
-    ind.style.width = a.offsetWidth + 'px';
-    ind.style.top = a.offsetTop + 'px';
-    ind.style.height = a.offsetHeight + 'px';
-    requestAnimationFrame(() => ind.classList.add('in'));   // animate only after first paint
-  };
-  const placeAll = () => tracks().forEach(place);
-  placeAll();
-  document.addEventListener('click', placeAll, true);
-  addEventListener('resize', placeAll);
+  const ro = new ResizeObserver(placeAllSegs);
+  segTracks().forEach(t => {
+    ro.observe(t);
+    t.querySelectorAll('button, .fbtn, label > span').forEach(el => ro.observe(el));
+  });
+  addEventListener('resize', placeAllSegs);
+  placeAllSegs();
 }
 function init() {
   $$('[data-key]').forEach(k => { k.textContent = KEY_MOD; });
@@ -1482,7 +1499,7 @@ function init() {
   $('#modalClose').onclick = hideModal;
   $('#modal').onclick = e => { if (e.target.id === 'modal') hideModal(); };
 
-  renderLoras(); changed(); renderGallery();
+  renderLoras(); changed(); renderGallery(); placeAllSegs();
   connectWS(); heartbeat();
   setInterval(heartbeat, 5000);
   setInterval(setRunbar, 120);   // status strip ticker: elapsed/eta refresh between progress messages
