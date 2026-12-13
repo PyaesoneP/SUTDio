@@ -40,25 +40,29 @@ Each mode has separate persisted form state (`localStorage`, prefix `h3studio.`)
 
 ## Prompt builder
 
-Opens as a sheet from **Prompt Builder** in the composer, on Text to Image and the edit modes. It assembles an official-style prompt from numbered steps instead of free typing.
+Opens as a sheet from **Prompt Builder** in the composer, on Text to Image and the edit modes. You fill in short numbered steps and it writes a full prompt in the order the official guide asks for. The **Preview** column shows that prompt as you type.
+
+Most text steps have phrase chips underneath (for example "a wide shot", "golden-hour sunlight", "watermarks"). Click one to add the phrase to the field; click it again to take it out. A chip is lit while its phrase is in the field, including when you typed it yourself. Each step's number turns into a tick once it is filled, and the sheet's title shows how many steps are done.
 
 **Text to Image**
 
-1. Image type (photo, cinematic, illustration, painting, poster, infographic, UI screen, product shot, logo, grid/storyboard, free): sets the opening line, shown as a live preview.
-2. Subject: one frozen moment: what the image shows.
-3. Layout: where things sit (left/right, foreground, grid rows × columns).
-4. Text on the image: every visible word in quotes, with its placement; the **No text in the image** toggle skips this step.
-5. Look: light, materials, colour (visible attributes only).
-6. Exclusions & canvas: optional; an exclusions line and a canvas ratio, with the option to sync the canvas ratio back to the Canvas section when the prompt is replaced.
+1. Kind of image (photo, cinematic, illustration, painting, poster, infographic, UI screen, product shot, logo, grid/storyboard, free text): sets how the prompt opens; the line below shows the opening.
+2. Subject: who or what, doing what, and where, as one moment.
+3. Framing and layout (optional): how close the camera is and where things sit.
+4. Text in the image: every word that should appear, one entry per block of text, with where and how it is printed. Tick **No text in the image** to say so instead.
+5. Light and look: light, colour and materials.
+6. Leave out and shape (optional): things that must not appear, and a shape (aspect ratio). With **Also set the canvas to this shape** ticked, **Use Prompt** also sets Canvas ▸ Aspect ratio.
 
 **Image to Image / Multi-image**
 
-1. References: one card per uploaded Picture: what the picture contributes, and how it is used (`fully preserved` / `partially preserved` / `exact property transfer` / `weak reference`), plus a Detail line. Quick chips cover identity-locked edits (e.g. change clothes/pose/expression, keep the face).
-2. Target: the finished image in one line ("The target image …" is prepended).
-3. Changes & new content: the final state, not commands; note the changes that matter (a colour change, a new background…).
-4. Text on the image: optional.
+1. Your pictures: one card per picture in the composer. Say what it shows, then pick what happens to it: **Keep as is**, **Keep, but change** (say what stays and what changes; chips cover keeping a person's face while changing clothes, pose or expression), **Borrow a property** (one exact colour or material) or **Loose inspiration**. The prompt still uses the guide's wording (fully preserved, partially preserved, exact property transfer, weak reference). With no pictures yet, the card offers **Add Pictures…**.
+2. Result: finish the sentence "The target image …".
+3. What changes: the finished state, not instructions.
+4. Text in the image: optional.
 
-The right-hand column of the sheet shows the assembled paragraph live, an approximate token budget (4096 cap), a per-step checklist, a chip row that inserts `<Picture N>` / `<Subject N>` / `<Video N>` / `<Audio N>` at the cursor, and the actions **Replace prompt**, **Add to prompt** (both close the sheet and put the text in the composer), **Copy**, **Clear**, **Load example…**, Guide (opens the vendored official guide). Runs produced from the builder are logged with `prompt_source: "builder"`; typing raw into the prompt box logs `prompt_source: "raw"`.
+While you edit, the Preview column offers `<Picture N>` and `<Subject N>` chips that insert the tag where you are typing.
+
+Actions: **Use Prompt** replaces the prompt box (Ctrl/Cmd+Enter does the same while typing in the sheet), **Add to Prompt** adds after what is there, and both close the sheet. **Close** (or Escape) keeps your draft for next time. Under the preview: **Copy**, **Clear**, an **Examples…** menu (asks before replacing a draft), and **Official writing guide** (opens the vendored guide). With an empty draft, the examples are listed in the Preview column instead. Runs produced from the builder are logged with `prompt_source: "builder"`; typing raw into the prompt box logs `prompt_source: "raw"`.
 
 Builder examples are official-style briefs (potter photograph, sales dashboard for Text to Image; blue-cup local colour edit, fashion-poster property transfer, identity-locked café portrait for editing). Nothing in the app writes anything outside the brief.
 

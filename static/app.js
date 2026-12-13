@@ -225,17 +225,38 @@ const BLD_TYPES = [
   ['logo', 'Logo / mark', 'A logo mark: '], ['grid', 'Grid / storyboard', 'A grid of panels: '], ['free', 'Free text', ''],
 ];
 const BLD_RATIOS = ['1:1', '5:4', '4:3', '3:2', '16:9', '21:9', '4:5', '3:4', '2:3', '9:16'];
-const BLD_RELS = { full: 'fully preserved', partial: 'partially preserved', transfer: 'exact property transfer', weak: 'weak reference' };
+// plain labels for the four reference relationships; the assembled prompt still uses the guide's wording
+const BLD_RELS = { full: 'Keep as is', partial: 'Keep, but change', transfer: 'Borrow a property', weak: 'Loose inspiration' };
 const BLD_REL_HINT = {
   full: '', partial: 'its shape, position and scale remain while its colour changes',
   transfer: 'body colour transferred to <Subject 1>', weak: 'style reference for the new background, with freely adapted forms',
 };
 const BLD_REL_TIP = {
-  full: 'Nothing about it changes.',
-  partial: 'Part of it stays. Describe what changes in Detail.',
-  transfer: 'Borrows one exact property (colour, material) from this reference.',
-  weak: 'Loose inspiration; the target may adapt freely.',
+  full: 'It appears in the result exactly as it is.',
+  partial: 'Some of it stays and some changes. Say which below. For a person, keep the face and change the rest.',
+  transfer: 'The result takes one exact property from it, such as its colour or material.',
+  weak: 'The result only takes inspiration from it, such as a style or mood.',
 };
+const BLD_DET_LABEL = { partial: 'What stays and what changes', transfer: 'Which property, and where it goes', weak: 'What it inspires' };
+/* one-click phrases for the free-text steps; clicking again removes the phrase */
+const BLD_SUGG = {
+  'b-layout': { sep: ', ', list: ['a close-up view', 'a medium shot', 'a wide shot', 'seen from a low angle', 'seen from above',
+    'the subject centred in the frame', 'the subject on the left third', 'a softly blurred background'] },
+  'b-light': { sep: ', ', list: ['soft window light', 'golden-hour sunlight', 'overcast daylight', 'studio lighting on a plain backdrop',
+    'neon light at night', 'warm earth tones', 'muted pastel colours', 'high-contrast black and white', 'fine film grain',
+    'glossy surfaces with crisp reflections'] },
+  'b-exclude': { sep: ', ', list: ['watermarks', 'brand logos', 'additional people', 'borders or frames'] },
+  'b-changes': { sep: '; ', list: ['the rest of the image remains unchanged', 'lighting and shadows match the original scene',
+    'the camera angle and framing remain the same'] },
+};
+const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const snipRe = snip => new RegExp(`(?:^|\\s*[,;]\\s*)${escRe(snip)}(?=\\s*(?:[,;.]|$))`, 'i');
+const hasSnip = (text, snip) => snipRe(snip).test(text.trim());
+function toggleSnip(text, snip, sep) {
+  const t = text.trim();
+  if (hasSnip(t, snip)) return t.replace(snipRe(snip), '').replace(/^[\s,;.]+/, '').trim();
+  return t ? t.replace(/[,;.\s]*$/, '') + sep + snip : snip;
+}
 const BLD_QUICK = [   // appended to a partial-preservation detail; edits to lock a person's identity
   'face, facial features, hairstyle and skin tone remain exactly as in the source',
   'body proportions and apparent age remain',
@@ -343,7 +364,9 @@ function renderBuilder() {
     renderBChips('bRatio', BLD_RATIOS.map(r => [r, r]), b.ratio || '',
       x => { b.ratio = b.ratio === x ? '' : x; saveBld(); renderBuilder(); });
     const t = BLD_TYPES.find(x => x[0] === b.type) || BLD_TYPES[0];
-    $('#bOpenPreview').textContent = t[2] ? `Opening line: “${t[2]}…”` : 'Free text. The Subject field is used exactly as written.';
+    $('#bOpenPreview').textContent = t[2] ? `The prompt starts “${t[2].trim()} …”` : 'The prompt starts with your Subject, word for word.';
+    $('#bTextsT2i').classList.toggle('hidden', !!b.noText);
+    $('[data-bld="t2i"] [data-addtext]').classList.toggle('hidden', !!b.noText);
   } else renderBSubs(b);
   renderBTexts(b);
   renderBExample();
@@ -355,7 +378,7 @@ function openBuilder() {
   renderBuilder();
   $('#builder').classList.remove('hidden');
   $('#bldBtn').setAttribute('aria-expanded', 'true');
-  ($('#bldBody .bstep:not(.hidden) textarea') || $('#bldDone')).focus();
+  ($('#bldBody .bstep:not(.hidden) textarea') || $('#bUse')).focus();
 }
 function closeBuilder() {
   if (!bldOpen()) return;
@@ -375,14 +398,48 @@ function renderBChips(hostId, pairs, cur, onPick) {
 }
 function renderBExample() {
   const sel = $('#bExample'), list = BLD_EXAMPLES[bldVariant()] || [];
-  sel.innerHTML = '<option value="">Load example…</option>'
+  sel.innerHTML = '<option value="">Examples…</option>'
     + list.map((x, i) => `<option value="${i}">${esc(x.label || 'Example ' + (i + 1))}</option>`).join('');
+  const host = $('#bExList'); host.innerHTML = '';
+  list.forEach((x, i) => {
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ghost';
+    btn.textContent = x.label || 'Example ' + (i + 1);
+    btn.onclick = () => bldExample(i);
+    host.append(btn);
+  });
+}
+function renderBSugg() {
+  $$('#bldBody .bsugg[data-for]').forEach(host => {
+    const cfg = BLD_SUGG[host.dataset.for], field = document.getElementById(host.dataset.for);
+    host.innerHTML = '';
+    cfg.list.forEach(snip => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = snip; btn.dataset.snip = snip;
+      btn.onclick = () => { field.value = toggleSnip(field.value, snip, cfg.sep); syncBldField(field); };
+      host.append(btn);
+    });
+  });
+}
+/* a suggestion chip is lit while its phrase is in the field */
+function syncSnipChips() {
+  $$('#bldBody .bsugg[data-for], #bldBody .bquick').forEach(host => {
+    const field = host.dataset.for ? document.getElementById(host.dataset.for) : $('.bdet input', host.closest('.bcard'));
+    if (!field) return;
+    $$('button', host).forEach(btn => {
+      const on = hasSnip(field.value, btn.dataset.snip);
+      btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on);
+    });
+  });
 }
 function renderBSubs(b) {
   const host = $('#bSubjects'), pics = S.lists[S.mode] || [];
   while (b.subs.length < pics.length) b.subs.push({ what: '', rel: 'full', detail: '' });
   host.innerHTML = '';
-  if (!pics.length) { host.innerHTML = '<p class="muted small">Add Pictures above. Each slot gets a definition sentence once you name what it contributes.</p>'; return; }
+  if (!pics.length) {
+    host.innerHTML = `<div class="bempty"><p>Add the picture${S.mode === 'multi' ? 's' : ''} you want to edit first.</p>
+      <button type="button" class="ghost" id="bAddPic">Add Picture${S.mode === 'multi' ? 's' : ''}…</button></div>`;
+    $('#bAddPic').onclick = () => { const d = $(`[data-list="${S.mode}"] .drop`); if (d) d.click(); };
+    return;
+  }
   pics.forEach((pic, i) => {
     const s = b.subs[i] || (b.subs[i] = { what: '', rel: 'full', detail: '' });
     const card = document.createElement('div'); card.className = 'bcard';
@@ -390,19 +447,27 @@ function renderBSubs(b) {
         ${pic.kind === 'image' ? `<img class="bthumb" src="${viewUrl(pic)}" alt="">` : ''}
         <span class="tag">&lt;Picture ${i + 1}&gt;</span>
         <span class="muted small bpicname" title="${esc(pic.filename)}">${esc(pic.filename)}</span></div>
-      <label>What it is <small class="muted">free text may cite pictures, e.g. “The woman in &lt;Picture 1&gt; and the close-up in &lt;Picture 2&gt;”</small>
-        <input class="bwhat" type="text" placeholder="the red cup on the left" value="${esc(s.what)}"></label>
+      <label>What it shows
+        <input class="bwhat" type="text" placeholder="the red cup on the left" value="${esc(s.what)}"
+          title="You can name several pictures, e.g. “The woman in <Picture 1> and the close-up in <Picture 2>”"></label>
+      <p class="bhint">What happens to it</p>
       <div class="seg brel">${Object.entries(BLD_RELS).map(([k, l]) =>
-        `<label title="${esc(BLD_REL_TIP[k])}"><input type="radio" name="brel${i}" value="${k}" ${s.rel === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
-      <label class="bdet">Detail <small class="muted">what stays and what changes</small>
+        `<label><input type="radio" name="brel${i}" value="${k}" ${s.rel === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+      <p class="bhint brelhint"></p>
+      <label class="bdet"><span class="bdetlbl"></span>
         <input type="text" placeholder="${esc(BLD_REL_HINT[s.rel])}" value="${esc(s.detail)}"></label>
       <div class="presets bquick"></div>`;
     const what = $('.bwhat', card), det = $('.bdet input', card), quick = $('.bquick', card);
-    const syncDetail = () => { card.querySelector('.bdet').classList.toggle('hidden', s.rel === 'full'); quick.classList.toggle('hidden', s.rel !== 'partial'); };
+    const syncDetail = () => {
+      $('.bdet', card).classList.toggle('hidden', s.rel === 'full');
+      $('.bdetlbl', card).textContent = BLD_DET_LABEL[s.rel] || '';
+      $('.brelhint', card).textContent = BLD_REL_TIP[s.rel];
+      quick.classList.toggle('hidden', s.rel !== 'partial');
+    };
     syncDetail();
     BLD_QUICK.forEach(snip => {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = snip;
-      btn.onclick = () => { s.detail = s.detail.trim() ? `${s.detail.replace(/[,\s]*$/, '')}, ${snip}` : snip; det.value = s.detail; saveBld(); updateBldOut(); };
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = snip; btn.dataset.snip = snip;
+      btn.onclick = () => { s.detail = det.value = toggleSnip(det.value, snip, ', '); saveBld(); updateBldOut(); };
       quick.append(btn);
     });
     what.oninput = () => { s.what = what.value; saveBld(); updateBldOut(); };
@@ -419,8 +484,8 @@ function renderBTexts(b) {
   const host = bldVariant() === 't2i' ? t2i : edit;
   (b.texts || []).forEach((t, i) => {
     const row = document.createElement('div'); row.className = 'brow';
-    row.innerHTML = `<label>Text <small class="muted">one line per visual line</small><textarea rows="2" placeholder="MONEY TALKS">${esc(t.text)}</textarea></label>
-      <label>Placement<input type="text" placeholder="above the sign, in large serif capitals" value="${esc(t.where)}"></label>
+    row.innerHTML = `<label>Words <small class="muted">one line per printed line</small><textarea rows="2" placeholder="OPEN HOUSE 2027">${esc(t.text)}</textarea></label>
+      <label>Where and how<input type="text" placeholder="across the top, in large red capitals" value="${esc(t.where)}"></label>
       <button type="button" class="ghost" title="Remove" aria-label="Remove">${icon('x')}</button>`;
     const [ta, where] = [$('textarea', row), $('input[type=text]', row)];
     ta.oninput = () => { t.text = ta.value; saveBld(); updateBldOut(); };
@@ -432,8 +497,14 @@ function renderBTexts(b) {
 function updateBldOut() {
   if (!bldVariant()) return;
   const b = bldState(), txt = assemblePrompt();
-  $('#bOut').textContent = txt || 'Fill the steps. The assembled paragraph appears here, in the official order.';
+  $('#bOut').textContent = txt || (bldVariant() === 't2i'
+    ? 'Your prompt appears here as you fill in the steps. Start with the Subject.'
+    : 'Your prompt appears here as you fill in the steps. Start by saying what each picture shows.');
   $('#bOut').classList.toggle('muted', !txt);
+  $('#bStart').classList.toggle('hidden', !!txt);
+  $('#bSideActs').classList.toggle('hidden', !txt);
+  $('#bUse').disabled = $('#bAppend').disabled = !txt;
+  syncSnipChips();
   const est = Math.round(txt.length / 4);
   $('#bCount').textContent = txt ? `≈ ${est} of 4096 tokens` : '';
   $('#bCount').classList.toggle('warn', est > 3500);
@@ -443,35 +514,32 @@ function updateBldOut() {
     bud.classList.toggle('warn', est > 3500 && est <= 4096);
     bud.classList.toggle('over', est > 4096);
   }
-  markBSteps(b);
+  const filled = markBSteps(b);
   renderBTokChips();
-  const filled = bldVariant() === 't2i'
-    ? [b.subject, b.layout, b.light, b.exclude, b.noText || (b.texts || []).some(t => (t.text || '').trim()), b.ratio].filter(Boolean).length
-    : [b.target, b.changes, (b.texts || []).some(t => (t.text || '').trim()), (b.subs || []).some(s => (s.what || '').trim())].filter(Boolean).length;
-  $('#bldSummary').textContent = txt ? `${filled} step${filled === 1 ? '' : 's'} filled · ≈${est} tokens` : 'step by step · official H3-Image guide';
+  $('#bldSummary').textContent = `${filled.filter(Boolean).length} of ${filled.length} steps filled`;
 }
-/* per-step completion: number chip turns into a green check as each step gets filled */
+/* per-step completion: number chip turns into a green check as each step gets filled; returns the flags */
 function markBSteps(b) {
   const v = bldVariant();
   const any = xs => xs.some(x => (x || '').trim());
   const filled = v === 't2i'
-    ? [b.type, any([b.subject]), any([b.layout]), (b.texts || []).some(t => (t.text || '').trim()), any([b.light]),
-       any([b.exclude]) || b.ratio || !!b.noText]
+    ? [b.type, any([b.subject]), any([b.layout]), !!b.noText || (b.texts || []).some(t => (t.text || '').trim()), any([b.light]),
+       any([b.exclude]) || !!b.ratio]
     : [(b.subs || []).some(s => (s.what || '').trim()), any([b.target]), any([b.changes]), (b.texts || []).some(t => (t.text || '').trim())];
   $$('#bldBody [data-step]').forEach(el =>
     el.classList.toggle('done', !el.classList.contains('hidden') && !!filled[+el.dataset.step - 1]));
+  return filled;
 }
 /* one-click reference tags for the edit steps: inserts at the caret of the last focused field */
 let bLastField = null;
 document.addEventListener('focusin', e => { if (e.target.matches('#bldBody textarea, #bldBody input[type=text]')) bLastField = e.target; });
 function renderBTokChips() {
-  const row = $('#bTokRow'); if (!row) return;
-  const v = bldVariant();
-  const tags = v === 'edit'
-    ? [...(S.lists[S.mode] || []).map((_, i) => `<Picture ${i + 1}>`),
-       ...(bldState().subs || []).map((s, i) => `<Subject ${i + 1}>`), '<Video 1>', '<Audio 1>']
+  const row = $('#bTokRow');
+  const pics = (S.lists[S.mode] || []).length;
+  const tags = bldVariant() === 'edit' && pics
+    ? [...Array.from({ length: pics }, (_, i) => `<Picture ${i + 1}>`), ...Array.from({ length: pics }, (_, i) => `<Subject ${i + 1}>`)]
     : [];
-  row.classList.toggle('hidden', !tags.length);
+  $('#bTokWrap').classList.toggle('hidden', !tags.length);
   if (row.dataset.tags === tags.join(',')) return;   // no rebuild while typing: keeps focus safe
   row.dataset.tags = tags.join(',');
   row.innerHTML = '';
@@ -506,7 +574,7 @@ function syncBldField(el) {
 }
 function applyBld(append) {
   const txt = assemblePrompt();
-  if (!txt.trim()) return showErr('The builder has nothing to assemble yet: fill at least step 2 (Subject) or step 1 (References).');
+  if (!txt.trim()) return;
   const ta = $('#prompt');
   ta.value = append && ta.value.trim() ? `${ta.value.trimEnd()} ${txt}` : txt;
   S.promptSource = 'builder';
@@ -521,13 +589,14 @@ function applyBld(append) {
   setTimeout(() => ta.classList.remove('flash'), 1100);
   toast('ok', append ? 'Builder draft appended' : 'Prompt replaced', `${txt.length} characters · from the builder steps`);
 }
-function bldExample(idx) {
+async function bldExample(idx) {
   const set = BLD_EXAMPLES[bldVariant()] || [], ex = set[+idx];
   $('#bExample').value = '';
   if (!ex) return;
+  if (assemblePrompt().trim()
+    && !await confirmDialog('Replace your draft with this example?', 'The steps you filled in are replaced. The prompt box is not touched.', { okLabel: 'Load Example', danger: false })) return;
   S.bld[S.mode] = Object.assign(bldBlank(bldVariant()), JSON.parse(JSON.stringify(ex)));
   saveBld(); renderBuilder();
-  toast('info', `Example loaded: ${ex.label || 'Example'}`, 'Nothing was overwritten. Press Replace prompt to use it.');
 }
 async function bldGuide() {
   const kind = bldVariant() === 't2i' ? 't2i' : 'edit';
@@ -1465,7 +1534,7 @@ function init() {
     if (e.target.closest('#builder')) {   // builder fields write straight to state; only the preview refreshes
       const key = BLD_TEXT_FIELDS[e.target.id];
       if (key) { bldState()[key] = e.target.value; saveBld(); }
-      if (e.target.id === 'b-noText') { bldState().noText = e.target.checked; saveBld(); }
+      if (e.target.id === 'b-noText') { bldState().noText = e.target.checked; saveBld(); renderBuilder(); return; }
       if (e.target.id === 'b-syncRatio') { S.bld.syncRatio = e.target.checked; saveBld(); }
       updateBldOut(); return;
     }
@@ -1498,7 +1567,8 @@ function init() {
   $('#bExample').onchange = () => bldExample($('#bExample').value);
   $('#bGuide').onclick = bldGuide;
   $('#bldBtn').onclick = openBuilder;
-  $('#bldDone').onclick = closeBuilder;
+  $('#bldClose').onclick = closeBuilder;
+  renderBSugg();
   $('#builder').onclick = e => { if (e.target.id === 'builder') closeBuilder(); };
   $('#go').onclick = generate;
   document.addEventListener('keydown', e => {
