@@ -1313,9 +1313,20 @@ function initSegIndicators() {
   addEventListener('resize', placeAllSegs);
   placeAllSegs();
 }
+/* The top bar may wrap when crowded, so measure its real height into --head-h;
+   the sticky panels offset by it and can never be covered by the header. */
+function initHeadMeasure() {
+  const root = document.documentElement, head = $('header.top');
+  let last = 0;
+  new ResizeObserver(() => {
+    const h = Math.round(head.getBoundingClientRect().height);
+    if (h && h !== last) { last = h; root.style.setProperty('--head-h', h + 'px'); }
+  }).observe(head);
+}
 function init() {
   $$('[data-key]').forEach(k => { k.textContent = KEY_MOD; });
   initSegIndicators();
+  initHeadMeasure();
   S.runs = load('runs', []).map(r => (r.status === 'queued' || r.status === 'running') ? r : r);
   S.runs.forEach(r => { S.byId[r.id] = r; });
   const as = load('assets', null);

@@ -245,14 +245,13 @@ header.top {
   box-shadow: inset 0 1px 0 var(--spec-hl), 0 1px 12px rgba(0, 0, 0, .04);
   position: sticky; top: 0; z-index: 30;
 }
-/* One row at every width: sticky panels below offset by --head-h, so a two-row
-   wrap would let the bar cover them. When tight, the bar scrolls sideways. */
+/* The bar may wrap when crowded (wrapping beats scrolling: hidden scrollbars
+   strand the right-side controls on a mouse). app.js measures the header's
+   real height into --head-h, so sticky panels below always clear it. */
 .top-bar {
-  display: flex; align-items: center; gap: 12px; flex-wrap: nowrap;
-  padding: 11px 16px 10px; background: none; min-height: var(--head-h);
-  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 15px 16px 14px; background: none;
 }
-.top-bar::-webkit-scrollbar { display: none; }
 .brand { display: inline-flex; align-items: center; gap: 10px; }
 .brand .lockup { display: block; height: 28px; width: auto; flex: none; align-self: center; }
 .brand .lockup-light { display: block; }
@@ -736,9 +735,10 @@ aside.results > .row.between h3 { margin: 0; }
 }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(26px) scale(.96); } }
 .modal .close { position: absolute; top: 10px; right: 10px; z-index: 3; float: none; }
-/* Right safe zone: .modal .close floats over the top-right corner, so every
-   modal's first row (API JSON's Download link, lightbox's Next) must clear it. */
-#modalBody { padding-right: 46px; }
+/* The floating .modal .close covers the sheet's top-right corner, so each
+   modal's first row (API JSON's Download, lightbox's Next) clears it there.
+   Padding only on the first row keeps media (img/video) centred. */
+#modalBody > :first-child { padding-right: 46px; }
 #modalBody textarea { min-height: 40vh; font: 11px var(--mono); }
 #modalBody pre {
   margin: 7px 0; padding: 9px 11px; background: var(--inset); border: 1px solid var(--hairline);
