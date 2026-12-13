@@ -8,6 +8,7 @@ const CID = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).sli
 const LS = 'h3studio.';  // localStorage prefix
 const MB = 1024 * 1024;
 const IMG_MODES = ['t2i', 'i2i', 'multi'];
+const KEY_MOD = /mac|iphone|ipad/i.test(navigator.userAgent) ? '⌘' : 'Ctrl';   // hint keys follow the platform, like native apps
 const DEFAULTS = {
   img: { steps: 50, sampler: 'er_sde', scheduler: 'simple', prefix: 'h3studio/img' },
   video: { steps: 20, sampler: 'res_multistep', scheduler: 'simple', prefix: 'video/h3studio' },
@@ -1121,7 +1122,7 @@ function renderGallery() {
   S.gShown = shown;
   if (!shown.length) {
     const box = document.createElement('div'); box.className = 'gempty';
-    if (!S.runs.length) box.innerHTML = `${icon('inbox', 'i')}<span>Results appear here. <kbd>Ctrl</kbd><kbd>Enter</kbd> generates.</span>`;
+    if (!S.runs.length) box.innerHTML = `${icon('inbox', 'i')}<span>Results appear here. <kbd>${KEY_MOD}</kbd><kbd>↵</kbd> generates.</span>`;
     else box.innerHTML = `${icon('inbox', 'i')}<span>Nothing matches filter “${esc(S.gFilter)}”${S.gQ ? ` or search “${esc(S.gQ)}”` : ''}.</span><br>
       <button type="button" id="gClearFilter">Clear filters</button>`;
     host.append(box);
@@ -1270,6 +1271,7 @@ async function heartbeat() {
 
 /* ───────── wiring ───────── */
 function init() {
+  $$('[data-key]').forEach(k => { k.textContent = KEY_MOD; });
   S.runs = load('runs', []).map(r => (r.status === 'queued' || r.status === 'running') ? r : r);
   S.runs.forEach(r => { S.byId[r.id] = r; });
   const as = load('assets', null);
