@@ -2,7 +2,7 @@
 """H3 Studio: a local web frontend for MiniMax H3 in ComfyUI (text to image, image edit, multi-reference
 edit, video). Serves static/ and proxies ComfyUI (HTTP + websocket) under /comfy so the browser stays
 same-origin. Every queued run is appended to runs.jsonl (record for the AI-use declaration).
-Usage  ./run.sh [--port 8190] [--comfy http://127.0.0.1:8188] [--comfy-dir ~/comfyui] [--log PATH]
+Usage  ./run.sh (run.bat on Windows) [--port 8190] [--comfy http://127.0.0.1:8188] [--comfy-dir ~/comfyui] [--log PATH]
 """
 import argparse, asyncio, json, os, pathlib, signal, subprocess, time
 from urllib.parse import urlparse
@@ -10,12 +10,18 @@ import aiohttp
 from aiohttp import web
 
 HERE = pathlib.Path(__file__).resolve().parent
+ON_WINDOWS = os.name == "nt"
 DROP = {"host", "origin", "referer", "content-length", "transfer-encoding", "connection", "upgrade",
         "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "accept-encoding"}
 
 
 def comfy_port(comfy):
     return urlparse(comfy).port or 8188
+
+
+def venv_python(venv_dir):
+    """The interpreter inside a venv directory: bin/ on POSIX, Scripts/ on Windows."""
+    return venv_dir / ("Scripts/python.exe" if ON_WINDOWS else "bin/python")
 
 
 def comfy_pids(port):
@@ -98,7 +104,8 @@ def make_app(comfy, comfy_dir, log_path):
         rec = await request.json()
         rec["logged"] = time.strftime("%Y-%m-%d %H:%M:%S")
         log_path.parent.mkdir(parents=True, exist_ok=True)
-        with log_path.open("a") as f:
+        # UTF-8 with LF endings everywhere, so records stay uniform when the server runs on Windows
+        with log_path.open("a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         return web.json_response({"ok": True, "log": str(log_path)})
 
@@ -109,7 +116,7 @@ def make_app(comfy, comfy_dir, log_path):
             cmd, cwd = ["bash", "launch.sh"], comfy_dir
         else:  # no launch.sh in this install: launch the repo's venv directly
             repo = comfy_dir / "repo"
-            py = repo / "venv/bin/python"
+            py = venv_python(repo / "venv")
             if not py.exists():
                 out.close()
                 return web.json_response({"ok": False, "error": f"Neither {comfy_dir}/launch.sh nor {py} found"}, status=404)
