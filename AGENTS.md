@@ -11,7 +11,7 @@ graphs, renders results in a gallery, applies a prompt builder, and logs every r
   (HTTP and websocket), and owns the run log and Start/Stop ComfyUI.
 - `static/` is the whole UI in one page (`index.html`, `app.js`, `style.css`).
 - `docs/` holds vendored prompt guides (MIT © MiniMax) plus project docs (usage, architecture, runs log).
-- `run.sh` execs ComfyUI's venv Python with `server.py`.
+- `run.sh` and `run.bat` exec ComfyUI's venv Python with `server.py` (POSIX / Windows).
 
 The app is meant to become a desktop app for Windows for SUTD students. The server already runs on
 Linux, macOS and Windows (process discovery, the ComfyUI launcher, venv paths and the entry scripts
@@ -65,9 +65,11 @@ Then open http://127.0.0.1:8190 (ComfyUI expected at http://127.0.0.1:8188).
 Flags: `--port`, `--comfy`, `--comfy-dir`, `--log` (AI-use record path, default `./runs.jsonl`),
 `--no-browser`.
 
-No tests exist yet. If you add code, add a test or say what you checked by eye. The expected
-follow-up is a GitHub Actions smoke test: server boots, `/` serves, `/api/log` writes and stays
-git-ignored.
+Tests live in `tests/` and cover the OS branches of `server.py`:
+`python -m pytest tests -q` (needs `aiohttp` and `pytest`). CI (`.github/workflows/ci.yml`) runs
+that suite on Ubuntu and Windows, plus a Windows smoke job: server boots with `--no-browser`, `/`
+serves, `/api/log` writes and the file stays git-ignored. If you add code, add a test or say what
+you checked by eye.
 
 ## Releases
 

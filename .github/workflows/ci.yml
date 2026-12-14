@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]        # PR branches already run via pull_request; this avoids duplicate runs
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install aiohttp pytest
+      - run: python -m pytest tests -q
+
+  windows-smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install aiohttp
+      - name: Boot the server and use it
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP server.out
+          $err = Join-Path $env:RUNNER_TEMP server.err
+          $srv = Start-Process python -PassThru -NoNewWindow `
+            -ArgumentList "server.py","--no-browser","--port","8190" `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+          $up = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8190/ | Out-Null; $up = $true; break }
+            catch { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $up) { Get-Content $out, $err; throw "server did not come up on :8190" }
+          $page = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8190/
+          if ($page.Content -notlike "*<title>SUTDio</title>*") { throw "/ did not serve the SUTDio page" }
+          $resp = Invoke-RestMethod -Method Post -ContentType "application/json" `
+            -Body '{"prompt":"ci smoke","mode":"t2i"}' http://127.0.0.1:8190/api/log
+          if (-not $resp.ok) { throw "/api/log did not confirm" }
+          # if the server died by now, the checks above passed anyway; Stop-Process would fail the
+          # step with a process-not-found error and hide that fact
+          if (Get-Process -Id $srv.Id -ErrorAction SilentlyContinue) { Stop-Process -Id $srv.Id }
+      - name: Run log landed and stays git-ignored
+        shell: pwsh
+        run: |
+          if (-not (Test-Path runs.jsonl)) { throw "runs.jsonl was not written" }
+          git check-ignore -q runs.jsonl
+          if ((Get-Content runs.jsonl | Measure-Object -Line).Lines -lt 1) { throw "runs.jsonl is empty" }
+          $dirty = git status --porcelain
+          if ($dirty) { throw "worktree dirty after the smoke run: $dirty" }
