@@ -44,7 +44,7 @@ Nothing else to install: the UI, prompt builder and proxy are served by the one 
 ./run.sh          # then open http://127.0.0.1:8190
 ```
 
-`run.sh` execs ComfyUI's own venv Python (which already has `aiohttp`), so nothing needs installing. If ComfyUI is not running, the composer and the toolbar's connection popover show a **Start ComfyUI** button (runs `~/comfyui/launch.sh`, or launches `repo/venv/bin/python main.py …` when no `launch.sh` exists). **Stop ComfyUI** (with a confirm dialog) terminates the ComfyUI process listening on the configured port; **Free VRAM** unloads models.
+`run.sh` execs ComfyUI's own venv Python (which already has `aiohttp`), so nothing needs installing. If ComfyUI is not running, the composer and the toolbar's connection popover show a **Start ComfyUI** button (runs `~/comfyui/launch.sh`, or launches `repo/venv/bin/python main.py …` when no `launch.sh` exists; on Windows it tries `launch.bat`, then the portable `python_embeded` layout, then `repo\venv\Scripts\python.exe`). **Stop ComfyUI** (with a confirm dialog) terminates the ComfyUI process listening on the configured port; **Free VRAM** unloads models.
 
 | Flag | Default | Meaning |
 |---|---|---|

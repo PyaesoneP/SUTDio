@@ -89,6 +89,39 @@ def terminate_pid(pid):
         return "denied"
 
 
+def comfy_launch(comfy_dir, port):
+    """(cmd, cwd) for the Start button; raises LookupError if nothing looks like ComfyUI.
+    Windows prefers launch.bat, then the ComfyUI_windows_portable layout (python_embeded +
+    ComfyUI/main.py), then the repo venv. POSIX keeps launch.sh, then the repo venv."""
+    flags = ["--disable-pinned-memory", "--fp16-intermediates", "--fast-disk", "--port", str(port)]
+    repo = comfy_dir / "repo"
+    if ON_WINDOWS:
+        bat = comfy_dir / "launch.bat"
+        if bat.exists():
+            return ["cmd", "/c", "launch.bat"], comfy_dir
+        embed = comfy_dir / "python_embeded" / "python.exe"
+        if embed.exists() and (comfy_dir / "ComfyUI/main.py").exists():
+            return [str(embed), "-s", "ComfyUI/main.py", *flags], comfy_dir
+        py = venv_python(repo / "venv")
+        if py.exists():
+            return [str(py), "main.py", *flags], repo
+        raise LookupError(f"None of {bat}, {embed} or {py} found")
+    if (comfy_dir / "launch.sh").exists():
+        return ["bash", "launch.sh"], comfy_dir
+    py = venv_python(repo / "venv")
+    if py.exists():
+        return [str(py), "main.py", *flags], repo
+    raise LookupError(f"Neither {comfy_dir}/launch.sh nor {py} found")
+
+
+def spawn_flags():
+    """Detaches ComfyUI from this server's console so it outlives it. start_new_session is POSIX
+    only (Windows silently ignores it), so Windows gets a detached new process group instead."""
+    if ON_WINDOWS:
+        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS}
+    return {"start_new_session": True}
+
+
 def make_app(comfy, comfy_dir, log_path):
     app = web.Application(client_max_size=4 * 1024 ** 3)
     session = {}
@@ -156,20 +189,13 @@ def make_app(comfy, comfy_dir, log_path):
         return web.json_response({"ok": True, "log": str(log_path)})
 
     async def start_comfy(_):
+        try:
+            cmd, cwd = comfy_launch(comfy_dir, comfy_port(comfy))
+        except LookupError as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=404)
         log = comfy_dir / "comfyui.log"
         out = log.open("ab")
-        if (comfy_dir / "launch.sh").exists():
-            cmd, cwd = ["bash", "launch.sh"], comfy_dir
-        else:  # no launch.sh in this install: launch the repo's venv directly
-            repo = comfy_dir / "repo"
-            py = venv_python(repo / "venv")
-            if not py.exists():
-                out.close()
-                return web.json_response({"ok": False, "error": f"Neither {comfy_dir}/launch.sh nor {py} found"}, status=404)
-            cmd = [str(py), "main.py", "--disable-pinned-memory", "--fp16-intermediates",
-                   "--fast-disk", "--port", str(comfy_port(comfy))]
-            cwd = repo
-        subprocess.Popen(cmd, cwd=cwd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        subprocess.Popen(cmd, cwd=cwd, stdout=out, stderr=subprocess.STDOUT, **spawn_flags())
         return web.json_response({"ok": True, "log": str(log)})
 
     async def stop_comfy(_):
