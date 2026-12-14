@@ -13,8 +13,9 @@ graphs, renders results in a gallery, applies a prompt builder, and logs every r
 - `docs/` holds vendored prompt guides (MIT © MiniMax) plus project docs (usage, architecture, runs log).
 - `run.sh` execs ComfyUI's venv Python with `server.py`.
 
-The app is meant to become a desktop app for Windows for SUTD students. The current code is
-POSIX-oriented (`lsof`, `bash launch.sh`), and the desktop work starts on top of it.
+The app is meant to become a desktop app for Windows for SUTD students. The server already runs on
+Linux, macOS and Windows (process discovery, the ComfyUI launcher, venv paths and the entry scripts
+are OS-aware); the Electron shell work starts on top of that.
 
 ## Workflow: branch, PR, merge
 
@@ -40,8 +41,8 @@ POSIX-oriented (`lsof`, `bash launch.sh`), and the desktop work starts on top of
 - Preserve vendored files. `docs/prompt-guide-t2i.md` and `docs/prompt-guide-edit.md` are vendored
   verbatim (MIT © MiniMax). Keep their provenance headers. Do not rewrite or relicense them.
   Everything else is Apache-2.0 (see `LICENSE`).
-- Windows-ready by design. The desktop shell must fix the POSIX-only pieces or gate them behind
-  graceful fallbacks.
+- Windows-ready by design. The server is OS-aware; any new POSIX-only piece in the desktop shell
+  needs a graceful Windows fallback or gate.
 - No dead code or stale TODOs. If something is broken, fix it or file an issue.
 
 ## Writing rules
@@ -57,11 +58,12 @@ commit messages, and your own words in chat.
 ## Running and testing
 
 ```sh
-./run.sh        # execs ComfyUI's venv Python (COMFY_PY overrides)
+./run.sh        # execs ComfyUI's venv Python (COMFY_PY overrides); run.bat does the same on Windows
 ```
 
 Then open http://127.0.0.1:8190 (ComfyUI expected at http://127.0.0.1:8188).
-Flags: `--port`, `--comfy`, `--comfy-dir`, `--log` (AI-use record path, default `./runs.jsonl`).
+Flags: `--port`, `--comfy`, `--comfy-dir`, `--log` (AI-use record path, default `./runs.jsonl`),
+`--no-browser`.
 
 No tests exist yet. If you add code, add a test or say what you checked by eye. The expected
 follow-up is a GitHub Actions smoke test: server boots, `/` serves, `/api/log` writes and stays

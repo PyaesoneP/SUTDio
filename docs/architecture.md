@@ -31,7 +31,7 @@ Thin reverse proxy + small API. Binds `127.0.0.1` only.
 | `POST /api/start-comfy` | `start_comfy` | spawns the first launch candidate in `--comfy-dir`: POSIX `launch.sh`; Windows `launch.bat`, then the ComfyUI_windows_portable layout (`python_embeded/python.exe -s ComfyUI/main.py`), then the repo venv; the venv fallback runs `main.py --disable-pinned-memory --fp16-intermediates --fast-disk --port <port>`. Output is appended to `<comfy-dir>/comfyui.log` and the child is detached from the server's console (`start_new_session` on POSIX, `DETACHED_PROCESS` + `CREATE_NEW_PROCESS_GROUP` on Windows) |
 | `POST /api/stop-comfy` | `stop_comfy` | finds the listeners on `<port>` (`lsof -sTCP:LISTEN` on POSIX, `netstat -ano -p tcp` LISTENING rows on Windows, so connected clients are never touched; never the server's own or its parent's PID), then SIGTERM each; Windows uses `taskkill /PID <pid> /T /F` because it has no SIGTERM handler to signal, so the stop there is a tree-wide hard stop. 404 when nothing listens; 403 when a PID is not ours to kill |
 
-`client_max_size` is 4 GB so large images pass through. `run.sh` execs ComfyUI's venv Python (default `~/comfyui/repo/venv/bin/python`, override with `COMFY_PY`). There is no separate dependency list.
+`client_max_size` is 4 GB so large images pass through. `run.sh` / `run.bat` exec ComfyUI's venv Python (default `~/comfyui/repo/venv/bin/python`, Windows `Scripts\python.exe`; override with `COMFY_PY`). There is no separate dependency list. On start the server opens the default browser at its own URL (`--no-browser` suppresses it); if the port already serves SUTDio it opens the browser and exits, and a foreign port occupant gets a clear startup error instead of a bind traceback.
 
 ## Client (`static/app.js`)
 
@@ -64,7 +64,7 @@ build(seed) ──► POST /comfy/prompt ──► run {id, graph, restore}
 | Path | Contents |
 |---|---|
 | `server.py` | aiohttp app: static serving, ComfyUI proxy, start/stop ComfyUI, run logging |
-| `run.sh` | execs ComfyUI's venv Python with `server.py` |
+| `run.sh` · `run.bat` | exec ComfyUI's venv Python with `server.py` (POSIX / Windows) |
 | `static/index.html` | the single page: toolbar (pane toggles, search, connection popover), sidebar (modes, library), stage (results grid, floating composer), inspector (settings), prompt-builder sheet, modal, toasts |
 | `static/app.js` | all client logic: state, graph builders, prompt builder, video/guides, results, persistence |
 | `static/style.css` | the two-palette (light / system-dark / dark) design |
