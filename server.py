@@ -4,13 +4,14 @@ edit, video). Serves static/ and proxies ComfyUI (HTTP + websocket) under /comfy
 same-origin. Every queued run is appended to runs.jsonl (record for the AI-use declaration).
 Usage  ./run.sh (run.bat on Windows) [--port 8190] [--comfy http://127.0.0.1:8188] [--comfy-dir ~/comfyui] [--log PATH]
 """
-import argparse, asyncio, json, os, pathlib, signal, subprocess, time
+import argparse, asyncio, json, os, pathlib, signal, socket, subprocess, sys, time, webbrowser
 from urllib.parse import urlparse
 import aiohttp
 from aiohttp import web
 
 HERE = pathlib.Path(__file__).resolve().parent
 ON_WINDOWS = os.name == "nt"
+STUDIO_MARKER = "<title>SUTDio</title>"
 DROP = {"host", "origin", "referer", "content-length", "transfer-encoding", "connection", "upgrade",
         "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "accept-encoding"}
 
@@ -124,12 +125,41 @@ def spawn_flags():
     return {"start_new_session": True}
 
 
-def make_app(comfy, comfy_dir, log_path):
+def port_state(port):
+    """'free', 'studio' (an H3 Studio instance already serves this port) or 'busy' (something
+    answered, or the connect misbehaved, but it is not our marker). Startup acts only on studio:
+    some Windows hosts (Hyper-V/winnat) answer or stall TCP connects to ports nobody owns, so
+    the bind decides port ownership, not this probe. The probe is a raw socket request, not
+    urllib: urllib routes even 127.0.0.1 through the system HTTP proxy when one is configured
+    and wraps failures differently per platform."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1) as s:
+            s.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            buf = b""
+            while len(buf) < 65536:  # the marker can sit past the first TCP segment
+                chunk = s.recv(4096)
+                if not chunk:
+                    break
+                buf += chunk
+                if STUDIO_MARKER.encode() in buf:
+                    return "studio"
+        return "busy"
+    except ConnectionRefusedError:
+        return "free"          # nothing is listening on the port
+    except Exception:          # timeouts, resets, unknown answers: not our marker, advisory
+        return "busy"
+
+
+def make_app(comfy, comfy_dir, log_path, ui_url=None):
     app = web.Application(client_max_size=4 * 1024 ** 3)
     session = {}
 
     async def startup(_):
         session["s"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None, sock_connect=5))
+
+    async def open_ui(_):
+        await asyncio.sleep(0.3)  # run_app binds the socket after on_startup callbacks begin
+        await asyncio.to_thread(webbrowser.open, ui_url)
 
     async def cleanup(_):
         await session["s"].close()
@@ -214,6 +244,8 @@ def make_app(comfy, comfy_dir, log_path):
         return web.json_response({"ok": True, "stopped": stopped})
 
     app.on_startup.append(startup)
+    if ui_url:  # desktop entry point: show the UI without the student typing a URL
+        app.on_startup.append(open_ui)
     app.on_cleanup.append(cleanup)
     app.router.add_get("/", index)
     app.router.add_static("/static", HERE / "static")
@@ -232,6 +264,21 @@ if __name__ == "__main__":
     ap.add_argument("--comfy", default="http://127.0.0.1:8188")
     ap.add_argument("--comfy-dir", default=str(pathlib.Path.home() / "comfyui"), help="used by the Start ComfyUI button")
     ap.add_argument("--log", default=str(HERE / "runs.jsonl"))
+    ap.add_argument("--no-browser", action="store_true", help="do not open the default browser on start")
     a = ap.parse_args()
-    print(f"H3 Studio on http://127.0.0.1:{a.port}  (ComfyUI {a.comfy}, log {a.log})")
-    web.run_app(make_app(a.comfy.rstrip("/"), pathlib.Path(a.comfy_dir).expanduser(), pathlib.Path(a.log).expanduser()), host="127.0.0.1", port=a.port, print=None)
+    url = f"http://127.0.0.1:{a.port}"
+    if port_state(a.port) == "studio":  # shortcut clicked twice: just show the window
+        print(f"SUTDio is already running on {url}" + ("; not opening a browser" if a.no_browser
+                                                       else "; opening it in the browser"))
+        if not a.no_browser:
+            webbrowser.open(url)
+        sys.exit(0)
+    # A "busy" probe result is deliberately not acted on: some Windows hosts answer or stall
+    # TCP connects to ports nobody owns, so the bind, not the probe, judges port ownership.
+    print(f"H3 Studio on {url}  (ComfyUI {a.comfy}, log {a.log})")
+    app = make_app(a.comfy.rstrip("/"), pathlib.Path(a.comfy_dir).expanduser(),
+                   pathlib.Path(a.log).expanduser(), ui_url=None if a.no_browser else url)
+    try:
+        web.run_app(app, host="127.0.0.1", port=a.port, print=None)
+    except OSError as e:  # the port is genuinely taken: words, not a bind traceback
+        sys.exit(f"Port {a.port} is already used by another program ({e}); pick another with --port")
