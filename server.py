@@ -100,12 +100,14 @@ def comfy_launch(comfy_dir, port):
         if bat.exists():
             return ["cmd", "/c", "launch.bat"], comfy_dir
         embed = comfy_dir / "python_embeded" / "python.exe"
-        if embed.exists() and (comfy_dir / "ComfyUI/main.py").exists():
+        pmain = comfy_dir / "ComfyUI" / "main.py"
+        if embed.exists() and pmain.exists():
             return [str(embed), "-s", "ComfyUI/main.py", *flags], comfy_dir
         py = venv_python(repo / "venv")
         if py.exists():
             return [str(py), "main.py", *flags], repo
-        raise LookupError(f"None of {bat}, {embed} or {py} found")
+        raise LookupError(f"No ComfyUI launcher under {comfy_dir}: none of {bat}, {embed} "
+                          f"together with {pmain}, or {py} (ComfyUI repo venv) matched")
     if (comfy_dir / "launch.sh").exists():
         return ["bash", "launch.sh"], comfy_dir
     py = venv_python(repo / "venv")
