@@ -1,0 +1,3 @@
+# Entry scripts must keep their platform line endings: cmd.exe needs CRLF, bash needs LF
+*.sh text eol=lf
+*.bat text eol=crlf
