@@ -32,9 +32,10 @@ def comfy_pids(port):
 
 
 def lsof_pids(port):
-    """POSIX: lsof is limited to the local ComfyUI port."""
+    """POSIX: LISTEN sockets only, so Stop can never SIGTERM a browser or client that happens
+    to be connected to ComfyUI (lsof without -sTCP:LISTEN also returns those)."""
     try:
-        out = subprocess.check_output(["lsof", "-ti", f"tcp:{port}"], text=True,
+        out = subprocess.check_output(["lsof", "-ti", f"tcp:{port}", "-sTCP:LISTEN"], text=True,
                                       stderr=subprocess.DEVNULL, timeout=5)
     except (OSError, subprocess.SubprocessError):
         return []
