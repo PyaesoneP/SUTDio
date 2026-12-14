@@ -29,7 +29,7 @@ Thin reverse proxy + small API. Binds `127.0.0.1` only.
 | `* /comfy/{tail}` | HTTP proxy | any method and body, streamed in chunks; drops browser-only headers (Host, Origin, Referer, Content-Length, Accept-Encoding…); preserves only Content-Type/Disposition/Cache-Control on the way back; 502 when ComfyUI is down; 499 when the browser goes away mid-stream |
 | `POST /api/log` | `log_run` | appends one JSON line (adds a local timestamp) to `--log`; creates parent directories |
 | `POST /api/start-comfy` | `start_comfy` | spawns `launch.sh` in `--comfy-dir` (falls back to `repo/venv/bin/python main.py --disable-pinned-memory --fp16-intermediates --fast-disk --port <port>`) with output appended to `<comfy-dir>/comfyui.log` |
-| `POST /api/stop-comfy` | `stop_comfy` | `lsof -ti tcp:<port>` → SIGTERM each PID (never the server's own or its parent's); 404 when nothing listens; 403 when a PID is not ours to kill |
+| `POST /api/stop-comfy` | `stop_comfy` | finds the listeners on `<port>` (`lsof` on POSIX, `netstat -ano -p tcp` on Windows; never the server's own or its parent's PID), then SIGTERM each; Windows uses `taskkill /PID <pid> /T /F` because it has no SIGTERM handler to signal, so the stop there is a tree-wide hard stop. 404 when nothing listens; 403 when a PID is not ours to kill |
 
 `client_max_size` is 4 GB so large images pass through. `run.sh` execs ComfyUI's venv Python (default `~/comfyui/repo/venv/bin/python`, override with `COMFY_PY`). There is no separate dependency list.
 

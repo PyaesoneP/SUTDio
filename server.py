@@ -25,8 +25,14 @@ def venv_python(venv_dir):
 
 
 def comfy_pids(port):
-    """PIDs listening on ComfyUI's port. lsof is limited to the local ComfyUI port, and we never
-    return our own process, so this can't accidentally stop H3 Studio itself."""
+    """PIDs listening on ComfyUI's port (deduplicated). We never return our own process or our
+    parent's, so this can't accidentally stop H3 Studio itself."""
+    pids = netstat_pids(port) if ON_WINDOWS else lsof_pids(port)
+    return list(dict.fromkeys(p for p in pids if p not in (os.getpid(), os.getppid())))
+
+
+def lsof_pids(port):
+    """POSIX: lsof is limited to the local ComfyUI port."""
     try:
         out = subprocess.check_output(["lsof", "-ti", f"tcp:{port}"], text=True,
                                       stderr=subprocess.DEVNULL, timeout=5)
@@ -35,12 +41,51 @@ def comfy_pids(port):
     pids = []
     for tok in out.split():
         try:
-            pid = int(tok)
+            pids.append(int(tok))
         except ValueError:
             continue
-        if pid not in (os.getpid(), os.getppid()):
-            pids.append(pid)
     return pids
+
+
+def netstat_pids(port):
+    """Windows: netstat ships with every install, so discovery there adds no dependency."""
+    try:
+        out = subprocess.check_output(["netstat", "-ano", "-p", "tcp"], text=True, errors="replace",
+                                      stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    pids = []
+    for line in out.splitlines():
+        f = line.split()
+        if len(f) >= 5 and f[0].lower() == "tcp" and f[3].upper() == "LISTENING" \
+                and f[1].rsplit(":", 1)[-1] == str(port):
+            try:
+                pids.append(int(f[4]))
+            except ValueError:
+                pass
+    return pids
+
+
+def terminate_pid(pid):
+    """Stop one PID: 'stopped', 'gone' or 'denied'. SIGTERM is graceful on POSIX. Windows has no
+    equivalent (os.kill there hard-kills and raises SystemError, not ProcessLookupError, for a
+    dead PID), so taskkill stops the process tree; taskkill's 128 means the process is gone, any
+    other failure is reported like the POSIX permission error."""
+    if ON_WINDOWS:
+        try:
+            r = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return "denied"
+        if r.returncode == 0:
+            return "stopped"
+        return "gone" if r.returncode == 128 else "denied"
+    try:
+        os.kill(pid, signal.SIGTERM)
+        return "stopped"
+    except ProcessLookupError:
+        return "gone"
+    except PermissionError:
+        return "denied"
 
 
 def make_app(comfy, comfy_dir, log_path):
@@ -132,13 +177,11 @@ def make_app(comfy, comfy_dir, log_path):
             return web.json_response({"ok": False, "error": "No ComfyUI process found on the configured port"}, status=404)
         stopped = []
         for pid in pids:
-            try:
-                os.kill(pid, signal.SIGTERM)
-                stopped.append(pid)
-            except ProcessLookupError:
-                pass
-            except PermissionError:
+            outcome = terminate_pid(pid)
+            if outcome == "denied":
                 return web.json_response({"ok": False, "error": f"Not allowed to stop PID {pid}"}, status=403)
+            if outcome == "stopped":
+                stopped.append(pid)
         return web.json_response({"ok": True, "stopped": stopped})
 
     app.on_startup.append(startup)
