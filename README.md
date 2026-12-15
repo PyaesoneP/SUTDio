@@ -32,7 +32,7 @@ SUTDio is a local web frontend for [MiniMax H3](https://github.com/MiniMax-AI/Mi
 - **A working ComfyUI install** with MiniMax H3 support: the H3 Studio custom nodes (`H3StudioModels` / `H3StudioGenerate` / `H3StudioEdit` / `H3StudioRender`) **or** the official standalone-checkpoint path (`h3_image` diffusion checkpoint + `CLIPLoader` with type `minimax` + image VAE). Default location: `~/comfyui` (override with `--comfy-dir`).
 - **A MiniMax H3 diffusion model** for the selected mode (plus its text encoder and VAE); video also needs the video VAE and an audio VAE. Model/LoRA choices are read live from ComfyUI, so anything ComfyUI already loads will appear.
 - **POSIX environment**: Linux or macOS with a bash shell and `lsof` (used by the Stop ComfyUI button; everything else works without it). Windows is not supported.
-- **Python 3.12+** with `aiohttp`. In practice ComfyUI's own venv (`~/comfyui/repo/venv/bin/python`), which `run.sh` execs by default. Any interpreter with `aiohttp` works via `COMFY_PY`.
+- **Python 3.12+** with `aiohttp`. In practice ComfyUI's own venv (`~/comfyui/repo/venv/bin/python`, or `%USERPROFILE%\comfyui\repo\venv\Scripts\python.exe` on Windows), which `run.sh` and `run.bat` exec by default. Any interpreter with `aiohttp` works via `COMFY_PY`.
 - **A modern browser** with WebSocket support (any current Chrome/Firefox/Safari), on the same host as ComfyUI.
 - **RAM/VRAM** sufficient for the model you load, plus disk space for outputs under ComfyUI's output directory.
 
