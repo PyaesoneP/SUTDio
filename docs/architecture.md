@@ -73,9 +73,12 @@ Closing the window hides it (queued renders keep running); the tray's Quit stops
 the shell started (`taskkill /T /F` on Windows, since `py.exe` owns a child `python.exe`) and
 exits; a server the shell only attached to keeps running. A second
 launch focuses the first window. External links open in the default browser. Settings live in
-`config.json` (known key: `port`; the command line `--port` wins) next to the run log, on
-Windows under `%APPDATA%\SUTDio`. Icons under `desktop/build/` are generated from `assets/`
-with `npm run icons`. The shell bundles no Python and no model weights.
+`config.json` (known keys: `port`; the command line `--port` wins) next to the run log, on
+Windows under `%APPDATA%\SUTDio`. One opt-in outbound call: with `"updateCheck": true` the
+shell queries GitHub Releases for the newest tag after the window is up and, when a release
+is newer, shows a notification that opens the release page. It is off by default, never
+delays startup, and every failure is silent. Icons under `desktop/build/` are generated from
+`assets/` with `npm run icons`. The shell bundles no Python and no model weights.
 
 ## File layout
 

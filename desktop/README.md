@@ -23,10 +23,14 @@ serves SUTDio, the shell attaches to that server instead of spawning one.
 `config.json` next to the run log (on Windows: `%APPDATA%\SUTDio\config.json`):
 
 ```json
-{ "port": 8190 }
+{ "port": 8190, "updateCheck": false }
 ```
 
 - `port`: the port for the server and the window. `--port` on the command line wins over it.
+- `updateCheck`: when `true`, the shell asks GitHub Releases once per launch (after the
+  window is up) whether a newer version exists, and offers it as a notification. Off by
+  default; it never blocks startup and stays silent on any failure. Nothing else in the app
+  makes an outbound call beyond ComfyUI.
 - The desktop run log lives at `%APPDATA%\SUTDio\runs.jsonl`, in app data rather than the
   install folder, so it survives upgrades and an uninstall that keeps the student's records.
   Browser runs keep logging to the repo folder.

@@ -1,13 +1,14 @@
 // SUTDio desktop shell. Starts the local Python server, opens the served UI in one
 // window, and lives in the tray. Closing the window hides it so queued renders keep
 // running; Quit stops the server and exits. No other native surface.
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage } = require("electron");
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage } = require("electron");
 const { spawn, execFile } = require("child_process");
 const http = require("http");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { resolveInterpreter } = require("./interpreters");
+const { isNewer } = require("./update.js");
 
 const ON_WINDOWS = process.platform === "win32";
 const MARKER = "<title>SUTDio</title>"; // the same page check server.py uses on re-launch
@@ -253,6 +254,7 @@ function showError(reason, detail) {
 
 function openUI() {
   if (win) win.loadURL(`${origin()}/`);
+  checkForUpdate(); // off by default, async, and cannot delay the line above
 }
 
 // ---------------------------------------------------------------------------- tray
@@ -270,6 +272,36 @@ function createTray() {
     { label: "Quit SUTDio", click: () => app.quit() },
   ]));
   tray.on("click", showWin);
+}
+
+// ------------------------------------------------------------------ update check
+// The only outbound call in the app besides ComfyUI, so it is opt-in: it runs only when
+// config.json sets "updateCheck": true. It starts after the UI is up, never blocks or
+// delays startup, and every failure is silent. The comparison lives in update.js (tested).
+const RELEASES_API = "https://api.github.com/repos/PyaesoneP/SUTDio/releases/latest";
+let updateChecked = false;
+
+async function checkForUpdate() {
+  if (updateChecked || readConfig().updateCheck !== true) return;
+  updateChecked = true; // one question per app run, whatever the answer
+  try {
+    const res = await fetch(RELEASES_API, {
+      headers: { "user-agent": "SUTDio-desktop", accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return;
+    const rel = await res.json();
+    const tag = String(rel.tag_name || "").replace(/^v/, "");
+    if (!isNewer(tag, app.getVersion())) return;
+    const note = new Notification({
+      title: `SUTDio ${tag} is available`,
+      body: `You have ${app.getVersion()}. Click to open the release page.`,
+    });
+    note.on("click", () => { if (rel.html_url) openExternal(rel.html_url); });
+    note.show();
+  } catch {
+    /* no news is fine */
+  }
 }
 
 // --------------------------------------------------------------------------- app
