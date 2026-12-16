@@ -59,7 +59,10 @@ jobs:
           $p = Start-Process $exe.FullName -ArgumentList "/S" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "installer exited with $($p.ExitCode)" }
           # the one-click stub hands off to the real installer, so registration and files
-          # land after it returns; read the truth from HKCU rather than assuming the dir
+          # land after it returns. Read the location from the HKCU uninstall entry: it
+          # carries no InstallLocation, so follow the quoted uninstaller path instead.
+          # The per-user default folder is Programs\<package name> (sutdio-desktop),
+          # not the product name, so never assume the path.
           $uninstall = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
           $root = $null
           for ($i = 0; $i -lt 150; $i++) {
@@ -67,10 +70,16 @@ jobs:
               (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName -like "SUTDio*"
             } | Select-Object -First 1
             if ($key) {
-              $pp = Get-ItemProperty $key.PSPath
-              $cand = $pp.InstallLocation
-              if (-not $cand -and $pp.UninstallString) { $cand = Split-Path ($pp.UninstallString.Trim('"')) }
-              if ($cand -and (Test-Path (Join-Path $cand "SUTDio.exe"))) { $root = $cand.TrimEnd("\"); break }
+              $pp = Get-ItemProperty $key.PSPath -ErrorAction SilentlyContinue
+              $cands = @()
+              if ($pp.UninstallDirectory) { $cands += $pp.UninstallDirectory }
+              if ($pp.UninstallString -and $pp.UninstallString -match '"([^"]+)"') {
+                $cands += Split-Path $Matches[1]
+              }
+              foreach ($c in $cands) {
+                if (Get-ChildItem $c -Filter "Uninstall *.exe" -ErrorAction SilentlyContinue) { $root = $c; break }
+              }
+              if ($root) { break }
             }
             Start-Sleep -Seconds 2
           }
@@ -78,15 +87,15 @@ jobs:
             "HKCU Uninstall entries:"
             Get-ChildItem $uninstall -ErrorAction SilentlyContinue | ForEach-Object {
               $pp = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
-              "$($_.PSChildName) | $($pp.DisplayName) | $($pp.InstallLocation)"
+              "$($_.PSChildName) | $($pp.DisplayName) | $($pp.UninstallString)"
             }
             "Contents of $env:LOCALAPPDATA\Programs:"
-            Get-ChildItem "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+            Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
             throw "no SUTDio install appeared under HKCU within 300 s"
           }
           "installed under $root"
           "installDir=$root" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
-          foreach ($f in @("resources/server.py", "resources/static/index.html", "resources/LICENSE")) {
+          foreach ($f in @("SUTDio.exe", "resources\server.py", "resources\static\index.html", "resources\LICENSE")) {
             if (-not (Test-Path (Join-Path $root $f))) { throw "$f missing under $root" }
           }
       - name: The installed app.asar holds every shell file
