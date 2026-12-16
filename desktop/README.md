@@ -42,9 +42,10 @@ serves SUTDio, the shell attaches to that server instead of spawning one.
 npm run dist
 ```
 
-That produces `dist/SUTDio-Setup-<version>.exe`: one-click, per-user NSIS (installs to
-`%LOCALAPPDATA%\Programs\SUTDio`, no admin). It is unsigned, so SmartScreen shows an
-"unknown publisher" warning on first run: the window offers **More info**, then **Run anyway**.
+That produces `dist/SUTDio-Setup-<version>.exe`: one-click, per-user NSIS. The default
+folder is `%LOCALAPPDATA%\Programs\sutdio-desktop` (electron-builder names it for the
+package, not the product), no admin. It is unsigned, so SmartScreen shows an
+"unknown publisher" warning on first run: **More info**, then **Run anyway** proceeds.
 The version comes
 from `package.json`, which the release CI sets from the git tag. Building the Windows
 installer on Linux or macOS needs wine (for the exe icon edit and the NSIS stub); the
