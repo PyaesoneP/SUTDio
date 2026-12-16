@@ -58,6 +58,10 @@ Both entry points exec ComfyUI's own venv Python (which already has `aiohttp`), 
 
 `COMFY_PY` overrides the Python used by `run.sh`. Example: `./run.sh --log ~/iDea/working/h3_studio/runs.jsonl`.
 
+## Desktop app
+
+The same window without a browser: on Windows, `SUTDio.exe` starts the server, waits for it to be ready, and shows the served UI. Closing the window hides it to the tray so renders finish in the background; Quit in the tray stops the server. The installer is built by CI from the release tag (`SUTDio-Setup-<version>.exe`), installs one-click per user without admin, and is unsigned for the pilot, so expect SmartScreen's first-run warning. The shell finds Python exactly like `run.bat`, honors `--port` and `%APPDATA%\SUTDio\config.json`, and runs no Python of its own. Building and settings: [`desktop/README.md`](desktop/README.md).
+
 ## Modes
 
 | Tab | ComfyUI graph |
@@ -101,6 +105,7 @@ Video with references: pictures, videos and audio go into the composer, and dura
 - [`docs/usage.md`](docs/usage.md): full walkthrough: the window, modes, prompt builder, video modes, keyframe guides, gallery, persistence, keyboard
 - [`docs/architecture.md`](docs/architecture.md): how it works: aiohttp proxy, client-side graph builders, run lifecycle, files
 - [`docs/runs-log.md`](docs/runs-log.md): the `runs.jsonl` AI-use record schema
+- [`desktop/README.md`](desktop/README.md): the Windows desktop shell: running from a checkout, `config.json`, building the installer
 - [`docs/prompt-guide-t2i.md`](docs/prompt-guide-t2i.md) · [`docs/prompt-guide-edit.md`](docs/prompt-guide-edit.md): vendored official MiniMax H3-Image prompt-writing guides (MIT © MiniMax), also readable via the builder's Guide button
 
 ## Status & notes
