@@ -4,7 +4,7 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 
 ## [v0.3.0-beta.1]: draft
 
-Status: **draft pre-release**. Published once the desktop shell and installer (milestone 3) merge; the tag is created from `main`.
+Status: **draft pre-release**. Milestone 3 (desktop shell and installer) has merged to `main`; this tag cuts that state. Publish only when the pilot is happy, per the release rules.
 
 SUTDio as a Windows desktop app: a native window, the tray, and an installer.
 
