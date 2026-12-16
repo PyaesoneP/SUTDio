@@ -1,0 +1,57 @@
+# Packs the Windows installer: build, checksum, silent-install smoke, upload. Small on
+# purpose. Releases attach the artifact by hand for the pilot; publish automation is later.
+name: Desktop installer
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Take the version from the tag (v0.3.0-beta.1 becomes 0.3.0-beta.1)
+        id: ver
+        shell: pwsh
+        run: |
+          $v = if ("${{ github.ref }}" -like "refs/tags/v*") { "${{ github.ref_name }}".Substring(1) } else { "0.0.0" }
+          npm pkg set version=$v
+          "version=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+      - run: npm ci --no-audit --no-fund
+      - run: npm run dist
+      - name: SHA-256 checksum beside the installer
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist/SUTDio-Setup-*.exe | Select-Object -First 1
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($exe.Name)" | Set-Content -Encoding utf8 dist/SUTDio-SHA256.txt
+          Get-Content dist/SUTDio-SHA256.txt
+      - name: Silent install smoke
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist/SUTDio-Setup-*.exe | Select-Object -First 1
+          $p = Start-Process $exe.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exited with $($p.ExitCode)" }
+          $root = Join-Path $env:LOCALAPPDATA "Programs\SUTDio"
+          foreach ($f in @("SUTDio.exe", "resources/server.py", "resources/static/index.html", "resources/LICENSE")) {
+            if (-not (Test-Path (Join-Path $root $f))) { throw "$f missing under $root after install" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SUTDio-Setup-${{ steps.ver.outputs.version }}
+          path: |
+            desktop/dist/SUTDio-Setup-*.exe
+            desktop/dist/SUTDio-SHA256.txt
