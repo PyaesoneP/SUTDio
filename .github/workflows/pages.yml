@@ -1,0 +1,74 @@
+name: Deploy site
+
+# GitHub Pages serves site/ from a built artifact: the pages, the brand art in assets/, and the
+# captures in docs/screenshots/ are assembled by site/scripts/build-site.mjs, then the download
+# button, version, size and checksum are filled from the newest published release.
+#
+# One-time enablement (the API cannot be called by a workflow): Settings, Pages, Build and
+# deployment, Source: GitHub Actions. Then this workflow shows up as the deployment source.
+#   gh api -X POST repos/PyaesoneP/SUTDio/pages -f build_type=workflow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "assets/**"
+      - "docs/screenshots/**"
+      - "static/style.css"          # the palette guard compares against it
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:                 # re-run to pick up a new release without a code change
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Same guard CI runs on branches: no broken link, no missing capture, no token drift away
+      # from static/style.css, no analytics, no text under AA.
+      - name: Check the pages
+        run: node site/scripts/check-site.mjs
+
+      - name: Build the artifact
+        run: node site/scripts/build-site.mjs
+
+      # Best effort by design: GITHUB_TOKEN is 5000 requests/hour, and if the call fails the pages
+      # still publish with the download link pointing at /releases.
+      - name: Fill the release facts
+        run: node site/scripts/inject-release.mjs --dir site/dist --repo "$GITHUB_REPOSITORY"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Refuse a build with unresolved placeholders
+        run: |
+          if grep -rn "{{" site/dist --include=*.html; then
+            echo "a placeholder survived injection" && exit 1
+          fi
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.out.outputs.page_url }}
+    steps:
+      - id: out
+        uses: actions/deploy-pages@v4
