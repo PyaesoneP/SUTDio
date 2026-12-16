@@ -7,6 +7,7 @@ const http = require("http");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { resolveInterpreter } = require("./interpreters");
 
 const ON_WINDOWS = process.platform === "win32";
 const MARKER = "<title>SUTDio</title>"; // the same page check server.py uses on re-launch
@@ -18,9 +19,8 @@ const STDERR_TAIL = 4000; // chars of server stderr kept for the error page
 let win = null;
 let tray = null;
 let server = null; // the child we spawned, null while attached to one that was already running
-let serverExited = null;
+let serverStopped = null; // { code, signal } once the child is gone
 let spawnError = null;
-let attached = false;
 let quitting = false;
 let booting = false; // one boot at a time, so a Retry click cannot double-start the server
 let port = DEFAULT_PORT;
@@ -43,7 +43,9 @@ function configPath() {
 }
 
 function logPath() {
-  return path.join(app.getPath("userData"), "runs.jsonl"); // the install folder is not writable
+  // Settings and the run log live in app data, not the install folder, so they
+  // survive upgrades and an uninstall that keeps the student's records.
+  return path.join(app.getPath("userData"), "runs.jsonl");
 }
 
 function readConfig() {
@@ -73,15 +75,11 @@ function resolvePort() {
 }
 
 // -------------------------------------------------------------------- server boot
-// The same discovery chain as run.bat: COMFY_PY, then the ComfyUI venv, then the py
-// launcher (python3 on POSIX). A missing aiohttp surfaces as the child's stderr tail.
+// The same discovery chain as run.sh and run.bat, in interpreters.js: COMFY_PY, then
+// the ComfyUI repo venv (repo/venv), then py -3 or python3. A missing aiohttp
+// surfaces as the child's stderr tail on the error page.
 function interpreter() {
-  const env = process.env.COMFY_PY;
-  if (env && fs.existsSync(env)) return { cmd: env, pre: [] };
-  const venv = path.join(os.homedir(), "comfyui", "repo",
-                         ON_WINDOWS ? "Scripts" : "bin", ON_WINDOWS ? "python.exe" : "python");
-  if (fs.existsSync(venv)) return { cmd: venv, pre: [] };
-  return ON_WINDOWS ? { cmd: "py", pre: ["-3"] } : { cmd: "python3", pre: [] };
+  return resolveInterpreter(process.platform, os.homedir(), process.env, (p) => fs.existsSync(p));
 }
 
 function probe() {
@@ -114,14 +112,10 @@ async function boot() {
   try {
     showWait();
     stderrTail = "";
-    serverExited = null;
+    serverStopped = null;
     spawnError = null;
 
-    if (await probe()) { // a server is already up (started by hand, or an earlier instance): attach
-      attached = true;
-      return openUI();
-    }
-    attached = false;
+    if (await probe()) return openUI(); // a server is already up (started by hand, or an earlier instance): attach
 
     const interp = interpreter();
     const args = [...interp.pre, SERVER, "--no-browser", "--port", String(port), "--log", logPath()];
@@ -129,20 +123,28 @@ async function boot() {
     server.stderr.setEncoding("utf8");
     server.stderr.on("data", (d) => { stderrTail = (stderrTail + d).slice(-STDERR_TAIL); });
     server.on("error", (e) => { spawnError = `Could not run ${interp.cmd}: ${e.message}`; });
-    server.on("exit", (code) => { serverExited = code; });
+    server.on("exit", (code, signal) => { serverStopped = { code, signal }; });
 
     const deadline = Date.now() + READY_TIMEOUT_MS;
     while (Date.now() < deadline) {
       await sleep(250);
       if (await probe()) return openUI(); // also covers the server exiting 0 onto an existing instance
       if (spawnError) return fail("no-python", spawnError);
-      if (serverExited !== null) break;
+      if (serverStopped) {
+        await sleep(300); // let the last stderr chunks land before quoting them
+        break;
+      }
     }
-    if (serverExited !== null) {
-      const note = serverExited === 0 && !stderrTail
-        ? "It exited quietly. Another program may already use the port."
-        : "";
-      fail("exited", `The server stopped before it was ready (exit code ${serverExited}). ${note}`.trim());
+    if (serverStopped) {
+      const why = serverStopped.signal ? `signal ${serverStopped.signal}`
+                                       : `exit code ${serverStopped.code}`;
+      let detail = `The server stopped before it was ready (${why}).`;
+      if (stderrTail.trim()) {
+        detail += `\n\nLast server output:\n${stderrTail.trimEnd()}`;
+      } else if (serverStopped.code === 0) {
+        detail += " It exited quietly. Another program may already use the port.";
+      }
+      fail("exited", detail);
     } else {
       fail("timeout", `The server did not answer on ${origin()} within ${READY_TIMEOUT_MS / 1000} seconds. ` +
                       `Check that nothing else uses port ${port}.`);
@@ -192,7 +194,8 @@ function createWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      // The shell pages use the preload to offer Retry; the served UI never reaches main.
+      // The preload exposes only Retry. The shell pages call it; it loads on the
+      // served UI too, which never calls it.
       sandbox: true, contextIsolation: true, nodeIntegration: false,
     },
   });
