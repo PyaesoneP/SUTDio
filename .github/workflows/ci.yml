@@ -19,6 +19,29 @@ jobs:
       - run: pip install aiohttp pytest
       - run: python -m pytest tests -q
 
+  desktop:
+    # the Electron shell has no other coverage: run its tests and stage a package so a
+    # shell file missing from electron-builder's files list fails pre-merge, not on a pilot
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Stage the package and check the asar contents
+        run: |
+          npx electron-builder --dir --linux
+          node scripts/check-asar.js dist/linux-unpacked/resources/app.asar \
+            /main.js /preload.js /interpreters.js /wait.html /error.html /package.json \
+            /build/icon.ico /build/tray-icon.png
+
   windows-smoke:
     runs-on: windows-latest
     steps:

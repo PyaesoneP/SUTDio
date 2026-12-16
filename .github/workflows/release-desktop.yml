@@ -1,10 +1,16 @@
-# Packs the Windows installer: build, checksum, silent-install smoke, upload. Small on
-# purpose. Releases attach the artifact by hand for the pilot; publish automation is later.
+# Packs the Windows installer: build, checksum, silent install, launch smoke, upload.
+# Small on purpose. Releases attach the artifact by hand for the pilot; publish
+# automation is later. workflow_dispatch only appears once this file is on the default
+# branch, so the pull_request trigger is what exercises the job before a merge.
 name: Desktop installer
 
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/release-desktop.yml"
   workflow_dispatch:
 
 permissions:
@@ -31,7 +37,13 @@ jobs:
           npm pkg set version=$v
           "version=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
       - run: npm ci --no-audit --no-fund
+      - run: npm test
       - run: npm run dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: aiohttp for the server the installed app spawns
+        run: pip install aiohttp
       - name: SHA-256 checksum beside the installer
         shell: pwsh
         run: |
@@ -49,6 +61,34 @@ jobs:
           foreach ($f in @("SUTDio.exe", "resources/server.py", "resources/static/index.html", "resources/LICENSE")) {
             if (-not (Test-Path (Join-Path $root $f))) { throw "$f missing under $root after install" }
           }
+      - name: The installed app.asar holds every shell file
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA "Programs\SUTDio"
+          node scripts/check-asar.js (Join-Path $root "resources\app.asar") `
+            /main.js /preload.js /interpreters.js /wait.html /error.html /package.json `
+            /build/icon.ico /build/tray-icon.png
+      - name: The installed app boots and serves the UI
+        shell: pwsh
+        run: |
+          # the shell must spawn its server and answer with the SUTDio page: an app that
+          # dies at require() or misses its interpreter fails here, not on a pilot machine
+          $root = Join-Path $env:LOCALAPPDATA "Programs\SUTDio"
+          $env:COMFY_PY = (Get-Command python).Source
+          $app = Start-Process (Join-Path $root "SUTDio.exe") -ArgumentList "--disable-gpu" -PassThru
+          $up = $false
+          for ($i = 0; $i -lt 120; $i++) {
+            try {
+              $page = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8190/
+              if ($page.Content -like "*<title>SUTDio</title>*") { $up = $true; break }
+            } catch { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $up) {
+            Get-Process SUTDio -ErrorAction SilentlyContinue | Format-Table Id,ProcessName
+            throw "the installed app did not serve SUTDio on :8190 within 60 s"
+          }
+          if (-not (Get-Process -Id $app.Id -ErrorAction SilentlyContinue)) { throw "SUTDio.exe died while serving" }
+          taskkill /PID $app.Id /T /F | Out-Null
       - uses: actions/upload-artifact@v4
         with:
           name: SUTDio-Setup-${{ steps.ver.outputs.version }}
