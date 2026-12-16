@@ -31,6 +31,19 @@ serves SUTDio, the shell attaches to that server instead of spawning one.
   install folder, so it survives upgrades and an uninstall that keeps the student's records.
   Browser runs keep logging to the repo folder.
 
+## Build the installer
+
+```sh
+npm run dist
+```
+
+That produces `dist/SUTDio-Setup-<version>.exe`: one-click, per-user NSIS (installs to
+`%LOCALAPPDATA%\Programs\SUTDio`, no admin). It is unsigned, so SmartScreen shows an
+"unknown publisher" warning on first run; the student guide explains it. The version comes
+from `package.json`, which the release CI sets from the git tag. Building the Windows
+installer on Linux or macOS needs wine (for the exe icon edit and the NSIS stub); the
+release CI builds it on a Windows runner without that dependency.
+
 ## Icons
 
 `build/` holds `icon.ico`, `icon.png` and `tray-icon.png`, generated from `assets/*.svg`:

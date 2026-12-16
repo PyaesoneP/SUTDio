@@ -4,14 +4,18 @@
   "version": "0.0.0",
   "private": true,
   "description": "SUTDio desktop shell: a native window for the local SUTDio server.",
+  "author": "SUTD",
+  "license": "Apache-2.0",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "icons": "node scripts/make-icon.mjs",
+    "dist": "electron-builder --win nsis",
     "test": "node --check main.js && node --check preload.js && node --test \"test/*.test.mjs\""
   },
   "devDependencies": {
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "png-to-ico": "^3.0.2",
     "sharp": "^0.35.6"
   }
