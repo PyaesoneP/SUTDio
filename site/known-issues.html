@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUTDio known issues and feedback</title>
+<meta name="description" content="What the SUTDio pilot cohort already knows about, with workarounds, and how to report a problem. No telemetry: the feedback is opt-in and written by a person.">
+<link rel="canonical" href="https://pyaesonep.github.io/SUTDio/known-issues.html">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="styles.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SUTDio">
+<meta property="og:title" content="SUTDio known issues and feedback">
+<meta property="og:description" content="What the pilot team already knows about, with workarounds, and one link to report a problem.">
+<meta property="og:url" content="https://pyaesonep.github.io/SUTDio/known-issues.html">
+<meta property="og:image" content="https://pyaesonep.github.io/SUTDio/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1C1E" media="(prefers-color-scheme: dark)">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="index.html">
+      <svg viewBox="505 190 850 153" width="84" height="15" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M 206 277 L 206 306 L 207 308 L 380 308 L 380 277 Z M 1160 236 L 1158 237 L 1158 336 L 1189 336 L 1189 237 L 1188 236 Z M 1213 241 L 1208 253 L 1208 311 L 1209 312 L 1209 315 L 1214 324 L 1219 329 L 1225 333 L 1234 336 L 1321 336 L 1333 331 L 1337 328 L 1342 322 L 1347 310 L 1347 253 L 1342 241 L 1331 231 L 1319 227 L 1235 227 L 1224 231 Z M 1240 258 L 1243 256 L 1312 256 L 1316 261 L 1316 301 L 1315 302 L 1315 304 L 1311 307 L 1244 307 L 1242 306 L 1239 303 L 1239 260 Z M 206 339 L 207 373 L 445 373 L 446 217 L 271 217 L 272 248 L 411 248 L 411 338 Z M 1158 197 L 1158 221 L 1189 221 L 1189 197 Z M 984 197 L 984 336 L 1085 336 L 1103 330 L 1111 325 L 1123 314 L 1132 301 L 1137 288 L 1140 274 L 1140 255 L 1139 254 L 1138 243 L 1135 234 L 1129 223 L 1120 212 L 1103 201 L 1089 197 Z M 1015 227 L 1016 226 L 1083 226 L 1084 227 L 1087 227 L 1094 231 L 1103 241 L 1105 245 L 1105 247 L 1107 250 L 1107 255 L 1108 256 L 1108 273 L 1107 274 L 1107 277 L 1106 278 L 1105 283 L 1100 292 L 1091 301 L 1079 306 L 1016 306 L 1015 305 Z M 831 197 L 830 198 L 831 199 L 830 200 L 830 226 L 882 226 L 883 227 L 883 336 L 914 336 L 914 227 L 915 226 L 966 226 L 966 197 Z M 671 198 L 671 293 L 677 311 L 691 327 L 711 336 L 781 336 L 793 332 L 805 322 L 810 314 L 813 305 L 813 197 L 782 198 L 782 300 L 775 306 L 717 306 L 711 303 L 705 297 L 703 292 L 702 197 Z M 527 204 L 518 214 L 513 229 L 513 242 L 516 254 L 526 267 L 617 283 L 622 290 L 622 297 L 620 302 L 614 306 L 514 306 L 514 336 L 620 336 L 638 328 L 648 316 L 653 300 L 652 282 L 645 268 L 637 261 L 624 255 L 552 247 L 545 242 L 544 232 L 550 226 L 652 226 L 652 198 L 547 197 L 534 200 Z M 206 247 L 240 247 L 241 187 L 445 187 L 446 153 L 207 152 Z"/></svg>
+      <span class="sr-only">SUTDio</span>
+    </a>
+    <input class="nav-check" type="checkbox" id="nav-open" aria-label="Show menu" aria-controls="menu">
+    <label class="nav-toggle" for="nav-open">
+      <svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18"/></svg>
+      <svg class="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </label>
+    <nav class="nav-links" id="menu" aria-label="Site">
+      <a href="index.html#features">Features</a>
+      <a href="index.html#requirements">Requirements</a>
+      <a href="install.html">Install</a>
+      <a href="known-issues.html">Known issues</a>
+      <a href="https://github.com/PyaesoneP/SUTDio">GitHub</a>
+      <span class="nav-right">
+        <a class="nav-cta" href="{{DOWNLOAD_URL}}">Download</a>
+        <button class="theme-btn" id="theme" type="button" aria-label="Switch light or dark theme">
+          <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+          <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/></svg>
+        </button>
+      </span>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="hero wrap">
+    <span class="kicker">Pilot</span>
+    <h1 style="max-width:20ch">Known <em>issues</em>.</h1>
+    <p class="lead">SUTDio is in a pilot with a small cohort, and it is pre-release software. This is the honest
+      list: what is rough, what to do about it, and what is being worked on next.</p>
+    <div class="cta-row">
+      <a class="btn" href="https://github.com/PyaesoneP/SUTDio/issues/new?labels=bug&amp;title=%5Bpilot%5D%20">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 8.5v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+        Report a problem
+      </a>
+      <a class="btn-quiet" href="#fixed">Recently fixed</a>
+    </div>
+    <p class="note"><span class="dot"></span>
+      <span>Nothing is reported automatically. There is no telemetry: a problem appears here because someone typed
+        it out.</span>
+    </p>
+  </section>
+
+  <section class="section-tight wrap">
+    <div class="card reveal" style="overflow:hidden">
+      <article class="issue" id="setup-manual">
+        <span class="chip planned">Planned for v1.0</span>
+        <h3>Setup is manual</h3>
+        <p>SUTDio does not install ComfyUI, the custom nodes or the model files yet, so a first run on a clean
+          machine means following the <a href="install.html">install guide</a> by hand. This is the biggest rough
+          edge in the pilot, and removing it is what the setup wizard is for: one click, with sizes stated before
+          anything downloads.</p>
+        <p class="meta">Tracked in <a href="https://github.com/PyaesoneP/SUTDio/issues/22">#22</a> and the five
+          issues under it.</p>
+      </article>
+      <article class="issue" id="signing">
+        <span class="chip open">Open</span>
+        <h3>SmartScreen warns on the first run</h3>
+        <p>Pilot installers are not code-signed, so Windows says the app is from an unknown publisher and hides the
+          Run button until you choose <strong>More info</strong>. That is expected for every build up to
+          <code>v0.3.0-beta.1</code>; signing is scheduled for the public release.</p>
+        <p>If you want proof the file is the one CI built, take its SHA-256 with
+          <code>Get-FileHash .\SUTDio-Setup-0.3.0-beta.1.exe</code> and compare it with
+          <code>SUTDio-SHA256.txt</code> attached to that build's workflow run, or with the value shown on the
+          <a href="index.html">download page</a>.</p>
+        <p class="meta">Tracked in <a href="https://github.com/PyaesoneP/SUTDio/issues/14">#14</a>.</p>
+      </article>
+      <article class="issue" id="weak-gpus">
+        <span class="chip planned">Planned for v1.0</span>
+        <h3>6 GB of VRAM or less cannot run H3</h3>
+        <p>The image modes need a MiniMax H3 checkpoint, and the smallest useful set wants 8 GB of memory and 32 GB
+          of RAM. On a 4 or 6 GB card there is nothing to pick today, and the model list stays empty.</p>
+        <p>Smaller models for those cards, FLUX.2 [klein] 4B, SDXL-Lightning and SD 1.5, arrive together with the
+          app support that can run them.</p>
+        <p class="meta">Tracked in <a href="https://github.com/PyaesoneP/SUTDio/issues/20">#20</a>.</p>
+      </article>
+      <article class="issue" id="two-profiles">
+        <span class="chip open">Open</span>
+        <h3>The app and the browser keep separate settings</h3>
+        <p>The desktop window has its own browser profile, so a gallery, pinned runs or theme choice you made at
+          <code>http://127.0.0.1:8190</code> in a browser are not the same list the app shows. The images on disk
+          and the run log are shared; only the window's local state is not.</p>
+        <p class="meta">Noted in the <a href="https://github.com/PyaesoneP/SUTDio/blob/main/CHANGELOG.md">changelog</a>
+          for <code>v0.3.0-beta.1</code>.</p>
+      </article>
+      <article class="issue" id="hardware">
+        <span class="chip open">Open</span>
+        <h3>Tray, notifications and the first-run prompt are unverified on real hardware</h3>
+        <p>CI installs the packaged app on a Windows runner, launches it and checks the files inside the package.
+          What CI cannot do is sit in front of a student laptop and watch the tray icon, the update notification or
+          the SmartScreen dialog. Until the cohort reports back, treat those three as untested rather than working.</p>
+        <p class="meta">Tracked in <a href="https://github.com/PyaesoneP/SUTDio/issues/26">#26</a>.</p>
+      </article>
+      <article class="issue" id="video">
+        <span class="chip open">Open</span>
+        <h3>Video mode is hungrier than the image tabs</h3>
+        <p>A short clip decodes video and audio at the end, so it wants more free memory than a still and takes
+          longer. If a run dies near the end, close other GPU work, use <strong>Free VRAM</strong> in the connection
+          popover, and try fewer frames before you call it a bug.</p>
+      </article>
+      <article class="issue" id="no-mac-linux">
+        <span class="chip open">Open</span>
+        <h3>No installer for Linux or macOS</h3>
+        <p>The server runs on both, and has no package for either. On those systems,
+          <a href="install.html#source">run it from source</a> and use it in the browser. The desktop shell is
+          Windows-first by plan, not by accident.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section wrap" id="fixed">
+    <header class="sec-head reveal">
+      <span class="kicker">History</span>
+      <div>
+        <h2>Recently <em>fixed</em>.</h2>
+        <p class="sub">So you know which version to ask for before you report anything.</p>
+      </div>
+    </header>
+    <div class="card reveal" style="overflow:hidden">
+      <article class="issue">
+        <span class="chip fixed">Fixed in v0.3.0-beta.1</span>
+        <h3>The installer is checked by CI, not by hand</h3>
+        <p>The Windows job now builds, writes a SHA-256, installs silently, checks the packaged files and launches
+          the app against a real Python.</p>
+      </article>
+      <article class="issue">
+        <span class="chip fixed">Fixed in v0.2.0-beta.2</span>
+        <h3>Toolbar controls below the screen on narrow windows</h3>
+        <p>Below 680 px wide some controls sat off-screen; the toolbar now reflows.</p>
+      </article>
+      <article class="issue">
+        <span class="chip fixed">Fixed in v0.2.0-beta.2</span>
+        <h3>The wrong box was ticked by "No text"</h3>
+        <p>In the prompt builder, choosing <em>No text in the image</em> ticked a different step.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section-tight wrap" id="feedback">
+    <div class="card panel reveal">
+      <div class="panel-split">
+        <div>
+          <span class="kicker">Feedback</span>
+          <h2 class="h-sm">How to tell us about <em>something</em>.</h2>
+          <p class="sub">A GitHub account, two minutes, no form on our side. Issues are the queue: the pilot cohort's
+            reports, the roadmap and this page all come from the same place.</p>
+          <p style="margin-top:22px">
+            <a class="btn" href="https://github.com/PyaesoneP/SUTDio/issues/new?labels=bug&amp;title=%5Bpilot%5D%20">Report a problem</a>
+          </p>
+        </div>
+        <div class="prose">
+          <h3>Four lines that save a day</h3>
+          <ol>
+            <li>The version, from the bottom of Settings, and whether you installed or ran from source.</li>
+            <li>Your GPU and how much memory it has, plus system RAM.</li>
+            <li>What you expected, what happened, and whether Retry did anything.</li>
+            <li>The last few lines of the ComfyUI console, or of the server output. Paste what you have: you choose
+              what to share, because the app never sends anything on its own.</li>
+          </ol>
+          <p class="dim" style="font-size:15px">The run log at <code>%APPDATA%\SUTDio\runs.jsonl</code> holds your
+            prompts and file paths. It is yours, and it is yours to keep out of an issue.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <p class="foot-brand"><a href="index.html" aria-label="SUTDio home"><svg viewBox="505 190 850 153" width="104" height="19" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M 206 277 L 206 306 L 207 308 L 380 308 L 380 277 Z M 1160 236 L 1158 237 L 1158 336 L 1189 336 L 1189 237 L 1188 236 Z M 1213 241 L 1208 253 L 1208 311 L 1209 312 L 1209 315 L 1214 324 L 1219 329 L 1225 333 L 1234 336 L 1321 336 L 1333 331 L 1337 328 L 1342 322 L 1347 310 L 1347 253 L 1342 241 L 1331 231 L 1319 227 L 1235 227 L 1224 231 Z M 1240 258 L 1243 256 L 1312 256 L 1316 261 L 1316 301 L 1315 302 L 1315 304 L 1311 307 L 1244 307 L 1242 306 L 1239 303 L 1239 260 Z M 206 339 L 207 373 L 445 373 L 446 217 L 271 217 L 272 248 L 411 248 L 411 338 Z M 1158 197 L 1158 221 L 1189 221 L 1189 197 Z M 984 197 L 984 336 L 1085 336 L 1103 330 L 1111 325 L 1123 314 L 1132 301 L 1137 288 L 1140 274 L 1140 255 L 1139 254 L 1138 243 L 1135 234 L 1129 223 L 1120 212 L 1103 201 L 1089 197 Z M 1015 227 L 1016 226 L 1083 226 L 1084 227 L 1087 227 L 1094 231 L 1103 241 L 1105 245 L 1105 247 L 1107 250 L 1107 255 L 1108 256 L 1108 273 L 1107 274 L 1107 277 L 1106 278 L 1105 283 L 1100 292 L 1091 301 L 1079 306 L 1016 306 L 1015 305 Z M 831 197 L 830 198 L 831 199 L 830 200 L 830 226 L 882 226 L 883 227 L 883 336 L 914 336 L 914 227 L 915 226 L 966 226 L 966 197 Z M 671 198 L 671 293 L 677 311 L 691 327 L 711 336 L 781 336 L 793 332 L 805 322 L 810 314 L 813 305 L 813 197 L 782 198 L 782 300 L 775 306 L 717 306 L 711 303 L 705 297 L 703 292 L 702 197 Z M 527 204 L 518 214 L 513 229 L 513 242 L 516 254 L 526 267 L 617 283 L 622 290 L 622 297 L 620 302 L 614 306 L 514 306 L 514 336 L 620 336 L 638 328 L 648 316 L 653 300 L 652 282 L 645 268 L 637 261 L 624 255 L 552 247 L 545 242 L 544 232 L 550 226 L 652 226 L 652 198 L 547 197 L 534 200 Z M 206 247 L 240 247 L 241 187 L 445 187 L 446 153 L 207 152 Z"/></svg></a></p>
+        <p class="foot-note">Free, local image generation for SUTD students. Built by a SUTD student. Not an
+          official SUTD product.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="{{DOWNLOAD_URL}}">Download for Windows</a></li>
+          <li><a href="https://github.com/PyaesoneP/SUTDio/releases">Releases</a></li>
+          <li><a href="https://github.com/PyaesoneP/SUTDio/blob/main/CHANGELOG.md">Changelog</a></li>
+          <li><a href="install.html">Install guide</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="https://github.com/PyaesoneP/SUTDio">Source on GitHub</a></li>
+          <li><a href="known-issues.html">Known issues</a></li>
+          <li><a href="https://github.com/PyaesoneP/SUTDio/issues">Report a problem</a></li>
+          <li><a href="https://github.com/PyaesoneP/SUTDio/blob/main/LICENSE">Apache-2.0 licence</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bar">
+      <span>Copyright 2026 SUTDio contributors</span>
+      <span class="mono">{{TAG}}</span>
+      <span>No analytics on this page. Not even anonymous counts.</span>
+      <span>Set in Instrument Serif and the system UI face.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
