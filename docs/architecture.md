@@ -63,13 +63,15 @@ build(seed) ──► POST /comfy/prompt ──► run {id, graph, restore}
 
 An Electron window around the served UI, nothing more. The shell spawns
 `python server.py --no-browser --port <port> --log <userData>/runs.jsonl` with the same
-interpreter discovery as `run.bat` (`COMFY_PY`, the ComfyUI venv, then `py -3`), polls `GET /`
+interpreter discovery as `run.sh` and `run.bat` (`COMFY_PY`, the repo venv at
+`~/comfyui/repo/venv`, then `py -3` or `python3`), polls `GET /`
 for the `<title>SUTDio</title>` marker, and only then swaps its wait page for the UI. If the
 port already serves SUTDio the shell attaches instead of spawning; if the child dies or the poll
 times out, an in-window error page shows the reason and the server's stderr tail, with Retry.
 
 Closing the window hides it (queued renders keep running); the tray's Quit stops the server
-(`taskkill /T /F` on Windows, since `py.exe` owns a child `python.exe`) and exits. A second
+the shell started (`taskkill /T /F` on Windows, since `py.exe` owns a child `python.exe`) and
+exits; a server the shell only attached to keeps running. A second
 launch focuses the first window. External links open in the default browser. Settings live in
 `config.json` (known key: `port`; the command line `--port` wins) next to the run log, on
 Windows under `%APPDATA%\SUTDio`. Icons under `desktop/build/` are generated from `assets/`

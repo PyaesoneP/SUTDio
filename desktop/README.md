@@ -14,9 +14,9 @@ npm start
 ```
 
 The shell needs the repo checkout layout (`server.py` sits one folder up). It uses the same
-interpreter discovery as `run.bat`: `COMFY_PY`, then the ComfyUI venv at `~/comfyui/repo`, then
-the `py -3` launcher (`python3` on POSIX). If the port already serves SUTDio, the shell attaches
-to that server instead of spawning one.
+interpreter discovery as `run.sh` and `run.bat`: `COMFY_PY`, then the ComfyUI repo venv at
+`~/comfyui/repo/venv`, then the `py -3` launcher (`python3` on POSIX). If the port already
+serves SUTDio, the shell attaches to that server instead of spawning one.
 
 ## Settings
 
@@ -27,8 +27,9 @@ to that server instead of spawning one.
 ```
 
 - `port`: the port for the server and the window. `--port` on the command line wins over it.
-- The desktop run log lives at `%APPDATA%\SUTDio\runs.jsonl` because the install folder is
-  not writable. Browser runs keep logging to the repo folder.
+- The desktop run log lives at `%APPDATA%\SUTDio\runs.jsonl`, in app data rather than the
+  install folder, so it survives upgrades and an uninstall that keeps the student's records.
+  Browser runs keep logging to the repo folder.
 
 ## Icons
 
