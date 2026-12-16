@@ -1,0 +1,133 @@
+# Packs the Windows installer: build, checksum, silent install, launch smoke, upload.
+# Small on purpose. Releases attach the artifact by hand for the pilot; publish
+# automation is later. workflow_dispatch only appears once this file is on the default
+# branch, so the pull_request trigger is what exercises the job before a merge.
+name: Desktop installer
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/release-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Take the version from the tag (v0.3.0-beta.1 becomes 0.3.0-beta.1)
+        id: ver
+        shell: pwsh
+        run: |
+          $v = if ("${{ github.ref }}" -like "refs/tags/v*") { "${{ github.ref_name }}".Substring(1) } else { "0.0.0" }
+          npm pkg set version=$v
+          "version=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: aiohttp for the server the installed app spawns
+        run: pip install aiohttp
+      - name: SHA-256 checksum beside the installer
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist/SUTDio-Setup-*.exe | Select-Object -First 1
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($exe.Name)" | Set-Content -Encoding utf8 dist/SUTDio-SHA256.txt
+          Get-Content dist/SUTDio-SHA256.txt
+      - name: Silent install smoke
+        id: install
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist/SUTDio-Setup-*.exe | Select-Object -First 1
+          $p = Start-Process $exe.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exited with $($p.ExitCode)" }
+          # the one-click stub hands off to the real installer, so registration and files
+          # land after it returns. Read the location from the HKCU uninstall entry: it
+          # carries no InstallLocation, so follow the quoted uninstaller path instead.
+          # The per-user default folder is Programs\<package name> (sutdio-desktop),
+          # not the product name, so never assume the path.
+          $uninstall = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $root = $null
+          for ($i = 0; $i -lt 150; $i++) {
+            $key = Get-ChildItem $uninstall -ErrorAction SilentlyContinue | Where-Object {
+              (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName -like "SUTDio*"
+            } | Select-Object -First 1
+            if ($key) {
+              $pp = Get-ItemProperty $key.PSPath -ErrorAction SilentlyContinue
+              $cands = @()
+              if ($pp.UninstallDirectory) { $cands += $pp.UninstallDirectory }
+              if ($pp.UninstallString -and $pp.UninstallString -match '"([^"]+)"') {
+                $cands += Split-Path $Matches[1]
+              }
+              foreach ($c in $cands) {
+                if (Get-ChildItem $c -Filter "Uninstall *.exe" -ErrorAction SilentlyContinue) { $root = $c; break }
+              }
+              if ($root) { break }
+            }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $root) {
+            "HKCU Uninstall entries:"
+            Get-ChildItem $uninstall -ErrorAction SilentlyContinue | ForEach-Object {
+              $pp = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+              "$($_.PSChildName) | $($pp.DisplayName) | $($pp.UninstallString)"
+            }
+            "Contents of $env:LOCALAPPDATA\Programs:"
+            Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+            throw "no SUTDio install appeared under HKCU within 300 s"
+          }
+          "installed under $root"
+          "installDir=$root" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+          foreach ($f in @("SUTDio.exe", "resources\server.py", "resources\static\index.html", "resources\LICENSE")) {
+            if (-not (Test-Path (Join-Path $root $f))) { throw "$f missing under $root" }
+          }
+      - name: The installed app.asar holds every shell file
+        shell: pwsh
+        run: |
+          node scripts/check-asar.js (Join-Path "${{ steps.install.outputs.installDir }}" "resources\app.asar") `
+            /main.js /preload.js /interpreters.js /update.js /wait.html /error.html `
+            /package.json /build/icon.ico /build/tray-icon.png
+      - name: The installed app boots and serves the UI
+        shell: pwsh
+        run: |
+          # the shell must spawn its server and answer with the SUTDio page: an app that
+          # dies at require() or misses its interpreter fails here, not on a pilot machine
+          $root = "${{ steps.install.outputs.installDir }}"
+          $env:COMFY_PY = (Get-Command python).Source
+          $app = Start-Process (Join-Path $root "SUTDio.exe") -ArgumentList "--disable-gpu" -PassThru
+          $up = $false
+          for ($i = 0; $i -lt 120; $i++) {
+            try {
+              $page = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8190/
+              if ($page.Content -like "*<title>SUTDio</title>*") { $up = $true; break }
+            } catch { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $up) {
+            Get-Process SUTDio -ErrorAction SilentlyContinue | Format-Table Id,ProcessName
+            throw "the installed app did not serve SUTDio on :8190 within 60 s"
+          }
+          if (-not (Get-Process -Id $app.Id -ErrorAction SilentlyContinue)) { throw "SUTDio.exe died while serving" }
+          taskkill /PID $app.Id /T /F | Out-Null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SUTDio-Setup-${{ steps.ver.outputs.version }}
+          path: |
+            desktop/dist/SUTDio-Setup-*.exe
+            desktop/dist/SUTDio-SHA256.txt

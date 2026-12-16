@@ -1,0 +1,48 @@
+# electron-builder packaging for the SUTDio desktop shell (Windows, unsigned).
+# The Python server and its folders ride along as extraResources: they must stay
+# outside the asar so the discovered interpreter can read them.
+# The installer version is package.json's, which the release CI sets from the git tag.
+
+appId: com.sutdio.desktop
+productName: SUTDio
+copyright: Copyright © SUTD
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  # every file main.js or preload.js requires or loads; an entry missing here is a
+  # packaged app that dies at require() with no window, so keep this in step with new modules
+  - main.js
+  - interpreters.js
+  - update.js
+  - preload.js
+  - wait.html
+  - error.html
+  - package.json
+  - build/icon.ico
+  - build/tray-icon.png
+
+extraResources:
+  - from: ../server.py
+    to: server.py
+  - from: ../static
+    to: static
+  - from: ../docs
+    to: docs
+    filter: ["*.md"] # the guides the Guide button opens; screenshots stay in git
+  - from: ../LICENSE
+    to: LICENSE
+
+win:
+  target: nsis
+  icon: build/icon.ico
+  artifactName: SUTDio-Setup-${version}.${ext}
+
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false # student machines: per-user install into LOCALAPPDATA, no UAC
+  deleteAppDataOnUninstall: false # the run log lives in APPDATA\SUTDio and is the durable record
+  shortcutName: SUTDio

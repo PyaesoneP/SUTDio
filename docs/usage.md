@@ -5,10 +5,12 @@ H3 Studio is a local web frontend for MiniMax H3 running in ComfyUI. One aiohttp
 ## Quick start
 
 ```sh
-./run.sh          # then open http://127.0.0.1:8190
+./run.sh          # Linux / macOS
+run.bat           # Windows
+# then the browser opens on http://127.0.0.1:8190
 ```
 
-`run.sh` execs ComfyUI's venv Python (`~/comfyui/repo/venv/bin/python` unless `COMFY_PY` is set), which is already assumed to have `aiohttp`. Nothing else needs installing.
+`run.sh` and `run.bat` exec ComfyUI's venv Python (`~/comfyui/repo/venv/bin/python`, or `%USERPROFILE%\comfyui\repo\venv\Scripts\python.exe` on Windows, unless `COMFY_PY` is set), which is already assumed to have `aiohttp`. Nothing else needs installing. The browser opens on start; pass `--no-browser` to suppress that, and launching again while the server runs just re-opens the tab instead of failing.
 
 ## The window
 
@@ -22,10 +24,10 @@ The toolbar buttons at either end show or hide the sidebar and inspector (rememb
 
 The toolbar also has the search field, the theme switch (system → light → dark, persisted) and the connection pill. Clicking the pill opens the ComfyUI popover:
 
-- **Start ComfyUI**: only shown when ComfyUI is unreachable (the composer also shows it, with a "ComfyUI isn't running" note). Runs `~/comfyui/launch.sh` (or, if that file does not exist, `repo/venv/bin/python main.py --disable-pinned-memory --fp16-intermediates --fast-disk --port <port>`) with output appended to `<comfy-dir>/comfyui.log`.
+- **Start ComfyUI**: only shown when ComfyUI is unreachable (the composer also shows it, with a "ComfyUI isn't running" note). Runs `~/comfyui/launch.sh` (or, if that file does not exist, `repo/venv/bin/python main.py --disable-pinned-memory --fp16-intermediates --fast-disk --port <port>`) with output appended to `<comfy-dir>/comfyui.log`. On Windows the same button tries `launch.bat` first, then the ComfyUI portable layout (`python_embeded\python.exe` with `ComfyUI\main.py`), then `repo\venv\Scripts\python.exe`.
 - **Interrupt current run** and **Clear queue**.
 - **Free VRAM**: unloads models (`/free`).
-- **Stop ComfyUI**: confirms first; then SIGTERMs every process listening on the ComfyUI port (never H3 Studio itself).
+- **Stop ComfyUI**: confirms first; then stops every process listening on the ComfyUI port (SIGTERM on POSIX, a hard tree kill via `taskkill` on Windows; never H3 Studio itself).
 
 ## Modes
 

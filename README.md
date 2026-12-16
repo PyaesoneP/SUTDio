@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/PyaesoneP/SUTDio/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/status-v0.2.0--beta.2%20pre--release-orange" alt="Status: v0.2.0-beta.2 pre-release" /></a>
   <img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+" />
-  <img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS-lightgrey" alt="Platform: Linux / macOS" />
+  <img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-lightgrey" alt="Platform: Linux / macOS / Windows" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-lightgrey" alt="License: Apache 2.0" /></a>
   <a href="https://github.com/PyaesoneP/SUTDio/stargazers"><img src="https://img.shields.io/github/stars/PyaesoneP/SUTDio?style=flat-square" alt="Stars" /></a>
 </p>
@@ -31,7 +31,7 @@ SUTDio is a local web frontend for [MiniMax H3](https://github.com/MiniMax-AI/Mi
 
 - **A working ComfyUI install** with MiniMax H3 support: the H3 Studio custom nodes (`H3StudioModels` / `H3StudioGenerate` / `H3StudioEdit` / `H3StudioRender`) **or** the official standalone-checkpoint path (`h3_image` diffusion checkpoint + `CLIPLoader` with type `minimax` + image VAE). Default location: `~/comfyui` (override with `--comfy-dir`).
 - **A MiniMax H3 diffusion model** for the selected mode (plus its text encoder and VAE); video also needs the video VAE and an audio VAE. Model/LoRA choices are read live from ComfyUI, so anything ComfyUI already loads will appear.
-- **POSIX environment**: Linux or macOS with a bash shell and `lsof` (used by the Stop ComfyUI button; everything else works without it). Windows is not supported.
+- **Any desktop OS**: Linux, macOS or Windows 10/11. The Stop ComfyUI button uses `lsof` on POSIX and the built-in `netstat` on Windows; everything else works without them.
 - **Python 3.12+** with `aiohttp`. In practice ComfyUI's own venv (`~/comfyui/repo/venv/bin/python`, or `%USERPROFILE%\comfyui\repo\venv\Scripts\python.exe` on Windows), which `run.sh` and `run.bat` exec by default. Any interpreter with `aiohttp` works via `COMFY_PY`.
 - **A modern browser** with WebSocket support (any current Chrome/Firefox/Safari), on the same host as ComfyUI.
 - **RAM/VRAM** sufficient for the model you load, plus disk space for outputs under ComfyUI's output directory.
@@ -41,10 +41,12 @@ Nothing else to install: the UI, prompt builder and proxy are served by the one 
 ## Quick start
 
 ```sh
-./run.sh          # then open http://127.0.0.1:8190
+./run.sh          # Linux / macOS
+run.bat           # Windows
+# the browser opens on http://127.0.0.1:8190
 ```
 
-`run.sh` execs ComfyUI's own venv Python (which already has `aiohttp`), so nothing needs installing. If ComfyUI is not running, the composer and the toolbar's connection popover show a **Start ComfyUI** button (runs `~/comfyui/launch.sh`, or launches `repo/venv/bin/python main.py …` when no `launch.sh` exists). **Stop ComfyUI** (with a confirm dialog) terminates the ComfyUI process listening on the configured port; **Free VRAM** unloads models.
+Both entry points exec ComfyUI's own venv Python (which already has `aiohttp`), so nothing needs installing; `run.bat` prefers `%USERPROFILE%\comfyui\repo\venv\Scripts\python.exe` or `COMFY_PY` and falls back to the `py -3` launcher. The server opens your default browser on start and launches again as a no-op that re-opens the tab; `--no-browser` suppresses opening. If ComfyUI is not running, the composer and the toolbar's connection popover show a **Start ComfyUI** button (runs `~/comfyui/launch.sh`, or launches `repo/venv/bin/python main.py …` when no `launch.sh` exists; on Windows it tries `launch.bat`, then the portable `python_embeded` layout, then `repo\venv\Scripts\python.exe`). **Stop ComfyUI** (with a confirm dialog) terminates the ComfyUI process listening on the configured port; **Free VRAM** unloads models.
 
 | Flag | Default | Meaning |
 |---|---|---|
@@ -52,8 +54,13 @@ Nothing else to install: the UI, prompt builder and proxy are served by the one 
 | `--comfy` | `http://127.0.0.1:8188` | ComfyUI URL SUTDio proxies |
 | `--comfy-dir` | `~/comfyui` | Folder with `launch.sh` (used by the Start/Stop buttons) |
 | `--log` | `./runs.jsonl` | Where run records are appended |
+| `--no-browser` | off | Do not open the default browser on start |
 
 `COMFY_PY` overrides the Python used by `run.sh`. Example: `./run.sh --log ~/iDea/working/h3_studio/runs.jsonl`.
+
+## Desktop app
+
+The same window without a browser: on Windows, `SUTDio.exe` starts the server, waits for it to be ready, and shows the served UI. Closing the window hides it to the tray so renders finish in the background; Quit in the tray stops the server it started. The installer is built by CI from the release tag (`SUTDio-Setup-<version>.exe`), installs one-click per user without admin, and is unsigned for the pilot, so expect SmartScreen's first-run warning. The shell finds Python exactly like `run.bat`, honors `--port` and `%APPDATA%\SUTDio\config.json`, and runs no Python of its own. Building and settings: [`desktop/README.md`](desktop/README.md).
 
 ## Modes
 
@@ -98,6 +105,7 @@ Video with references: pictures, videos and audio go into the composer, and dura
 - [`docs/usage.md`](docs/usage.md): full walkthrough: the window, modes, prompt builder, video modes, keyframe guides, gallery, persistence, keyboard
 - [`docs/architecture.md`](docs/architecture.md): how it works: aiohttp proxy, client-side graph builders, run lifecycle, files
 - [`docs/runs-log.md`](docs/runs-log.md): the `runs.jsonl` AI-use record schema
+- [`desktop/README.md`](desktop/README.md): the Windows desktop shell: running from a checkout, `config.json`, building the installer
 - [`docs/prompt-guide-t2i.md`](docs/prompt-guide-t2i.md) · [`docs/prompt-guide-edit.md`](docs/prompt-guide-edit.md): vendored official MiniMax H3-Image prompt-writing guides (MIT © MiniMax), also readable via the builder's Guide button
 
 ## Status & notes
