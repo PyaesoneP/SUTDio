@@ -12,7 +12,10 @@ directories:
   buildResources: build
 
 files:
+  # every file main.js or preload.js requires or loads; an entry missing here is a
+  # packaged app that dies at require() with no window, so keep this in step with new modules
   - main.js
+  - interpreters.js
   - preload.js
   - wait.html
   - error.html
