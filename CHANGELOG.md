@@ -10,16 +10,16 @@ SUTDio as a Windows desktop app: a native window, the tray, and an installer.
 
 ### Added
 
-- **Electron shell** (`desktop/`): launches `server.py` with the same interpreter discovery as `run.bat` (nothing bundled) and shows the served UI only once the server answers; the wait and failure states live in the window, with Retry ([#13](https://github.com/PyaesoneP/SUTDio/issues/13), [#15](https://github.com/PyaesoneP/SUTDio/issues/15)). Closing the window hides it to the tray so queued renders finish, and Quit stops the server. Honors `--port` and `%APPDATA%\SUTDio\config.json`, and attaches to a server already running on the port instead of spawning a second one.
+- **Electron shell** (`desktop/`): launches `server.py` with the same interpreter discovery as `run.sh` and `run.bat` (nothing bundled) and shows the served UI only once the server answers; the wait and failure states live in the window, with Retry, and a failed start quotes the server's own stderr ([#13](https://github.com/PyaesoneP/SUTDio/issues/13), [#15](https://github.com/PyaesoneP/SUTDio/issues/15)). Closing the window hides it to the tray so queued renders finish, and Quit stops the server it started. Honors `--port` and `%APPDATA%\SUTDio\config.json`, and attaches to a server already running on the port instead of spawning a second one.
 - **NSIS installer** via electron-builder: `SUTDio-Setup-<version>.exe`, one-click and per-user (no admin on student machines), SUTDio icon, uninstaller, unsigned for the pilot ([#14](https://github.com/PyaesoneP/SUTDio/issues/14)). Desktop runs log to `%APPDATA%\SUTDio\runs.jsonl`, which survives uninstall.
 - **Installer CI** (`.github/workflows/release-desktop.yml`): on a tag or manual run, builds on a Windows runner, writes a SHA-256, installs silently as a smoke test, and uploads the artifact ([#17](https://github.com/PyaesoneP/SUTDio/issues/17)).
-- **Optional update check**: off by default. With `"updateCheck": true` the shell asks GitHub Releases for the newest tag once per launch, after the window is up, and offers a newer release as a notification ([#16](https://github.com/PyaesoneP/SUTDio/issues/16)). It is the app's only outbound call beyond ComfyUI, and failures are silent.
+- **Optional update check**: off by default. With `"updateCheck": true` the shell asks the GitHub Releases list for the newest published release, prereleases included, once per launch after the window is up, and offers a newer one as a notification ([#16](https://github.com/PyaesoneP/SUTDio/issues/16)). It is the app's only outbound call beyond ComfyUI, and failures are silent.
 
 ### Known limitations
 
 - The installer is unsigned, so SmartScreen warns on first run; `desktop/README.md` states the expectation.
 - The shell keeps its own browser profile, so the persisted gallery and settings are separate from a plain browser's at the same address.
-- The silent-install smoke covers the packaged files; the packaged app itself still needs a once-over on pilot hardware (milestone 5).
+- The installer CI now installs silently, checks the packaged files inside the asar and launches the app against a real Python on a Windows runner. Tray behavior, notifications and the first-run SmartScreen prompt still need a once-over on pilot hardware (milestone 5).
 
 ## [v0.2.0-beta.2]: draft
 

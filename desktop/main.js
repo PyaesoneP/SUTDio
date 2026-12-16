@@ -1,6 +1,6 @@
 // SUTDio desktop shell. Starts the local Python server, opens the served UI in one
 // window, and lives in the tray. Closing the window hides it so queued renders keep
-// running; Quit stops the server and exits. No other native surface.
+// running; Quit stops the server it started and exits. No other native surface.
 const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage } = require("electron");
 const { spawn, execFile } = require("child_process");
 const http = require("http");

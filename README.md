@@ -60,7 +60,7 @@ Both entry points exec ComfyUI's own venv Python (which already has `aiohttp`), 
 
 ## Desktop app
 
-The same window without a browser: on Windows, `SUTDio.exe` starts the server, waits for it to be ready, and shows the served UI. Closing the window hides it to the tray so renders finish in the background; Quit in the tray stops the server. The installer is built by CI from the release tag (`SUTDio-Setup-<version>.exe`), installs one-click per user without admin, and is unsigned for the pilot, so expect SmartScreen's first-run warning. The shell finds Python exactly like `run.bat`, honors `--port` and `%APPDATA%\SUTDio\config.json`, and runs no Python of its own. Building and settings: [`desktop/README.md`](desktop/README.md).
+The same window without a browser: on Windows, `SUTDio.exe` starts the server, waits for it to be ready, and shows the served UI. Closing the window hides it to the tray so renders finish in the background; Quit in the tray stops the server it started. The installer is built by CI from the release tag (`SUTDio-Setup-<version>.exe`), installs one-click per user without admin, and is unsigned for the pilot, so expect SmartScreen's first-run warning. The shell finds Python exactly like `run.bat`, honors `--port` and `%APPDATA%\SUTDio\config.json`, and runs no Python of its own. Building and settings: [`desktop/README.md`](desktop/README.md).
 
 ## Modes
 

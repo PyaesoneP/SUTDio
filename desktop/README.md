@@ -3,7 +3,8 @@
 A native window for the local SUTDio server. The shell starts `server.py` with a Python it
 finds on the machine (nothing is bundled), waits for `http://127.0.0.1:<port>/` to answer,
 then shows the served UI. Closing the window hides it so queued renders finish; **Quit SUTDio**
-in the tray stops the server and exits.
+in the tray stops the server it started and exits (one you started elsewhere, say via `run.sh`,
+keeps running).
 
 ## Run from a checkout
 
@@ -43,7 +44,8 @@ npm run dist
 
 That produces `dist/SUTDio-Setup-<version>.exe`: one-click, per-user NSIS (installs to
 `%LOCALAPPDATA%\Programs\SUTDio`, no admin). It is unsigned, so SmartScreen shows an
-"unknown publisher" warning on first run; the student guide explains it. The version comes
+"unknown publisher" warning on first run: the window offers **More info**, then **Run anyway**.
+The version comes
 from `package.json`, which the release CI sets from the git tag. Building the Windows
 installer on Linux or macOS needs wine (for the exe icon edit and the NSIS stub); the
 release CI builds it on a Windows runner without that dependency.
