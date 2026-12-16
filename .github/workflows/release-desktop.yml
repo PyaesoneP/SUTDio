@@ -23,8 +23,8 @@ jobs:
       run:
         working-directory: desktop
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -39,7 +39,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run dist
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: aiohttp for the server the installed app spawns
@@ -125,7 +125,7 @@ jobs:
           }
           if (-not (Get-Process -Id $app.Id -ErrorAction SilentlyContinue)) { throw "SUTDio.exe died while serving" }
           taskkill /PID $app.Id /T /F | Out-Null
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: SUTDio-Setup-${{ steps.ver.outputs.version }}
           path: |
