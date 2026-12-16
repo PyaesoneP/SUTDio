@@ -23,4 +23,19 @@ function isNewer(latest, current) {
   return a[3].localeCompare(b[3], undefined, { numeric: true }) > 0;
 }
 
-module.exports = { isNewer };
+// Pick the newest published release newer than `current`, from the list endpoint's
+// release objects. /releases/latest only ever answers with a non-prerelease, and this
+// project ships prereleases, so selection happens here instead. Drafts and anything not
+// newer than `current` are skipped; returns { tag, url } or null.
+function pickLatest(releases, current) {
+  let best = null;
+  for (const rel of releases || []) {
+    if (!rel || rel.draft) continue;
+    const tag = String(rel.tag_name || "").replace(/^v/, "");
+    if (!isNewer(tag, current)) continue;
+    if (!best || isNewer(tag, best.tag)) best = { tag, url: rel.html_url || "" };
+  }
+  return best;
+}
+
+module.exports = { isNewer, pickLatest };

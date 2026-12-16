@@ -8,7 +8,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { resolveInterpreter } = require("./interpreters");
-const { isNewer } = require("./update.js");
+const { pickLatest } = require("./update.js");
 
 const ON_WINDOWS = process.platform === "win32";
 const MARKER = "<title>SUTDio</title>"; // the same page check server.py uses on re-launch
@@ -38,7 +38,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // ---------------------------------------------------------------- configuration
 // Settings live in config.json next to the run log (on Windows:
-// %APPDATA%\SUTDio\config.json). Known keys: port. Command line --port wins over it.
+// %APPDATA%\SUTDio\config.json). Known keys: port, updateCheck. Command line --port wins.
 function configPath() {
   return path.join(app.getPath("userData"), "config.json");
 }
@@ -277,8 +277,10 @@ function createTray() {
 // ------------------------------------------------------------------ update check
 // The only outbound call in the app besides ComfyUI, so it is opt-in: it runs only when
 // config.json sets "updateCheck": true. It starts after the UI is up, never blocks or
-// delays startup, and every failure is silent. The comparison lives in update.js (tested).
-const RELEASES_API = "https://api.github.com/repos/PyaesoneP/SUTDio/releases/latest";
+// delays startup, and every failure is silent. The selection lives in update.js (tested).
+// It uses the releases list endpoint: /releases/latest ignores prereleases, which is all
+// this project ships during the beta line.
+const RELEASES_API = "https://api.github.com/repos/PyaesoneP/SUTDio/releases?per_page=30";
 let updateChecked = false;
 
 async function checkForUpdate() {
@@ -290,14 +292,13 @@ async function checkForUpdate() {
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) return;
-    const rel = await res.json();
-    const tag = String(rel.tag_name || "").replace(/^v/, "");
-    if (!isNewer(tag, app.getVersion())) return;
+    const best = pickLatest(await res.json(), app.getVersion());
+    if (!best) return;
     const note = new Notification({
-      title: `SUTDio ${tag} is available`,
+      title: `SUTDio ${best.tag} is available`,
       body: `You have ${app.getVersion()}. Click to open the release page.`,
     });
-    note.on("click", () => { if (rel.html_url) openExternal(rel.html_url); });
+    note.on("click", () => { if (best.url) openExternal(best.url); });
     note.show();
   } catch {
     /* no news is fine */

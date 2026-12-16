@@ -30,7 +30,9 @@ are OS-aware); the Electron shell work starts on top of that.
 ## Conventions and constraints
 
 - Local-first, no telemetry. The server binds `127.0.0.1`. Do not add network calls beyond ComfyUI.
-  Do not add analytics or crash reporting or any outbound reporting.
+  Do not add analytics or crash reporting or any outbound reporting. The one written exception is
+  the desktop shell's opt-in update check (`updateCheck`, off by default): it queries GitHub
+  Releases for new versions and sends no user data.
 - Never commit user data. `runs.jsonl` is private and git-ignored. It holds prompts, inputs and outputs.
   Do not commit it, and do not paste its contents into a PR, issue, or doc.
 - Do not bundle or redistribute model weights. The repo, releases and installers stay weight-free.
