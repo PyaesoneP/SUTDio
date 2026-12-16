@@ -59,6 +59,22 @@ build(seed) ──► POST /comfy/prompt ──► run {id, graph, restore}
                           POST /api/log  ──► runs.jsonl line (prompt, inputs, outputs, settings, full graph)
 ```
 
+## Desktop shell (`desktop/`)
+
+An Electron window around the served UI, nothing more. The shell spawns
+`python server.py --no-browser --port <port> --log <userData>/runs.jsonl` with the same
+interpreter discovery as `run.bat` (`COMFY_PY`, the ComfyUI venv, then `py -3`), polls `GET /`
+for the `<title>SUTDio</title>` marker, and only then swaps its wait page for the UI. If the
+port already serves SUTDio the shell attaches instead of spawning; if the child dies or the poll
+times out, an in-window error page shows the reason and the server's stderr tail, with Retry.
+
+Closing the window hides it (queued renders keep running); the tray's Quit stops the server
+(`taskkill /T /F` on Windows, since `py.exe` owns a child `python.exe`) and exits. A second
+launch focuses the first window. External links open in the default browser. Settings live in
+`config.json` (known key: `port`; the command line `--port` wins) next to the run log, on
+Windows under `%APPDATA%\SUTDio`. Icons under `desktop/build/` are generated from `assets/`
+with `npm run icons`. The shell bundles no Python and no model weights.
+
 ## File layout
 
 | Path | Contents |
@@ -68,12 +84,14 @@ build(seed) ──► POST /comfy/prompt ──► run {id, graph, restore}
 | `static/index.html` | the single page: toolbar (pane toggles, search, connection popover), sidebar (modes, library), stage (results grid, floating composer), inspector (settings), prompt-builder sheet, modal, toasts |
 | `static/app.js` | all client logic: state, graph builders, prompt builder, video/guides, results, persistence |
 | `static/style.css` | the two-palette (light / system-dark / dark) design |
+| `desktop/` | Electron shell: `main.js` (spawn, wait/error pages, tray), `scripts/make-icon.mjs`, generated icons |
 | `docs/` | this file, `usage.md`, `runs-log.md`, and the vendored official prompt guides (`prompt-guide-t2i.md`, `prompt-guide-edit.md`; MIT © MiniMax) |
 | `runs.jsonl` | the append-only AI-use record (git-ignored) |
 
 ## Notes & limits
 
-- `runs.jsonl` is written server-side; the UI call is fire-and-forget (a failed log POST is swallowed). The log is the durable record.
+- `runs.jsonl` is written server-side; the UI call is fire-and-forget (a failed log POST is swallowed). The log is the durable record. Runs started from the desktop shell log to `%APPDATA%\SUTDio\runs.jsonl` instead, since the install folder is not writable.
+- The desktop shell keeps its own browser profile, so `localStorage` state (persisted gallery, settings) is separate from a plain browser's at the same address.
 - The persisted gallery keeps the last 200 runs, with graphs stripped; the full graph lives only in the logged record.
 - The video path has no logged runs in the default log yet; the image paths have.
 - There is no LICENSE file. Vendored guides are MIT © MiniMax; the rest of the repo is unlicensed.
