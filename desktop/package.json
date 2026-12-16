@@ -8,7 +8,7 @@
   "scripts": {
     "start": "electron .",
     "icons": "node scripts/make-icon.mjs",
-    "test": "node --check main.js && node --check preload.js"
+    "test": "node --check main.js && node --check preload.js && node --test \"test/*.test.mjs\""
   },
   "devDependencies": {
     "electron": "^45.7.0",

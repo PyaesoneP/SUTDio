@@ -57,8 +57,9 @@
   const detail = q.get("detail") || "";
   const port = q.get("port") || "8190";
   const lines = {
-    "no-python": "No usable Python was found. SUTDio tries COMFY_PY, then the ComfyUI venv " +
-                 "under your home folder (~/comfyui/repo), then the py launcher. Install " +
+    "no-python": "No usable Python was found. SUTDio tries COMFY_PY, then the ComfyUI " +
+                 "venv under your home folder (~/comfyui/repo/venv), then the py " +
+                 "launcher. Install " +
                  "ComfyUI, which ships a compatible Python, or point COMFY_PY at an " +
                  "interpreter that has aiohttp installed.",
     "exited": "The SUTDio server stopped before it was ready.",
