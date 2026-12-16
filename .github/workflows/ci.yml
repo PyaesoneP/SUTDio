@@ -39,8 +39,8 @@ jobs:
         run: |
           npx electron-builder --dir --linux
           node scripts/check-asar.js dist/linux-unpacked/resources/app.asar \
-            /main.js /preload.js /interpreters.js /wait.html /error.html /package.json \
-            /build/icon.ico /build/tray-icon.png
+            /main.js /preload.js /interpreters.js /update.js /wait.html /error.html \
+            /package.json /build/icon.ico /build/tray-icon.png
 
   windows-smoke:
     runs-on: windows-latest
