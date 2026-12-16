@@ -4,10 +4,14 @@
   "version": "0.0.0",
   "private": true,
   "description": "SUTDio desktop shell: a native window for the local SUTDio server.",
+  "main": "main.js",
   "scripts": {
-    "icons": "node scripts/make-icon.mjs"
+    "start": "electron .",
+    "icons": "node scripts/make-icon.mjs",
+    "test": "node --check main.js && node --check preload.js"
   },
   "devDependencies": {
+    "electron": "^45.7.0",
     "png-to-ico": "^3.0.2",
     "sharp": "^0.35.6"
   }

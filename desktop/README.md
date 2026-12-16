@@ -1,0 +1,41 @@
+# SUTDio desktop shell (Electron)
+
+A native window for the local SUTDio server. The shell starts `server.py` with a Python it
+finds on the machine (nothing is bundled), waits for `http://127.0.0.1:<port>/` to answer,
+then shows the served UI. Closing the window hides it so queued renders finish; **Quit SUTDio**
+in the tray stops the server and exits.
+
+## Run from a checkout
+
+```sh
+cd desktop
+npm install
+npm start
+```
+
+The shell needs the repo checkout layout (`server.py` sits one folder up). It uses the same
+interpreter discovery as `run.bat`: `COMFY_PY`, then the ComfyUI venv at `~/comfyui/repo`, then
+the `py -3` launcher (`python3` on POSIX). If the port already serves SUTDio, the shell attaches
+to that server instead of spawning one.
+
+## Settings
+
+`config.json` next to the run log (on Windows: `%APPDATA%\SUTDio\config.json`):
+
+```json
+{ "port": 8190 }
+```
+
+- `port`: the port for the server and the window. `--port` on the command line wins over it.
+- The desktop run log lives at `%APPDATA%\SUTDio\runs.jsonl` because the install folder is
+  not writable. Browser runs keep logging to the repo folder.
+
+## Icons
+
+`build/` holds `icon.ico`, `icon.png` and `tray-icon.png`, generated from `assets/*.svg`:
+
+```sh
+npm run icons
+```
+
+Regenerate and commit them whenever the brand SVGs change.
