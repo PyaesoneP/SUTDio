@@ -52,25 +52,47 @@ jobs:
           "$hash  $($exe.Name)" | Set-Content -Encoding utf8 dist/SUTDio-SHA256.txt
           Get-Content dist/SUTDio-SHA256.txt
       - name: Silent install smoke
+        id: install
         shell: pwsh
         run: |
           $exe = Get-ChildItem dist/SUTDio-Setup-*.exe | Select-Object -First 1
           $p = Start-Process $exe.FullName -ArgumentList "/S" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "installer exited with $($p.ExitCode)" }
-          # the one-click stub hands off to the real installer, so the files land after it returns
-          $root = Join-Path $env:LOCALAPPDATA "Programs\SUTDio"
-          $want = @("SUTDio.exe", "resources/server.py", "resources/static/index.html", "resources/LICENSE")
-          for ($i = 0; $i -lt 60; $i++) {
-            $missing = @($want | Where-Object { -not (Test-Path (Join-Path $root $_)) })
-            if ($missing.Count -eq 0) { break }
+          # the one-click stub hands off to the real installer, so registration and files
+          # land after it returns; read the truth from HKCU rather than assuming the dir
+          $uninstall = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $root = $null
+          for ($i = 0; $i -lt 150; $i++) {
+            $key = Get-ChildItem $uninstall -ErrorAction SilentlyContinue | Where-Object {
+              (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName -like "SUTDio*"
+            } | Select-Object -First 1
+            if ($key) {
+              $pp = Get-ItemProperty $key.PSPath
+              $cand = $pp.InstallLocation
+              if (-not $cand -and $pp.UninstallString) { $cand = Split-Path ($pp.UninstallString.Trim('"')) }
+              if ($cand -and (Test-Path (Join-Path $cand "SUTDio.exe"))) { $root = $cand.TrimEnd("\"); break }
+            }
             Start-Sleep -Seconds 2
           }
-          if ($missing.Count -gt 0) { throw ($missing -join ", ") + " still missing under $root after 120 s" }
+          if (-not $root) {
+            "HKCU Uninstall entries:"
+            Get-ChildItem $uninstall -ErrorAction SilentlyContinue | ForEach-Object {
+              $pp = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+              "$($_.PSChildName) | $($pp.DisplayName) | $($pp.InstallLocation)"
+            }
+            "Contents of $env:LOCALAPPDATA\Programs:"
+            Get-ChildItem "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+            throw "no SUTDio install appeared under HKCU within 300 s"
+          }
+          "installed under $root"
+          "installDir=$root" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+          foreach ($f in @("resources/server.py", "resources/static/index.html", "resources/LICENSE")) {
+            if (-not (Test-Path (Join-Path $root $f))) { throw "$f missing under $root" }
+          }
       - name: The installed app.asar holds every shell file
         shell: pwsh
         run: |
-          $root = Join-Path $env:LOCALAPPDATA "Programs\SUTDio"
-          node scripts/check-asar.js (Join-Path $root "resources\app.asar") `
+          node scripts/check-asar.js (Join-Path "${{ steps.install.outputs.installDir }}" "resources\app.asar") `
             /main.js /preload.js /interpreters.js /wait.html /error.html /package.json `
             /build/icon.ico /build/tray-icon.png
       - name: The installed app boots and serves the UI
@@ -78,7 +100,7 @@ jobs:
         run: |
           # the shell must spawn its server and answer with the SUTDio page: an app that
           # dies at require() or misses its interpreter fails here, not on a pilot machine
-          $root = Join-Path $env:LOCALAPPDATA "Programs\SUTDio"
+          $root = "${{ steps.install.outputs.installDir }}"
           $env:COMFY_PY = (Get-Command python).Source
           $app = Start-Process (Join-Path $root "SUTDio.exe") -ArgumentList "--disable-gpu" -PassThru
           $up = $false
