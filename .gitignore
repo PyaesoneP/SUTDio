@@ -2,3 +2,5 @@ runs.jsonl
 __pycache__/
 *.log
 .pytest_cache/
+node_modules/
+desktop/dist/

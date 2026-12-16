@@ -1,0 +1,14 @@
+{
+  "name": "sutdio-desktop",
+  "productName": "SUTDio",
+  "version": "0.0.0",
+  "private": true,
+  "description": "SUTDio desktop shell: a native window for the local SUTDio server.",
+  "scripts": {
+    "icons": "node scripts/make-icon.mjs"
+  },
+  "devDependencies": {
+    "png-to-ico": "^3.0.2",
+    "sharp": "^0.35.6"
+  }
+}
