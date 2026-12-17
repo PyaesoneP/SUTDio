@@ -100,6 +100,8 @@ Keyframe guides pin an image or audio anchor at a frame index (negative = count 
 
 Every queued run appears immediately and updates live over the websocket (`executing` → per-node progress, `executed` → outputs, `execution_success` / `execution_error` → finished). Result cards lead with the prompt, then mode, seed, time and a one-line summary, plus any error; a running card shows ComfyUI's live preview inside it. The sidebar's Library list filters the grid, the toolbar search matches seed, prompt or run id, and selecting cards (round check on hover) opens bulk actions: download, send-to-Edit (single image → Image to Image; multi-image → Multi-image), remove, clear. Clicking a card opens a lightbox (arrows to navigate, Escape to close).
 
+An image card's **Refine** action (the wand) is for fixing one thing in a result that is nearly right. It makes the image Picture 1 in Image to Image and opens the Prompt Builder on a follow-up draft: a card set to **Keep, but change**, a Result that starts "is the same image with one change:", and What changes set to keep everything outside the edited area and the framing. Name the part to fix, finish the sentence and generate. Then refine the new result for the next fix. One change per round works better than regenerating with a longer prompt. If you already have an Image to Image draft, it asks before replacing it.
+
 Drag any result image into a drop zone, or paste with Ctrl+V, to use it as an input. On a card: **Send to Edit**, **↺ Settings** (restores mode + every form setting + lists + guides), copy seed.
 
 **Show API JSON** (bottom of the inspector) shows or downloads the exact graph for the current seed. Repeat a run from a script with it.

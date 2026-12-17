@@ -424,7 +424,7 @@ function renderBuilder() {
     $('#bOpenPreview').textContent = t[2] ? `The prompt starts “${t[2].trim()} …”` : 'The prompt starts with your Subject, word for word.';
     $('#bTextsT2i').classList.toggle('hidden', !!b.noText);
     $('[data-bld="t2i"] [data-addtext]').classList.toggle('hidden', !!b.noText);
-  } else { renderBSubs(b); renderBAdds(b); }
+  } else { $('#bRefineHint').classList.toggle('hidden', !b.refine); renderBSubs(b); renderBAdds(b); }
   renderBTexts(b);
   renderBExample();
   updateBldOut();
@@ -1372,6 +1372,7 @@ function cardEl(run, shown) {
   };
   if (first?.kind === 'image') {
     const asset = { filename: first.filename, subfolder: first.subfolder, type: first.type, kind: 'image' };
+    act('wand', 'Refine: fix one thing in this result with the Prompt Builder', () => refineResult(asset));
     act('send', 'Use as Picture 1 in Image to Image', () => sendTo('i2i', asset));
     act('plus', 'Add to Multi-image pictures', () => sendTo('multi', asset));
     act('film', 'Use as first frame', () => sendTo('first', asset));
@@ -1427,7 +1428,7 @@ function lbClose() {
   if (t && document.contains(t)) t.focus();
 }
 function sendTo(key, asset) {
-  measure(asset).then(a => {
+  return measure(asset).then(a => {
     if (key === 'multi') S.lists.multi.length < 9 && S.lists.multi.push(a); else S.lists[key] = [a];
     const target = { i2i: 'i2i', multi: 'multi', first: 'video', last: 'video' }[key];
     if (S.mode !== target) setMode(target);
@@ -1435,6 +1436,22 @@ function sendTo(key, asset) {
     if (key === 'last') $('input[name=vmode][value=firstlast]').checked = true;
     changed(); persistForm();
   });
+}
+/* "Refine": a follow-up edit on a result with one goal. Fixing one thing per round on the
+   output beats regenerating from scratch with a longer prompt. */
+const BLD_REFINE = { refine: true, subs: [{ what: '', rel: 'partial', detail: '' }], adds: [],
+  target: 'is the same image with one change: ',
+  changes: 'everything outside the edited area stays as it is; the camera angle and framing remain the same', texts: [] };
+async function refineResult(asset) {
+  const cur = S.bld.i2i, typed = x => String(x || '').trim();
+  const has = cur && (typed(cur.target) || typed(cur.changes) || (cur.subs || []).some(s => typed(s.what) || typed(s.detail))
+    || (cur.adds || []).some(a => typed(a.what)) || (cur.texts || []).some(t => typed(t.text)));
+  if (has && !cur.refine && !await confirmDialog('Replace your Image to Image builder draft?',
+    'Refining starts a fresh draft for one change to this result. The prompt box is not touched.', { okLabel: 'Refine', danger: false })) return;
+  await sendTo('i2i', asset);
+  S.bld.i2i = JSON.parse(JSON.stringify(BLD_REFINE)); saveBld();
+  openBuilder();
+  const what = $('#bSubjects .bwhat'); if (what) what.focus();
 }
 function restore(run) {
   const r = run.restore;

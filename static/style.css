@@ -532,6 +532,7 @@ button.send:disabled { opacity: .45; box-shadow: none; }
 .bsheet .bstep h4 { font-size: 13px; color: var(--ink); }
 .bsheet .bstep h4 small { flex-basis: 100%; padding-left: 25px; color: var(--dim); font-size: 12px; font-weight: 400; }
 .bhint { margin: 6px 0 0; font-size: 12px; color: var(--dim); }
+.bwarn.bnote { color: var(--dim); border-color: var(--hairline); margin-bottom: 8px; }
 .bwarn { margin: 8px 0 0; padding: 7px 9px; font-size: 12px; color: var(--warn); border: 1px solid var(--warn-fill); border-radius: var(--r-l); }
 /* phrase chips under a text step: tap to add, tap again to remove */
 .bsugg { margin-top: 8px; gap: 5px; }
