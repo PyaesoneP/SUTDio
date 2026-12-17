@@ -60,7 +60,7 @@ function normalize(raw) {
   for (const key of ["pins", "files"]) {
     if (raw[key] && typeof raw[key] === "object") s[key] = raw[key];
   }
-  for (const key of ["hardware", "model", "tierOverride", "adopted", "lastError", "updated"]) {
+  for (const key of ["hardware", "model", "tierOverride", "adopted", "comfyStale", "lastError", "updated"]) {
     if (raw[key] !== undefined) s[key] = raw[key];
   }
   return s;

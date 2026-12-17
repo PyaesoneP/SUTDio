@@ -4,7 +4,7 @@
 // an existing ComfyUI elsewhere is never modified (findExisting only reads).
 "use strict";
 
-const { spawn } = require("child_process");
+const { spawn, execFile } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { download } = require("./download");
@@ -158,6 +158,19 @@ function readTail(file, max = 4000) {
   }
 }
 
+// Stop the ComfyUI the launch step started, then wait until its port stops answering.
+// Only that recorded pid is stopped, and only while ComfyUI still answers on the port.
+async function stopPid(pid, statsImpl = systemStats, waitMs = 30000) {
+  if (!pid) return;
+  if (process.platform === "win32") {
+    await new Promise((done) => execFile("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true }, () => done()));
+  } else {
+    try { process.kill(-pid); } catch { try { process.kill(pid); } catch { /* already gone */ } }
+  }
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline && (await statsImpl())) await new Promise((r) => setTimeout(r, 500));
+}
+
 // ComfyUI installs the advanced "use an existing ComfyUI" path can adopt, read only:
 // SUTDio's old default (~/comfyui with repo/venv) and the Windows portable build.
 function findExisting(home, platform = process.platform, exists = fs.existsSync) {
@@ -193,6 +206,6 @@ function inspectFolder(dir, platform = process.platform, exists = fs.existsSync)
 }
 
 module.exports = {
-  COMFY_PORT, FLAGS, archiveUrl, installArchive, systemStats, describeDevice, findExisting, inspectFolder,
+  COMFY_PORT, FLAGS, archiveUrl, installArchive, systemStats, describeDevice, findExisting, inspectFolder, stopPid,
   steps: { comfyui: stepComfyui, requirements: stepRequirements, nodes: stepNodes, launch: stepLaunch },
 };

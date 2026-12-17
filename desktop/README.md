@@ -33,7 +33,9 @@ Every download is pinned by version and SHA256 and refused unless it comes from 
 `%APPDATA%\SUTDio\wizard.json` and the next launch resumes. Delete that file to start over;
 downloaded files are kept and checked again rather than fetched twice. Under **Advanced** a
 student can use an existing ComfyUI as it is, or point at a folder of model files they already
-have. Design and scope: [`docs/wizard-spec.md`](../docs/wizard-spec.md).
+have. Files that match a pinned checksum are used where they are, through ComfyUI's
+`extra_model_paths.yaml`; nothing is copied, and the folder can be read-only. Setup then offers
+the set with the least left to download. Design and scope: [`docs/wizard-spec.md`](../docs/wizard-spec.md).
 
 To bump a pin, edit `wizard/pins.json` or `wizard/models.json` with the new version and the
 SHA256 the upstream release or Hugging Face lists for it; `npm test` checks that every pin is

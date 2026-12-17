@@ -149,13 +149,16 @@ function progressBlock() {
 function modelCard(m, primary) {
   const c = el("div", { class: "card" + (primary ? " primary" : "") });
   c.append(el("h3", {}, m.label + (primary ? " (recommended)" : "")));
-  c.append(el("div", { class: "meta" }, `${GB(m.bytes)} download, ${m.files} files. ${m.note}`));
+  const left = m.remaining ?? m.bytes;
+  c.append(el("div", { class: "meta" }, m.have > 0
+    ? `${GB(left)} left to download: you already have ${GB(m.have)} of this ${GB(m.bytes)} set. ${m.note}`
+    : `${GB(m.bytes)} download, ${m.files} files. ${m.note}`));
   const lic = el("button", { class: "link", type: "button", onclick: () => api.wizard("license", m.licenseUrl) }, `License: ${m.license}`);
   c.append(lic);
-  if (!m.fits) c.append(el("p", { class: "error" }, `Not enough free disk space: this needs ${GB(m.bytes)} plus room to work.`));
+  if (!m.fits) c.append(el("p", { class: "error" }, `Not enough free disk space: this needs ${GB(left)} plus room to work.`));
   c.append(el("div", { class: "actions" },
     el("button", { class: primary ? "primary" : "", type: "button", disabled: m.fits ? null : "", onclick: () => run("pick", m.id) },
-       `Download ${GB(m.bytes)}`)));
+       left > 0 ? `Download ${GB(left)}` : "Use these files")));
   return c;
 }
 
@@ -276,7 +279,9 @@ api.onWizard((event, payload) => {
   if (event === "view") { view = payload; render(); renderExisting(); }
   else if (event === "progress") { progress = payload; scheduleRender(); }
   else if (event === "line") { lastLine = payload; const l = $("line"); if (l) l.textContent = payload; }
-  else if (event === "adopted") flash(payload.found.length ? `Recognized ${payload.found.length} model file(s).` : "No known model files were found in that folder.");
+  else if (event === "adopted") flash(payload.found.length
+    ? `Recognized ${payload.found.length} model file(s). SUTDio uses them where they are; nothing is copied.`
+    : "No known model files were found in that folder.");
 });
 
 $("tier").addEventListener("change", (e) => run("tier", e.target.value));

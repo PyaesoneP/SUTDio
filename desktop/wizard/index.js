@@ -5,6 +5,7 @@
 "use strict";
 
 const os = require("os");
+const path = require("path");
 const State = require("./state");
 const detect = require("./detect");
 const runtime = require("./runtime");
@@ -38,7 +39,7 @@ class Wizard {
   // runtime, ComfyUI and models. emit(event, payload): progress to the page.
   constructor({ stateDir, root = runtime.appRoot(), emit = () => {}, steps = DEFAULT_STEPS,
                 smokeRun = smoke.run, downloadSet = models.downloadSet, run = runtime.runCmd,
-                stats = comfyui.systemStats } = {}) {
+                stats = comfyui.systemStats, stopComfy = null } = {}) {
     this.stateDir = stateDir;
     this.p = runtime.paths(root);
     this.emit = emit;
@@ -47,6 +48,8 @@ class Wizard {
     this.downloadSet = downloadSet;
     this.run = run;
     this.stats = () => stats();
+    // stop the ComfyUI the launch step started (its pid is in the state file)
+    this.stopComfy = stopComfy || (() => comfyui.stopPid(this.state.steps.launch.result && this.state.steps.launch.result.pid, stats));
     this.state = State.load(stateDir);
     this.abort = null;
   }
@@ -72,13 +75,20 @@ class Wizard {
       hardware: hw ? { ...hw, summary: detect.summary(hw) } : null,
       tier,
       tiers: detect.TIERS.map(({ key, label }) => ({ key, label })),
-      recommendation: tier ? models.recommend(tier, { freeBytes: hw ? hw.freeBytes : null }) : null,
+      recommendation: tier ? models.recommend(tier, {
+        freeBytes: hw ? hw.freeBytes : null,
+        remaining: (id) => models.remainingBytes(id, this.modelsDir(), models.MANIFEST, s.files),
+      }) : null,
       model: s.model,
       adopted: s.adopted || null,
       existing: comfyui.findExisting(os.homedir()),
       lastError: s.lastError,
       root: this.p.root,
     };
+  }
+
+  modelsDir() {
+    return path.join(this.p.comfy, "models");
   }
 
   update() {
@@ -175,9 +185,16 @@ class Wizard {
 
   async runSmoke(signal) {
     await this.runStep("smoke", async () => {
+      // ComfyUI reads extra_model_paths.yaml only when it starts: after adopting a folder,
+      // stop the ComfyUI setup started so it comes back seeing the student's own files
+      if (this.state.comfyStale && (await this.stats())) await this.stopComfy();
       // ComfyUI may have stopped since the launch step (a restart between steps): start it again
-      if (!(await this.stats())) await this.steps.launch(this.ctx(signal));
-      const r = await this.smokeRun({ model: this.state.model, signal });
+      if (!(await this.stats())) {
+        const launched = await this.steps.launch(this.ctx(signal));
+        if (launched && launched.pid) this.state.steps.launch.result = { ...this.state.steps.launch.result, pid: launched.pid };
+      }
+      this.state.comfyStale = false;
+      const r = await this.smokeRun({ model: this.state.model, files: this.state.files, signal });
       if (!r.ok) throw Object.assign(new Error(r.message), { detail: r.detail, code: r.cancelled ? "cancelled" : undefined });
       return { image: r.image, seconds: r.seconds };
     });
@@ -211,8 +228,9 @@ class Wizard {
     await this.guard(async () => {
       const found = await models.adoptFolder(this.ctx(null), folder, models.MANIFEST,
                                              (name) => this.emit("line", `Checking ${name}`));
+      if (found.length && this.state.steps.launch.status === "done") this.state.comfyStale = true;
       this.save();
-      this.emit("adopted", { found, complete: models.completeSets(require("path").join(this.p.comfy, "models")) });
+      this.emit("adopted", { found, complete: models.completeSets(this.modelsDir(), models.MANIFEST, this.state.files) });
     });
   }
 
