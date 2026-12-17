@@ -27,6 +27,8 @@ SUTDio is a local web frontend for [MiniMax H3](https://github.com/MiniMax-AI/Mi
   <img src="docs/screenshots/window-light.webp" width="100%" alt="SUTDio window: modes and library in the sidebar, a grid of results with the prompt composer at the bottom, and Canvas, Sampling, Models and Output settings in the inspector">
 </picture>
 
+The public page lives in [`site/`](site/) and publishes to [pyaesonep.github.io/SUTDio](https://pyaesonep.github.io/SUTDio/): the download, the install guide and the known-issues list. It is plain HTML, CSS and one small script, built with `node site/scripts/build-site.mjs` and deployed by GitHub Pages.
+
 ## System requirements
 
 - **A working ComfyUI install** with MiniMax H3 support: the H3 Studio custom nodes (`H3StudioModels` / `H3StudioGenerate` / `H3StudioEdit` / `H3StudioRender`) **or** the official standalone-checkpoint path (`h3_image` diffusion checkpoint + `CLIPLoader` with type `minimax` + image VAE). Default location: `~/comfyui` (override with `--comfy-dir`).

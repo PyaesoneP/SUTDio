@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install SUTDio: the student guide</title>
+<meta name="description" content="Install SUTDio on Windows, connect it to ComfyUI, add a MiniMax H3 model, and fix the common failures. The one-page guide for the pilot cohort.">
+<link rel="canonical" href="https://pyaesonep.github.io/SUTDio/install.html">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="styles.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SUTDio">
+<meta property="og:title" content="Install SUTDio: the student guide">
+<meta property="og:description" content="Install the app, point it at ComfyUI, add a model, and fix the common failures. About fifteen minutes, most of it the model download.">
+<meta property="og:url" content="https://pyaesonep.github.io/SUTDio/install.html">
+<meta property="og:image" content="https://pyaesonep.github.io/SUTDio/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1C1E" media="(prefers-color-scheme: dark)">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="index.html">
+      <svg viewBox="505 190 850 153" width="84" height="15" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M 206 277 L 206 306 L 207 308 L 380 308 L 380 277 Z M 1160 236 L 1158 237 L 1158 336 L 1189 336 L 1189 237 L 1188 236 Z M 1213 241 L 1208 253 L 1208 311 L 1209 312 L 1209 315 L 1214 324 L 1219 329 L 1225 333 L 1234 336 L 1321 336 L 1333 331 L 1337 328 L 1342 322 L 1347 310 L 1347 253 L 1342 241 L 1331 231 L 1319 227 L 1235 227 L 1224 231 Z M 1240 258 L 1243 256 L 1312 256 L 1316 261 L 1316 301 L 1315 302 L 1315 304 L 1311 307 L 1244 307 L 1242 306 L 1239 303 L 1239 260 Z M 206 339 L 207 373 L 445 373 L 446 217 L 271 217 L 272 248 L 411 248 L 411 338 Z M 1158 197 L 1158 221 L 1189 221 L 1189 197 Z M 984 197 L 984 336 L 1085 336 L 1103 330 L 1111 325 L 1123 314 L 1132 301 L 1137 288 L 1140 274 L 1140 255 L 1139 254 L 1138 243 L 1135 234 L 1129 223 L 1120 212 L 1103 201 L 1089 197 Z M 1015 227 L 1016 226 L 1083 226 L 1084 227 L 1087 227 L 1094 231 L 1103 241 L 1105 245 L 1105 247 L 1107 250 L 1107 255 L 1108 256 L 1108 273 L 1107 274 L 1107 277 L 1106 278 L 1105 283 L 1100 292 L 1091 301 L 1079 306 L 1016 306 L 1015 305 Z M 831 197 L 830 198 L 831 199 L 830 200 L 830 226 L 882 226 L 883 227 L 883 336 L 914 336 L 914 227 L 915 226 L 966 226 L 966 197 Z M 671 198 L 671 293 L 677 311 L 691 327 L 711 336 L 781 336 L 793 332 L 805 322 L 810 314 L 813 305 L 813 197 L 782 198 L 782 300 L 775 306 L 717 306 L 711 303 L 705 297 L 703 292 L 702 197 Z M 527 204 L 518 214 L 513 229 L 513 242 L 516 254 L 526 267 L 544 275 L 617 283 L 622 290 L 622 297 L 620 302 L 614 306 L 514 306 L 514 336 L 620 336 L 638 328 L 648 316 L 653 300 L 652 282 L 645 268 L 637 261 L 624 255 L 552 247 L 545 242 L 544 232 L 550 226 L 652 226 L 652 198 L 547 197 L 534 200 Z M 206 247 L 240 247 L 241 187 L 445 187 L 446 153 L 207 152 Z"/></svg>
+      <span class="sr-only">SUTDio</span>
+    </a>
+    <input class="nav-check" type="checkbox" id="nav-open" aria-label="Show menu" aria-controls="menu">
+    <label class="nav-toggle" for="nav-open">
+      <svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18"/></svg>
+      <svg class="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </label>
+    <nav class="nav-links" id="menu" aria-label="Site">
+      <a href="index.html#features">Features</a>
+      <a href="index.html#requirements">Requirements</a>
+      <a href="install.html">Install</a>
+      <a href="known-issues.html">Known issues</a>
+      <a href="https://github.com/PyaesoneP/SUTDio">GitHub</a>
+      <span class="nav-right">
+        <a class="nav-cta" href="{{DOWNLOAD_URL}}">Download</a>
+        <button class="theme-btn" id="theme" type="button" aria-label="Switch light or dark theme">
+          <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+          <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/></svg>
+        </button>
+      </span>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="hero wrap">
+    <span class="kicker">Guide</span>
+    <h1 style="max-width:22ch">Install <em>SUTDio</em>.</h1>
+    <p class="lead">Four steps, about fifteen minutes, and most of that is the model download. If you already run
+      ComfyUI, skip to step 1 and you will be generating in two minutes.</p>
+    <div class="cta-row">
+      <a class="btn" href="{{DOWNLOAD_URL}}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5v12m0 0 4.5-4.5M12 15.5 7.5 11M4 19.5h16"/></svg>
+        Download for Windows
+      </a>
+      <a class="btn-quiet" href="#troubleshooting">Something went wrong</a>
+    </div>
+    <p class="note"><span class="dot warn"></span>
+      <span>This version does not install ComfyUI or the models for you. That is the v1.0 setup wizard; for now the
+        steps below are the deal.</span>
+    </p>
+  </section>
+
+  <section class="section-tight wrap">
+    <div class="card panel reveal">
+      <span class="kicker">Checklist</span>
+      <h2 class="h-sm">Before you start</h2>
+      <ul class="clean tick" style="margin-top:22px">
+        <li><strong>Windows 10 or 11</strong>, and about 50 GB of free disk if you want the full model. The app
+          itself is 260 MB.</li>
+        <li><strong>A GPU with at least 8 GB of memory and 32 GB of system RAM</strong> for a MiniMax H3 model.
+          The <a href="index.html#requirements">requirements table</a> says what each card can carry.</li>
+        <li><strong>ComfyUI</strong>, current enough to include the MiniMax H3 nodes. Not installed yet?
+          <a href="https://docs.comfy.org/installation">ComfyUI's own install docs</a> are good, and step 2 points
+          at the two ways students usually do it.</li>
+        <li><strong>A model file</strong>, from the official
+          <a href="https://github.com/MiniMax-AI/MiniMax-H3-Image">MiniMax H3</a> release or
+          <a href="https://huggingface.co/Comfy-Org">Comfy-Org's repackaged sets</a>. Step 3 lists where each file
+          goes.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section wrap">
+    <header class="sec-head reveal">
+      <span class="kicker">Setup</span>
+      <div><h2>Four <em>steps</em>.</h2></div>
+    </header>
+    <ol class="steps">
+      <li class="reveal">
+        <span class="n">01</span>
+        <div>
+          <h3 id="smartscreen">Install the app</h3>
+          <p>Run <code>SUTDio-Setup-&lt;version&gt;.exe</code>. It installs per user, into your own profile, with no
+            admin prompt, and puts an icon on the desktop.</p>
+          <p>Windows will probably warn you first: the pilot builds are not code-signed. Read
+            <a href="known-issues.html#signing">why the warning appears</a>, check the checksum if you like, then
+            choose <strong>More info</strong> and <strong>Run anyway</strong>.</p>
+        </div>
+      </li>
+      <li class="reveal">
+        <span class="n">02</span>
+        <div>
+          <h3>Have ComfyUI running somewhere</h3>
+          <p>SUTDio talks to ComfyUI on <code>127.0.0.1:8188</code>. It does not download it.</p>
+          <p>Two routes students use: <code>git clone</code> the
+            <a href="https://github.com/comfyanonymous/ComfyUI">ComfyUI repository</a> and create a venv with its
+            requirements, or take the portable Windows zip. Either way, check that
+            <code>http://127.0.0.1:8188</code> opens in a browser before continuing.</p>
+        </div>
+      </li>
+      <li class="reveal">
+        <span class="n">03</span>
+        <div>
+          <h3>Put model files in the right folders</h3>
+          <p>ComfyUI reads its <code>models/</code> folder, so the file has to sit in the right subfolder. See
+            <a href="#models">Where each file goes</a> below.</p>
+        </div>
+      </li>
+      <li class="reveal">
+        <span class="n">04</span>
+        <div>
+          <h3>Connect and generate</h3>
+          <p>Open SUTDio. The pill in the toolbar shows the connection. If it says ComfyUI is not reachable, open
+            Settings and point <strong>ComfyUI folder</strong> at the folder that holds your ComfyUI; the pill then
+            offers <strong>Start ComfyUI</strong>, which launches it and stops it for you.</p>
+          <p>Type a prompt, press Generate. The card shows the queue position, then the image, then a strip with
+            the model, steps and time.</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="section-tight wrap" id="models">
+    <header class="sec-head reveal">
+      <span class="kicker">Models</span>
+      <div>
+        <h2>Where each file <em>goes</em>.</h2>
+        <p class="sub">All paths are relative to your ComfyUI folder. Reload the model list in SUTDio's Settings
+          after adding a file.</p>
+      </div>
+    </header>
+    <div class="card tbl-card reveal">
+      <div class="tbl-wrap">
+        <table>
+          <caption>A MiniMax H3 set is a diffusion model, a text encoder and a VAE. Video adds two more VAEs.</caption>
+          <thead>
+            <tr><th scope="col">File</th><th scope="col">Folder</th><th scope="col">Size</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">H3 diffusion model</th><td><code>models/diffusion_models/</code></td><td>27 to 38 GB</td></tr>
+            <tr><th scope="row">Text encoder</th><td><code>models/text_encoders/</code></td><td>varies by set</td></tr>
+            <tr><th scope="row">Image VAE</th><td><code>models/vae/</code></td><td>a few hundred MB</td></tr>
+            <tr><th scope="row">Video and audio VAE</th><td><code>models/vae/</code></td><td>video mode only</td></tr>
+            <tr><th scope="row">LoRAs, if you use them</th><td><code>models/loras/</code></td><td>MB to GB</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="sub reveal" style="margin-top:28px">
+      Take the files from the official sources: the
+      <a href="https://github.com/MiniMax-AI/MiniMax-H3-Image">MiniMax H3 repository</a> for the release and its
+      licence, and <a href="https://huggingface.co/Comfy-Org">Comfy-Org on Hugging Face</a> for the repackaged
+      quantized sets that the app's default graph expects. SUTDio never downloads weights: the setup wizard will
+      fetch them from those same official repositories, on your machine, only when you ask.
+    </p>
+  </section>
+
+  <section class="section-tight wrap" id="source">
+    <div class="card panel reveal">
+      <div class="panel-split">
+        <div>
+          <span class="kicker">Linux and macOS</span>
+          <h2 class="h-sm">No installer <em>needed</em>.</h2>
+          <p class="sub">There is no Linux or macOS package yet, and none is needed: the app is one Python file that
+            serves the same interface to your browser.</p>
+        </div>
+        <div class="prose">
+          <ol>
+            <li>Clone <a href="https://github.com/PyaesoneP/SUTDio">the repository</a> and <code>cd</code> into it.</li>
+            <li>Run <code>./run.sh</code>. It uses your ComfyUI venv's Python, which already has
+              <code>aiohttp</code>. Set <code>COMFY_PY</code> to point at a different interpreter.</li>
+            <li>Your browser opens on <code>http://127.0.0.1:8190</code>. Flags: <code>--port</code>,
+              <code>--comfy</code>, <code>--comfy-dir</code>, <code>--log</code>, <code>--no-browser</code>.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="troubleshooting">
+    <header class="sec-head reveal">
+      <span class="kicker">Troubleshooting</span>
+      <div>
+        <h2>The usual <em>six</em>.</h2>
+        <p class="sub">Still stuck? <a href="known-issues.html">Known issues</a> lists what the pilot team already
+          knows about, with a link to report a new one.</p>
+      </div>
+    </header>
+    <div class="faq reveal">
+      <details>
+        <summary>SUTDio says it cannot find ComfyUI</summary>
+        <div class="a">
+          <p>Open Settings and check the ComfyUI folder and the ComfyUI URL. The default folder is
+            <code>%USERPROFILE%\comfyui</code> on Windows and <code>~/comfyui</code> elsewhere; the default URL is
+            <code>http://127.0.0.1:8188</code>.</p>
+          <p>If ComfyUI runs on a non-standard port, change the URL and restart SUTDio. If it is on another
+            machine, SUTDio cannot drive it yet: it expects localhost.</p>
+        </div>
+      </details>
+      <details>
+        <summary>ComfyUI will not start from the app</summary>
+        <div class="a">
+          <p>Start it yourself once, the way you normally would. If it starts, the app's launcher is looking in the
+            wrong place: it tries <code>launch.bat</code> or <code>launch.sh</code> in the ComfyUI folder, then the
+            portable <code>python_embeded</code> layout, then <code>repo\venv\Scripts\python.exe</code>.</p>
+          <p>If it does not start at all, read its console. A missing CUDA driver or a failed <code>pip
+            install</code> both look like this from the outside.</p>
+        </div>
+      </details>
+      <details>
+        <summary>The model list is empty</summary>
+        <div class="a">
+          <p>SUTDio reads live from ComfyUI. An empty list means ComfyUI is not answering, or the file is not in a
+            folder ComfyUI scans. Open <code>http://127.0.0.1:8188</code>, load the model there, then reload the
+            list in SUTDio's Settings.</p>
+          <p>The image modes only offer checkpoints with <code>h3</code> and <code>minimax</code> in the filename,
+            which is the official naming. A file renamed by hand will not show up.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Out of memory, or the run dies halfway</summary>
+        <div class="a">
+          <p>Close the browser tabs and games you do not need, then use <strong>Free VRAM</strong> in the connection
+            popover to unload the current model.</p>
+          <p>If it still fails, the model is too big for the card: an int8 GGUF set in
+            <code>models/diffusion_models/</code> is the usual fix at 8 GB, and a smaller canvas helps at
+            any size.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Port 8190 or 8188 is already in use</summary>
+        <div class="a">
+          <p>One SUTDio per machine. If you already have one in the tray, click the tray icon instead of starting
+            another: a second launch only brings the first window forward, and its flags are ignored.</p>
+          <p>For a different port, set <code>"port": 8191</code> in <code>%APPDATA%\SUTDio\config.json</code>
+            and restart SUTDio. Running from source instead, start it with <code>./run.sh --port 8191</code>.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Antivirus deletes or blocks the app</summary>
+        <div class="a">
+          <p>Unsigned binaries plus a bundled interpreter tripping heuristics is a known pilot problem. Add
+            <code>%LOCALAPPDATA%\Programs\SUTDio</code> as an exclusion, or run the installer again after pausing
+            the scan.</p>
+          <p>Tell us on the <a href="https://github.com/PyaesoneP/SUTDio/issues">issue tracker</a> which product
+            flagged it, and what it called the file. That is how this list gets shorter.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <p class="foot-brand"><a href="index.html" aria-label="SUTDio home"><svg viewBox="505 190 850 153" width="104" height="19" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M 206 277 L 206 306 L 207 308 L 380 308 L 380 277 Z M 1160 236 L 1158 237 L 1158 336 L 1189 336 L 1189 237 L 1188 236 Z M 1213 241 L 1208 253 L 1208 311 L 1209 312 L 1209 315 L 1214 324 L 1219 329 L 1225 333 L 1234 336 L 1321 336 L 1333 331 L 1337 328 L 1342 322 L 1347 310 L 1347 253 L 1342 241 L 1331 231 L 1319 227 L 1235 227 L 1224 231 Z M 1240 258 L 1243 256 L 1312 256 L 1316 261 L 1316 301 L 1315 302 L 1315 304 L 1311 307 L 1244 307 L 1242 306 L 1239 303 L 1239 260 Z M 206 339 L 207 373 L 445 373 L 446 217 L 271 217 L 272 248 L 411 248 L 411 338 Z M 1158 197 L 1158 221 L 1189 221 L 1189 197 Z M 984 197 L 984 336 L 1085 336 L 1103 330 L 1111 325 L 1123 314 L 1132 301 L 1137 288 L 1140 274 L 1140 255 L 1139 254 L 1138 243 L 1135 234 L 1129 223 L 1120 212 L 1103 201 L 1089 197 Z M 1015 227 L 1016 226 L 1083 226 L 1084 227 L 1087 227 L 1094 231 L 1103 241 L 1105 245 L 1105 247 L 1107 250 L 1107 255 L 1108 256 L 1108 273 L 1107 274 L 1107 277 L 1106 278 L 1105 283 L 1100 292 L 1091 301 L 1079 306 L 1016 306 L 1015 305 Z M 831 197 L 830 198 L 831 199 L 830 200 L 830 226 L 882 226 L 883 227 L 883 336 L 914 336 L 914 227 L 915 226 L 966 226 L 966 197 Z M 671 198 L 671 293 L 677 311 L 691 327 L 711 336 L 781 336 L 793 332 L 805 322 L 810 314 L 813 305 L 813 197 L 782 198 L 782 300 L 775 306 L 717 306 L 711 303 L 705 297 L 703 292 L 702 197 Z M 527 204 L 518 214 L 513 229 L 513 242 L 516 254 L 526 267 L 544 275 L 617 283 L 622 290 L 622 297 L 620 302 L 614 306 L 514 306 L 514 336 L 620 336 L 638 328 L 648 316 L 653 300 L 652 282 L 645 268 L 637 261 L 624 255 L 552 247 L 545 242 L 544 232 L 550 226 L 652 226 L 652 198 L 547 197 L 534 200 Z M 206 247 L 240 247 L 241 187 L 445 187 L 446 153 L 207 152 Z"/></svg></a></p>
+        <p class="foot-note">Free, local image generation for SUTD students. Built by a SUTD student. Not an
+          official SUTD product.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="{{DOWNLOAD_URL}}">Download for Windows</a></li>
+          <li><a href="https://github.com/PyaesoneP/SUTDio/releases">Releases</a></li>
+          <li><a href="https://github.com/PyaesoneP/SUTDio/blob/main/CHANGELOG.md">Changelog</a></li>
+          <li><a href="install.html">Install guide</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="https://github.com/PyaesoneP/SUTDio">Source on GitHub</a></li>
+          <li><a href="known-issues.html">Known issues</a></li>
+          <li><a href="https://github.com/PyaesoneP/SUTDio/issues">Report a problem</a></li>
+          <li><a href="https://github.com/PyaesoneP/SUTDio/blob/main/LICENSE">Apache-2.0 licence</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bar">
+      <span>Copyright 2026 SUTDio contributors</span>
+      <span class="mono">{{TAG}}</span>
+      <span>No analytics on this page. Not even anonymous counts.</span>
+      <span>Set in Instrument Serif and the system UI face.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

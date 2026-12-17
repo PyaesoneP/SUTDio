@@ -19,6 +19,31 @@ jobs:
       - run: pip install aiohttp pytest
       - run: python -m pytest tests -q
 
+  site:
+    # the landing pages are hand-written HTML, so the mistakes that matter are structural: a broken
+    # link, a missing capture, a palette that drifted from the app's, text below AA. All four are
+    # checked by a dependency-free script; nothing here needs npm install.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check the pages
+        run: node site/scripts/check-site.mjs
+      - name: Test the release injection
+        run: node --test site/scripts/*.test.mjs
+      - name: Build the artifact
+        run: node site/scripts/build-site.mjs
+      - name: A copy build keeps the placeholders for the inject step
+        run: grep -q "{{TAG}}" site/dist/index.html
+      - name: Injection leaves no placeholder behind
+        run: |
+          node site/scripts/inject-release.mjs --dir site/dist --json tests/fixtures/release.json
+          if grep -rn "{{" site/dist --include=*.html; then
+            echo "a placeholder survived injection" && exit 1
+          fi
+
   desktop:
     # the Electron shell has no other coverage: run its tests and stage a package so a
     # shell file missing from electron-builder's files list fails pre-merge, not on a pilot
