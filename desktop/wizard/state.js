@@ -35,6 +35,8 @@ function fresh() {
     pins: {},       // versions chosen on first run, so a resume never mixes releases
     hardware: null, // detection result and tier key
     model: null,    // chosen model id from models.json
+    tierOverride: null, // a tier the student picked by hand over the detected one
+    adopted: null,  // { dir, python, kind } when an existing ComfyUI is used as it is
     files: {},      // manifest file name -> { status: "done" | "partial", bytes }
     lastError: null,
     updated: null,
@@ -58,7 +60,7 @@ function normalize(raw) {
   for (const key of ["pins", "files"]) {
     if (raw[key] && typeof raw[key] === "object") s[key] = raw[key];
   }
-  for (const key of ["hardware", "model", "lastError", "updated"]) {
+  for (const key of ["hardware", "model", "tierOverride", "adopted", "lastError", "updated"]) {
     if (raw[key] !== undefined) s[key] = raw[key];
   }
   return s;

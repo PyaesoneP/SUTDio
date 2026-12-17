@@ -177,7 +177,22 @@ function findExisting(home, platform = process.platform, exists = fs.existsSync)
   return found;
 }
 
+// A folder the student picked under Advanced: which ComfyUI layout it is, if any. The same
+// three layouts server.py's Start ComfyUI knows (comfy_launch), plus nothing else.
+function inspectFolder(dir, platform = process.platform, exists = fs.existsSync) {
+  const win = platform === "win32";
+  const p = win ? path.win32 : path.posix;
+  const venvPy = (v) => p.join(v, win ? "Scripts" : "bin", win ? "python.exe" : "python");
+  const layouts = [
+    { kind: "repo", python: venvPy(p.join(dir, "repo", "venv")), main: p.join(dir, "repo", "main.py") },
+    { kind: "sutdio", python: venvPy(p.join(dir, "venv")), main: p.join(dir, "ComfyUI", "main.py") },
+  ];
+  if (win) layouts.unshift({ kind: "portable", python: p.join(dir, "python_embeded", "python.exe"), main: p.join(dir, "ComfyUI", "main.py") });
+  const hit = layouts.find((l) => exists(l.python) && exists(l.main));
+  return hit ? { dir, python: hit.python, kind: hit.kind } : null;
+}
+
 module.exports = {
-  COMFY_PORT, FLAGS, archiveUrl, installArchive, systemStats, describeDevice, findExisting,
+  COMFY_PORT, FLAGS, archiveUrl, installArchive, systemStats, describeDevice, findExisting, inspectFolder,
   steps: { comfyui: stepComfyui, requirements: stepRequirements, nodes: stepNodes, launch: stepLaunch },
 };

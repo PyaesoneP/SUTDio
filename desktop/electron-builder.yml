@@ -20,6 +20,9 @@ files:
   - preload.js
   - wait.html
   - error.html
+  - wizard.html
+  - wizard/*.js
+  - wizard/*.json
   - package.json
   - build/icon.ico
   - build/tray-icon.png

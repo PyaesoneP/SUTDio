@@ -1,7 +1,8 @@
 // SUTDio desktop shell. Starts the local Python server, opens the served UI in one
 // window, and lives in the tray. Closing the window hides it so queued renders keep
-// running; Quit stops the server it started and exits. No other native surface.
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage } = require("electron");
+// running; Quit stops the server it started and exits. On a machine with no usable
+// Python it shows the setup wizard (wizard/) first. No other native surface.
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, dialog, clipboard } = require("electron");
 const { spawn, execFile } = require("child_process");
 const http = require("http");
 const fs = require("fs");
@@ -9,6 +10,9 @@ const os = require("os");
 const path = require("path");
 const { resolveInterpreter } = require("./interpreters");
 const { pickLatest } = require("./update.js");
+const { Wizard } = require("./wizard/index.js");
+const comfyui = require("./wizard/comfyui.js");
+const { runCmd } = require("./wizard/runtime.js");
 
 const ON_WINDOWS = process.platform === "win32";
 const MARKER = "<title>SUTDio</title>"; // the same page check server.py uses on re-launch
@@ -26,6 +30,7 @@ let quitting = false;
 let booting = false; // one boot at a time, so a Retry click cannot double-start the server
 let port = DEFAULT_PORT;
 let stderrTail = "";
+let wizard = null; // the setup wizard driver; its state lives in userData/wizard.json
 
 // server.py and its folders: copied to resources/ by electron-builder when packaged
 // (they must stay outside the asar so Python can read them), repo root in a checkout.
@@ -77,10 +82,22 @@ function resolvePort() {
 
 // -------------------------------------------------------------------- server boot
 // The same discovery chain as run.sh and run.bat, in interpreters.js: COMFY_PY, then
-// the ComfyUI repo venv (repo/venv), then py -3 or python3. A missing aiohttp
-// surfaces as the child's stderr tail on the error page.
+// the setup wizard's Python, then the ComfyUI repo venv (repo/venv), then py -3 or
+// python3. A missing aiohttp surfaces as the child's stderr tail on the error page.
 function interpreter() {
-  return resolveInterpreter(process.platform, os.homedir(), process.env, (p) => fs.existsSync(p));
+  const target = wizard && wizard.launchTarget();
+  return resolveInterpreter(process.platform, os.homedir(), process.env, (p) => fs.existsSync(p),
+                            target ? target.python : null);
+}
+
+// Setup is needed when the wizard has not finished and nothing else can run the server:
+// a COMFY_PY or the repo venv from a manual install keeps working as before, unless the
+// student already started the wizard (then it finishes what it began).
+function needsSetup() {
+  if (wizard.launchTarget()) return false;
+  const found = resolveInterpreter(process.platform, os.homedir(), process.env, (p) => fs.existsSync(p));
+  const manual = found.cmd !== "py" && found.cmd !== "python3";
+  return !(manual && wizard.untouched());
 }
 
 function probe() {
@@ -120,6 +137,8 @@ async function boot() {
 
     const interp = interpreter();
     const args = [...interp.pre, SERVER, "--no-browser", "--port", String(port), "--log", logPath()];
+    const target = wizard && wizard.launchTarget();
+    if (target && interp.cmd === target.python) args.push("--comfy-dir", target.comfyDir); // Start ComfyUI finds it
     server = spawn(interp.cmd, args, { cwd: ROOT, windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
     server.stderr.setEncoding("utf8");
     server.stderr.on("data", (d) => { stderrTail = (stderrTail + d).slice(-STDERR_TAIL); });
@@ -195,8 +214,8 @@ function createWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      // The preload exposes only Retry. The shell pages call it; it loads on the
-      // served UI too, which never calls it.
+      // The preload exposes Retry and the setup wizard to the shell's own file:// pages.
+      // It loads on the served UI too, and main.js ignores calls from there.
       sandbox: true, contextIsolation: true, nodeIntegration: false,
     },
   });
@@ -252,6 +271,12 @@ function showError(reason, detail) {
   }
 }
 
+function showWizard() {
+  if (!win) createWindow();
+  win.loadFile(path.join(__dirname, "wizard.html"));
+  win.show();
+}
+
 function openUI() {
   if (win) win.loadURL(`${origin()}/`);
   checkForUpdate(); // off by default, async, and cannot delay the line above
@@ -268,10 +293,83 @@ function createTray() {
   tray.setToolTip("SUTDio");
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open SUTDio", click: showWin },
+    { label: "Run setup\u2026", click: showWizard },
     { type: "separator" },
     { label: "Quit SUTDio", click: () => app.quit() },
   ]));
   tray.on("click", showWin);
+}
+
+// -------------------------------------------------------------------------- setup
+// The wizard page and the error page are local files; the served UI is http. Only the
+// local pages may drive setup, even though the preload loads on both.
+function fromShellPage(e) {
+  return Boolean(e.senderFrame && e.senderFrame.url.startsWith("file:"));
+}
+
+async function pickFolder(title) {
+  const r = await dialog.showOpenDialog(win, { title, properties: ["openDirectory"] });
+  return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
+}
+
+// One entry point for the page. Long actions run in the background and report through
+// wizard-event; the call itself returns at once with the current view.
+async function wizardAction(action, arg) {
+  switch (action) {
+    case "view": break;
+    case "detect": wizard.detect(); break;
+    case "install": wizard.install(); break;
+    case "pick": wizard.pickModel(typeof arg === "string" ? arg : null); break;
+    case "skip-model": wizard.pickModel(null); break;
+    case "retry-smoke": wizard.retrySmoke(); break;
+    case "skip-smoke": wizard.skipSmoke(); break;
+    case "cancel": wizard.cancel(); break;
+    case "tier": wizard.setTier(String(arg)); break;
+    case "reset": wizard.reset(); break;
+    case "details": return wizard.details();
+    case "copy": clipboard.writeText(wizard.details()); return true;
+    case "license": {
+      const url = String(arg || "");
+      if (url.startsWith("https://huggingface.co/")) openExternal(url);
+      break;
+    }
+    case "adopt-existing": {
+      // by index into the list the wizard found itself, never a path from the page
+      const found = comfyui.findExisting(os.homedir())[Number(arg)];
+      if (found) return adopt(found);
+      break;
+    }
+    case "adopt-folder": {
+      const dir = await pickFolder("Choose your ComfyUI folder");
+      if (!dir) break;
+      const found = comfyui.inspectFolder(dir);
+      if (!found) return { error: "That folder does not look like ComfyUI. Choose the folder that holds ComfyUI's main.py or its venv." };
+      return adopt(found);
+    }
+    case "adopt-weights": {
+      const dir = await pickFolder("Choose a folder with model files");
+      if (dir) wizard.adoptWeights(dir);
+      break;
+    }
+    case "finish":
+      if (wizard.launchTarget()) boot();
+      break;
+    default:
+      return null;
+  }
+  return wizard.view();
+}
+
+// Adopting needs a Python that can run server.py: check it imports aiohttp first.
+async function adopt(found) {
+  try {
+    await runCmd(found.python, ["-c", "import aiohttp"]);
+  } catch (e) {
+    return { error: `The Python in ${found.dir} cannot run SUTDio (it lacks aiohttp). ` +
+                    "Install it there, or let setup install its own copy." };
+  }
+  wizard.adoptComfy(found);
+  return wizard.view();
 }
 
 // ------------------------------------------------------------------ update check
@@ -316,20 +414,28 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on("before-quit", () => {
     quitting = true;
+    if (wizard) wizard.cancel(); // stops a running uv or download; the state file keeps the progress
     stopServer(); // never leave an orphan server holding the port
   });
   ipcMain.on("retry", () => {
     stopServer();
     boot();
   });
-  app.whenReady().then(() => {
+  ipcMain.on("open-setup", (e) => { if (fromShellPage(e)) showWizard(); });
+  ipcMain.handle("wizard", (e, action, arg) => (fromShellPage(e) ? wizardAction(action, arg) : null));
+  app.whenReady().then(async () => {
     createTray();
     createWindow();
+    wizard = new Wizard({
+      stateDir: app.getPath("userData"),
+      emit: (event, payload) => {
+        if (win && win.webContents.getURL().startsWith("file:")) win.webContents.send("wizard-event", event, payload);
+      },
+    });
     const p = resolvePort();
-    if (p.error) showError("bad-config", p.error);
-    else {
-      port = p.port;
-      boot();
-    }
+    if (p.error) return showError("bad-config", p.error);
+    port = p.port;
+    if (needsSetup() && !(await probe())) showWizard(); // a server already up means someone set it up by hand
+    else boot();
   });
 }
