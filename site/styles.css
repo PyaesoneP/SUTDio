@@ -125,7 +125,11 @@
   --nav-h: 52px;
   --wrap: 1120px;
   --gut: 24px;
-  --step: 104px;
+  --step: clamp(96px, 10vw, 152px);
+  /* Sheet radius for the large captures: a step past --r-sheet, which is sized for app panels. */
+  --r-stage: 22px;
+  /* The lift under a hero-sized capture: a tight contact shadow, then a long soft fall. */
+  --shadow-stage: 0 1px 1px rgba(0, 0, 0, .06), 0 12px 24px -12px rgba(0, 0, 0, .22), 0 48px 96px -24px rgba(0, 0, 0, .28);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -149,6 +153,12 @@ body::before {
   animation: drift 28s ease-in-out infinite alternate;
 }
 @keyframes drift { to { transform: translate3d(2%, -1.5%, 0) scale(1.05); } }
+/* Paper grain over everything, the way print has it: a fixed noise tile at a few percent, so flat
+   fills read as material instead of screen. Inline SVG, no request, no motion. */
+body::after {
+  content: ''; position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: .045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
 
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 2px; }
@@ -157,9 +167,9 @@ img { display: block; height: auto; }
 hr { border: 0; border-top: 1px solid var(--hairline); margin: 32px 0; }
 
 /* Display type is the serif at weight 400; everything that reads at body size stays system. */
-h1, h2 { margin: 0; font-family: var(--font-display); font-weight: 400; letter-spacing: -.012em; }
+h1, h2 { margin: 0; font-family: var(--font-display); font-weight: 400; letter-spacing: -.018em; text-wrap: balance; }
 h1 { font-size: clamp(2.9rem, 1.8rem + 4.7vw, 5rem); line-height: 1.02; }
-h2 { font-size: clamp(2rem, 1.5rem + 2.1vw, 3.05rem); line-height: 1.05; }
+h2 { font-size: clamp(2.2rem, 1.4rem + 3vw, 3.9rem); line-height: 1; }
 h1 em, h2 em { font-style: italic; }
 /* The same serif voice, sized to live inside panels instead of leading sections. */
 .h-sm { font-size: clamp(1.7rem, 1.35rem + 1.2vw, 2.4rem); }
@@ -219,14 +229,15 @@ strong { font-weight: 600; }
 /* ---------- buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-  min-height: 50px; padding: 0 26px; border-radius: var(--r-xl);
+  min-height: 52px; padding: 0 28px; border-radius: var(--r-pill);
   font-size: 16.5px; font-weight: 600; letter-spacing: -.012em; white-space: nowrap;
   color: var(--accent-ink); text-decoration: none;
   background: linear-gradient(180deg, var(--btn-hi), var(--btn));
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .16), 0 8px 22px color-mix(in srgb, var(--btn) 34%, transparent);
+  /* A lit top edge inside the pill, then the colored fall underneath. */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 1px 2px rgba(0, 0, 0, .16), 0 8px 22px color-mix(in srgb, var(--btn) 34%, transparent);
   transition: filter .18s var(--ease), transform .18s var(--ease), box-shadow .18s var(--ease);
 }
-.btn:hover { text-decoration: none; filter: brightness(1.07); box-shadow: 0 2px 4px rgba(0, 0, 0, .16), 0 10px 28px color-mix(in srgb, var(--btn) 42%, transparent); }
+.btn:hover { text-decoration: none; filter: brightness(1.07); transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 2px 4px rgba(0, 0, 0, .16), 0 14px 32px color-mix(in srgb, var(--btn) 44%, transparent); }
 .btn:active { transform: scale(.98); }
 .btn svg { width: 17px; height: 17px; }
 .btn-quiet {
@@ -277,6 +288,9 @@ strong { font-weight: 600; }
   box-shadow: var(--shadow-sm);
 }
 .nav-cta:hover { text-decoration: none; filter: brightness(1.07); }
+/* It sits inside .nav-links, whose plain links are dimmed; the call to action is not. */
+.nav-links .nav-cta { opacity: 1; color: var(--accent-ink); }
+.nav-links .nav-cta:hover { background: var(--btn); }
 .theme-btn {
   width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ink);
@@ -320,12 +334,59 @@ strong { font-weight: 600; }
 /* padding-top only, never the padding shorthand: this element is also .wrap, and a shorthand
    declared later would zero the gutter and press the hero against the screen on phones. */
 .hero { padding-top: clamp(46px, 6vw, 86px); }
-.hero-grid { display: grid; gap: clamp(38px, 5vw, 66px); align-items: center; }
-@media (min-width: 980px) { .hero-grid { grid-template-columns: 1.04fr 1fr; } }
 .hero .kicker { margin-top: 8px; }
 .hero h1 { margin-top: 26px; max-width: 14ch; }
 .hero .lead { margin: 24px 0 32px; }
 .hero .cta-row { margin-top: 6px; }
+
+/* The home hero is set centered and large, like a title page, with the app on a stage below it. */
+.hero-home { padding-top: clamp(64px, 9vw, 132px); }
+.hero-home .hero-copy { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hero-home h1 {
+  margin-top: 30px; max-width: 15ch;
+  font-size: clamp(3.3rem, 1.5rem + 6.2vw, 7rem); line-height: .94; letter-spacing: -.028em;
+}
+.hero-home .lead { margin: 30px auto 38px; max-width: 54ch; }
+.hero-home .cta-row { justify-content: center; }
+.hero-home .hero-alt { margin: 18px 0 0; color: var(--dim); font-size: 14px; }
+.hero-home .note { margin-top: 30px; }
+
+/* A quiet status pill above the title: a dot that breathes once a few seconds, and plain words. */
+.badge {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 15px 0 12px;
+  border: 1px solid var(--hairline); border-radius: var(--r-pill);
+  background: var(--material2);
+  -webkit-backdrop-filter: saturate(180%) blur(12px); backdrop-filter: saturate(180%) blur(12px);
+  font-size: 13px; font-weight: 550; letter-spacing: -.005em; color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+.badge-dot { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--ok-fill); }
+.badge-dot::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  border: 1px solid var(--ok-fill); opacity: 0; animation: breathe 3.2s var(--ease) infinite;
+}
+@keyframes breathe { 0% { transform: scale(.4); opacity: .7; } 70%, 100% { transform: scale(1.5); opacity: 0; } }
+
+/* The stage: the app window, wide, lit from behind by the page's own three lights, on a long soft
+   shadow. Where scroll-driven animation exists the window starts tipped back and settles flat as
+   it comes into view; everywhere else it simply sits flat. */
+.stage { position: relative; margin: clamp(64px, 8vw, 112px) 0 0; }
+.stage::before {
+  content: ''; position: absolute; inset: 6% 8% -4%; z-index: -1; filter: blur(60px);
+  background:
+    radial-gradient(50% 60% at 25% 40%, var(--g1), transparent 70%),
+    radial-gradient(50% 60% at 75% 40%, var(--g2), transparent 70%),
+    radial-gradient(60% 50% at 50% 90%, var(--g3), transparent 70%);
+}
+.stage .shot { border-radius: var(--r-stage); box-shadow: var(--shadow-stage); transform-origin: 50% 100%; }
+.stage figcaption { margin-top: 22px; text-align: center; }
+@supports (animation-timeline: view()) {
+  .stage .shot { animation: settle linear both; animation-timeline: view(); animation-range: entry 10% cover 42%; }
+}
+@keyframes settle {
+  from { transform: perspective(1800px) rotateX(16deg) scale(.93); opacity: .6; }
+  to { transform: none; opacity: 1; }
+}
 
 /* The release facts as a ledger under the hero: hairlines, labels, monospaced values. */
 .ledger {
@@ -376,16 +437,6 @@ strong { font-weight: 600; }
   background: var(--bg2);
 }
 .shot img { width: 100%; }
-/* The hero capture lies on a second sheet peeking out at bottom right: a print motif in one rule.
-   The sheet is anchored to the framed image, so the caption below it stays clear of the line. */
-.shot-float { position: relative; }
-.shot-float figcaption { margin-top: 26px; padding-right: 32px; }
-.shot-float .shot { position: relative; }
-.shot-float .shot::before {
-  content: ''; position: absolute; inset: 16px -16px -16px 16px; z-index: -1;
-  border: 1px solid var(--rule); border-radius: var(--r-sheet);
-}
-@media (max-width: 700px) { .shot-float::before { display: none; } }
 
 /* ---------- steps ---------- */
 .steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
@@ -405,7 +456,10 @@ strong { font-weight: 600; }
 /* ---------- bento board ---------- */
 /* Flat cells on a hairline grid, captures included. The contrast against the rounded paper
    panels is the point: the board is a spec sheet, the panels are prose. */
-.bento { display: grid; gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); }
+.bento {
+  display: grid; gap: 1px; background: var(--hairline); border: 1px solid var(--hairline);
+  border-radius: var(--r-stage); overflow: hidden;
+}
 .cell { background: var(--surface); padding: 28px 28px 32px; display: flex; flex-direction: column; gap: 13px; }
 @media (min-width: 640px) and (max-width: 859px) { .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 860px) {
@@ -537,6 +591,9 @@ tbody td:last-child { white-space: nowrap; }   /* the model set in the GPU table
   color: var(--dim); font-size: 13px;
 }
 .foot-bar .mono { font-size: 12px; }
+/* The sign-off: the wordmark set the width of the page, in ink so faint it reads as a watermark. */
+.foot-mark { margin-top: clamp(40px, 6vw, 72px); color: color-mix(in srgb, var(--ink) 7%, transparent); }
+.foot-mark svg { display: block; width: 100%; height: auto; }
 
 /* Theme switch: a short cross-fade so a palette change does not snap. site.js adds the class
    for the length of the fade and leaves it off under prefers-reduced-motion. */
@@ -546,17 +603,18 @@ html.theming .ledger .fact, html.theming .bento {
   transition: background-color .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease);
 }
 
-/* ---------- motion: one gesture, a rise on first sight ---------- */
+/* ---------- motion: one gesture, a rise out of soft focus on first sight ---------- */
 .reveal {
-  opacity: 0; transform: translateY(14px);
-  transition: opacity .42s var(--ease), transform .42s var(--ease);
+  opacity: 0; transform: translateY(18px); filter: blur(6px);
+  transition: opacity .7s var(--ease), transform .7s var(--ease), filter .7s var(--ease);
   transition-delay: calc(var(--i, 0) * 60ms);
 }
-.reveal.in { opacity: 1; transform: none; }
-html:not(.js) .reveal { opacity: 1; transform: none; }
+.reveal.in { opacity: 1; transform: none; filter: none; }
+html:not(.js) .reveal { opacity: 1; transform: none; filter: none; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   body::before { animation: none; }
-  .reveal { opacity: 1; transform: none; transition: none; }
+  .reveal { opacity: 1; transform: none; filter: none; transition: none; }
+  .badge-dot::after, .stage .shot { animation: none; }
   .btn, .faq summary::after { transition: none; }
 }
