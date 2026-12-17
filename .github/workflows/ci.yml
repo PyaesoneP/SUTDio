@@ -37,6 +37,11 @@ jobs:
         run: node site/scripts/build-site.mjs
       - name: A copy build keeps the placeholders for the inject step
         run: grep -q "{{TAG}}" site/dist/index.html
+      - name: Pages ask for the stylesheet and script by content hash
+        run: |
+          for f in site/dist/*.html; do
+            grep -q 'href="styles.css?v=' "$f" && grep -q 'src="site.js?v=' "$f" || { echo "$f is not cache-busted"; exit 1; }
+          done
       - name: Injection leaves no placeholder behind
         run: |
           node site/scripts/inject-release.mjs --dir site/dist --json tests/fixtures/release.json
