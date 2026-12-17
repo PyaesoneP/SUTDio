@@ -262,6 +262,19 @@ const BLD_QUICK = [   // appended to a partial-preservation detail; edits to loc
   'body proportions and apparent age remain',
   'clothing changes', 'pose, gaze and expression change', 'the background remains unchanged',
 ];
+/* "Something new" cards: an object that is in none of the pictures. Placement, size against
+   something already in the frame, and how it takes the scene's light are what make an
+   insertion look photographed rather than pasted on. */
+const BLD_ADD_FIELDS = [
+  ['what', 'What it is', 'a small orange tabby cat'],
+  ['where', 'Where it goes and what it touches', 'sitting on the left end of <Subject 1>, tail curled around its paws'],
+  ['size', 'Size, compared with something in the picture', 'about as tall as the bench backrest'],
+  ['blend', 'How it takes the scene’s light', 'pick a few below, or write your own'],
+];
+const BLD_ADD_BLEND = ['lit by the light sources already in the scene, from the same direction',
+  'soft contact shadows where it touches surfaces', 'colours muted to match the scene',
+  'the same grain, noise and sharpness as the rest of the photo'];
+const bldAddBlank = () => ({ what: '', where: '', size: '', blend: '' });
 const BLD_TEXT_FIELDS = { 'b-subject': 'subject', 'b-layout': 'layout', 'b-light': 'light', 'b-exclude': 'exclude', 'b-target': 'target', 'b-changes': 'changes' };
 const BLD_EXAMPLES = {
   t2i: [
@@ -284,6 +297,12 @@ const BLD_EXAMPLES = {
              { what: 'body colour of the vase', rel: 'transfer', detail: 'body colour transferred to <Subject 1>' }],
       changes: '<Subject 1> is centred in the lower two-thirds of the poster with its full hem and sleeves visible; a new warm off-white background extends evenly to the edges, leaving generous space around the garment',
       texts: [{ text: 'A quieter kind\nof bold.', where: 'above the coat in large charcoal serif lettering, on two centered lines' }] },
+    { label: 'Cat on a bench · adding something new', target: 'shows the same park scene with a small cat sitting on <Subject 1>',
+      subs: [{ what: 'wooden park bench in the middle', rel: 'full', detail: '' }],
+      adds: [{ what: 'a small orange tabby cat', where: 'sitting upright on the left end of <Subject 1>, tail curled around its paws, looking toward the path',
+        size: 'about as tall as the bench backrest, roughly one fifth of the bench’s length',
+        blend: 'lit by the same overcast daylight from above, a soft contact shadow beneath it on the seat slats, the same grain and sharpness as the rest of the photo' }],
+      changes: 'the path, trees, light and framing of <Picture 1> stay as they are', texts: [] },
     { label: 'Café portrait · identity locked', target: 'shows the same woman seated at the café table, turning her head slightly toward the window with a calm, faint smile',
       subs: [{ what: 'woman in the denim jacket at the centre', rel: 'partial',
         detail: 'her face, facial features, hairstyle, skin tone and apparent age remain exactly as in <Picture 1>, while her clothing, pose and expression change' }],
@@ -293,7 +312,7 @@ const BLD_EXAMPLES = {
 };
 const bldBlank = kind => kind === 't2i'
   ? { type: 'photo', subject: '', layout: '', light: '', exclude: '', noText: false, texts: [], ratio: '' }
-  : { subs: [], target: '', changes: '', texts: [] };
+  : { subs: [], adds: [], target: '', changes: '', texts: [] };
 const bldVariant = () => S.mode === 't2i' ? 't2i' : IMG_MODES.includes(S.mode) ? 'edit' : null;
 const bldState = () => S.bld[S.mode] || (S.bld[S.mode] = bldBlank(bldVariant()));
 const saveBld = () => save('builder', S.bld);
@@ -310,6 +329,21 @@ function bldTextSentences(list) {
     const where = String(t.where || '').trim() || 'in the image';
     out.push(lines.length === 1 ? `The text ${bq(lines[0])} appears ${where}.`
       : `The text appears ${where}, arranged on ${lines.length} lines: ${lines.map(bq).join(', then ')}.`);
+  }
+  return out;
+}
+/* later mentions of "a cat" read "the cat"; a name or "the …" is repeated as written */
+const bAddRef = w => /^(a|an)\s+/i.test(w) ? 'the ' + w.replace(/^(a|an)\s+/i, '') : w;
+function bldAddSentences(adds) {
+  const out = [];
+  for (const a of adds || []) {
+    const w = String(a.what || '').trim().replace(/[.,;]+$/, '');
+    if (!w) continue;
+    const where = String(a.where || '').trim().replace(/[.,;]+$/, ''), size = String(a.size || '').trim().replace(/[.,;]+$/, '');
+    const ref = bAddRef(w), blend = String(a.blend || '').trim();
+    out.push(bSent(where ? `${w} is added, ${where}` : `${w} is added to the scene`));
+    if (size) out.push(bSent(`${ref} appears at true scale for the scene, ${size}`));
+    if (blend) out.push(bSent(`${ref} takes the scene’s own light: ${blend}`));
   }
   return out;
 }
@@ -342,6 +376,7 @@ function assemblePrompt() {
       else if (s.rel === 'transfer') parts.push(`${n} supplies the exact ${bDot(d || 'property the target asks for')}`);
       else parts.push(`${n} serves as a weak ${bDot(d || 'reference for the target, with freely adapted forms')}`);
     });
+    parts.push(...bldAddSentences(b.adds));
     if ((b.changes || '').trim()) parts.push(bSent(b.changes));
     parts.push(...bldTextSentences(b.texts));
   }
@@ -367,7 +402,7 @@ function renderBuilder() {
     $('#bOpenPreview').textContent = t[2] ? `The prompt starts “${t[2].trim()} …”` : 'The prompt starts with your Subject, word for word.';
     $('#bTextsT2i').classList.toggle('hidden', !!b.noText);
     $('[data-bld="t2i"] [data-addtext]').classList.toggle('hidden', !!b.noText);
-  } else renderBSubs(b);
+  } else { renderBSubs(b); renderBAdds(b); }
   renderBTexts(b);
   renderBExample();
   updateBldOut();
@@ -422,7 +457,9 @@ function renderBSugg() {
 /* a suggestion chip is lit while its phrase is in the field */
 function syncSnipChips() {
   $$('#bldBody .bsugg[data-for], #bldBody .bquick').forEach(host => {
-    const field = host.dataset.for ? document.getElementById(host.dataset.for) : $('.bdet input', host.closest('.bcard'));
+    const card = host.closest('.bcard');
+    const field = host.dataset.for ? document.getElementById(host.dataset.for)
+      : $(card.classList.contains('badd') ? '[data-add="blend"]' : '.bdet input', card);
     if (!field) return;
     $$('button', host).forEach(btn => {
       const on = hasSnip(field.value, btn.dataset.snip);
@@ -478,6 +515,27 @@ function renderBSubs(b) {
     host.append(card);
   });
 }
+function renderBAdds(b) {
+  const host = $('#bAdds'), adds = b.adds || (b.adds = []);
+  host.innerHTML = '';
+  adds.forEach((a, i) => {
+    const card = document.createElement('div'); card.className = 'bcard badd';
+    card.innerHTML = `<div class="bcardhead"><b class="small">New ${i + 1}</b>
+        <button type="button" class="ghost baddx" title="Remove" aria-label="Remove">${icon('x')}</button></div>`
+      + BLD_ADD_FIELDS.map(([k, label, ph]) =>
+        `<label>${label}<input type="text" data-add="${k}" placeholder="${esc(ph)}" value="${esc(a[k] || '')}"></label>`).join('')
+      + '<div class="presets bquick baddchips"></div>';
+    const blend = $('[data-add="blend"]', card), chips = $('.baddchips', card);
+    BLD_ADD_BLEND.forEach(snip => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = snip; btn.dataset.snip = snip;
+      btn.onclick = () => { blend.value = toggleSnip(blend.value, snip, ', '); syncBldField(blend); };
+      chips.append(btn);
+    });
+    $('.baddx', card).onclick = () => { adds.splice(i, 1); saveBld(); renderBuilder(); };
+    host.append(card);
+  });
+  $('#bAddObj').textContent = adds.length ? 'Add another new thing' : 'Add something new';
+}
 function renderBTexts(b) {
   const t2i = $('#bTextsT2i'), edit = $('#bTextsEdit');
   t2i.innerHTML = ''; edit.innerHTML = '';
@@ -525,7 +583,7 @@ function markBSteps(b) {
   const filled = v === 't2i'
     ? [b.type, any([b.subject]), any([b.layout]), !!b.noText || (b.texts || []).some(t => (t.text || '').trim()), any([b.light]),
        any([b.exclude]) || !!b.ratio]
-    : [(b.subs || []).some(s => (s.what || '').trim()), any([b.target]), any([b.changes]), (b.texts || []).some(t => (t.text || '').trim())];
+    : [(b.subs || []).some(s => (s.what || '').trim()), any([b.target]), (b.adds || []).some(a => (a.what || '').trim()), any([b.changes]), (b.texts || []).some(t => (t.text || '').trim())];
   $$('#bldBody [data-step]').forEach(el =>
     el.classList.toggle('done', !el.classList.contains('hidden') && !!filled[+el.dataset.step - 1]));
   return filled;
@@ -562,7 +620,9 @@ function insertTag(t) {
 function syncBldField(el) {
   const b = bldState();
   if (el.id && BLD_TEXT_FIELDS[el.id]) b[BLD_TEXT_FIELDS[el.id]] = el.value;
-  else if (el.classList.contains('bwhat')) {
+  else if (el.dataset.add) {
+    const a = (b.adds || [])[$$('#bAdds .badd').indexOf(el.closest('.badd'))]; if (a) a[el.dataset.add] = el.value;
+  } else if (el.classList.contains('bwhat')) {
     const s = $$('#bSubjects .bcard').indexOf(el.closest('.bcard')); if (s >= 0) b.subs[s].what = el.value;
   } else if (el.closest('.brow')) {
     const row = el.closest('.brow'), i = [...$('#bTextsT2i').children, ...$('#bTextsEdit').children].indexOf(row);
@@ -1532,6 +1592,7 @@ function init() {
   const onFormInput = e => {
     if (e.target.id === 'prompt') S.promptSource = 'raw';
     if (e.target.closest('#builder')) {   // builder fields write straight to state; only the preview refreshes
+      if (e.target.dataset.add) { syncBldField(e.target); return; }
       const key = BLD_TEXT_FIELDS[e.target.id];
       if (key) { bldState()[key] = e.target.value; saveBld(); }
       if (e.target.id === 'b-noText') { bldState().noText = e.target.checked; saveBld(); renderBuilder(); return; }
@@ -1551,6 +1612,10 @@ function init() {
   $('#addGuideImg').onclick = () => { S.guides.push({ kind: 'image', asset: null, frame: 0 }); changed(); };
   $('#addGuideAud').onclick = () => { S.guides.push({ kind: 'audio', asset: null, frame: 0 }); changed(); };
   $$('[data-addtext]').forEach(btn => btn.onclick = () => { bldState().texts.push({ text: '', where: '' }); saveBld(); renderBuilder(); });
+  $('#bAddObj').onclick = () => {
+    const b = bldState(); (b.adds || (b.adds = [])).push(bldAddBlank()); saveBld(); renderBuilder();
+    const ins = $$('#bAdds [data-add="what"]'); if (ins.length) ins[ins.length - 1].focus();
+  };
   $('#bUse').onclick = () => applyBld(false);
   $('#bAppend').onclick = () => applyBld(true);
   $('#bCopy').onclick = async () => {

@@ -59,14 +59,15 @@ Most text steps have phrase chips underneath (for example "a wide shot", "golden
 
 1. Your pictures: one card per picture in the composer. Say what it shows, then pick what happens to it: **Keep as is**, **Keep, but change** (say what stays and what changes; chips cover keeping a person's face while changing clothes, pose or expression), **Borrow a property** (one exact colour or material) or **Loose inspiration**. The prompt still uses the guide's wording (fully preserved, partially preserved, exact property transfer, weak reference). With no pictures yet, the card offers **Add Pictures…**.
 2. Result: finish the sentence "The target image …".
-3. What changes: the finished state, not instructions.
-4. Text in the image: optional.
+3. Something new (optional): one card per thing that is in none of your pictures, such as a person or an animal added to a photo. Say what it is, where it goes and what it touches, its size compared with something already in the picture ("about as tall as the bench backrest"), and how it takes the scene's light. Chips under the light field add contact shadows, matching grain and similar wording. Size and light are what stop an added object looking pasted on.
+4. What changes: the finished state, not instructions.
+5. Text in the image: optional.
 
 While you edit, the Preview column offers `<Picture N>` and `<Subject N>` chips that insert the tag where you are typing.
 
 Actions: **Use Prompt** replaces the prompt box (Ctrl/Cmd+Enter does the same while typing in the sheet), **Add to Prompt** adds after what is there, and both close the sheet. **Close** (or Escape) keeps your draft for next time. Under the preview: **Copy**, **Clear**, an **Examples…** menu (asks before replacing a draft), and **Official writing guide** (opens the vendored guide). With an empty draft, the examples are listed in the Preview column instead. Runs produced from the builder are logged with `prompt_source: "builder"`; typing raw into the prompt box logs `prompt_source: "raw"`.
 
-Builder examples are official-style briefs (potter photograph, sales dashboard for Text to Image; blue-cup local colour edit, fashion-poster property transfer, identity-locked café portrait for editing). Nothing in the app writes anything outside the brief.
+Builder examples are official-style briefs (potter photograph, sales dashboard for Text to Image; blue-cup local colour edit, fashion-poster property transfer, cat added to a park bench, identity-locked café portrait for editing). Nothing in the app writes anything outside the brief.
 
 ## Canvas
 

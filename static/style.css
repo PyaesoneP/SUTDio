@@ -702,6 +702,9 @@ details.builder > summary .bldSummary, details.builder summary small { margin-le
 .bdet { margin-top: 4px; }
 .brel span { font-size: 11.5px; padding: 1px 10px; min-height: 25px; }
 .bquick { margin-top: 7px; gap: 5px; }
+.badd label { display: block; margin-bottom: 6px; }
+.baddx { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; padding: 0; min-width: 28px; }
+.baddx:hover { color: var(--err); }
 .brow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 28px; gap: 7px; align-items: end; margin-bottom: 7px; }
 .brow button { display: inline-flex; align-items: center; justify-content: center; padding: 0; min-width: 28px; }
 .brow button:hover { color: var(--err); }

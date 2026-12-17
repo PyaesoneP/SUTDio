@@ -2,6 +2,12 @@
 
 All notable changes to H3 Studio are recorded here. This project is pre-release: tags move fast and the UI is not yet stable.
 
+## Unreleased
+
+### Added
+
+- **Prompt builder, Something new**: a new edit step for an object that is in none of the pictures. Each card asks where it goes and what it touches, its size compared with something already in the picture, and how it takes the scene's light, with chips for contact shadows and matching grain. A cat-on-a-bench example shows it filled in.
+
 ## [v0.3.0-beta.1]: draft
 
 Status: **draft pre-release**. Milestone 3 (desktop shell and installer) has merged to `main`; this tag cuts that state. Publish only when the pilot is happy, per the release rules.
