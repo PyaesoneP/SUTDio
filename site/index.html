@@ -330,7 +330,26 @@
           free if you plan to generate video.</li>
       </ul>
     </div>
-    <div class="card tbl-card reveal" style="margin-top:40px">
+    <div class="card checker reveal" id="checker" hidden>
+      <div class="checker-in">
+        <form class="checker-form" aria-describedby="checker-how">
+          <h3 class="checker-h">Will it run on <em>my</em> laptop?</h3>
+          <fieldset><legend>GPU memory</legend><div class="seg"><label class="seg-opt"><input type="radio" name="vram" value="0"><span>None or under 4 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="4"><span>4 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="6"><span>6 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="8"><span>8 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="12"><span>12 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="16"><span>16 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="24"><span>24 GB or more</span></label></div></fieldset>
+          <fieldset><legend>System RAM</legend><div class="seg"><label class="seg-opt"><input type="radio" name="ram" value="8"><span>8 GB</span></label><label class="seg-opt"><input type="radio" name="ram" value="16"><span>16 GB</span></label><label class="seg-opt"><input type="radio" name="ram" value="32"><span>32 GB</span></label><label class="seg-opt"><input type="radio" name="ram" value="64"><span>64 GB or more</span></label></div></fieldset>
+          <p class="checker-how" id="checker-how">Not sure? On Windows, open Task Manager, then Performance. Under GPU,
+            read <strong>Dedicated GPU memory</strong>; under Memory, read the total at the top right.</p>
+        </form>
+        <output class="verdict" data-tone="idle" aria-live="polite">
+          <span class="verdict-k">Your answer</span>
+          <span class="verdict-h">Pick your GPU memory and RAM.</span>
+          <span class="verdict-p">The answer follows the table below, and every H3 set also needs 27 to 38 GB of free disk.</span>
+          <a class="btn verdict-cta" href="{{DOWNLOAD_URL}}" hidden>Download for Windows</a>
+          <a class="btn-quiet verdict-alt" href="https://github.com/PyaesoneP/SUTDio/issues/22" hidden>Follow the v1.0 work</a>
+        </output>
+      </div>
+    </div>
+    <details class="card tbl-card tbl-more reveal" open>
+      <summary>Every GPU, in one table</summary>
       <div class="tbl-wrap">
         <table>
           <caption>What each GPU can carry today. H3 wants 8 GB or more; v1.0 adds models for smaller cards.</caption>
@@ -340,6 +359,7 @@
           <tbody>
             <tr><th scope="row">24 GB</th><td>32 GB+</td><td>Full precision H3, batches, video at 720p</td></tr>
             <tr><th scope="row">16 GB</th><td>32 GB+</td><td>H3 quantized, comfortable headroom</td></tr>
+            <tr><th scope="row">12 GB</th><td>32 GB+</td><td>H3 pruned int8, the setup the gallery was made on</td></tr>
             <tr><th scope="row">8 GB</th><td>32 GB+</td><td>H3 GGUF int8 or fp8, the common student laptop</td></tr>
             <tr><th scope="row">8 GB</th><td>under 32 GB</td><td>Expect heavy paging; a smaller model is the faster choice</td></tr>
             <tr><th scope="row">6 GB</th><td>16 GB+</td><td>No H3 set fits, smaller models arrive in v1.0</td></tr>
@@ -347,7 +367,7 @@
           </tbody>
         </table>
       </div>
-    </div>
+    </details>
   </section>
 
   <section class="section-tight wrap">
