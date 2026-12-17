@@ -254,9 +254,9 @@
         <summary>Port 8190 or 8188 is already in use</summary>
         <div class="a">
           <p>One SUTDio per machine. If you already have one in the tray, click the tray icon instead of starting
-            another, and the new window will attach to the server on the port.</p>
-          <p>For a second instance on a different port, start it with
-            <code>SUTDio.exe --port 8191</code>, or <code>./run.sh --port 8191</code>.</p>
+            another: a second launch only brings the first window forward, and its flags are ignored.</p>
+          <p>For a different port, set <code>"port": 8191</code> in <code>%APPDATA%\SUTDio\config.json</code>
+            and restart SUTDio. Running from source instead, start it with <code>./run.sh --port 8191</code>.</p>
         </div>
       </details>
       <details>
