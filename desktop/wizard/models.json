@@ -46,6 +46,18 @@
       ],
       "note": "4-bit transformer and text encoder: the smallest official H3 set."
     },
+    "h3-int8-nvfp4": {
+      "label": "MiniMax H3 Image (int8 model, 4-bit encoder)",
+      "family": "h3",
+      "license": "MiniMax H3 Image Community License",
+      "licenseUrl": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE",
+      "files": [
+        "minimax_h3_image_pruned_int8_convrot.safetensors",
+        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "minimax_h3_image_vae_fp16.safetensors"
+      ],
+      "note": "8-bit image model with the 4-bit text encoder: between the other two sets in size."
+    },
     "h3-int8": {
       "label": "MiniMax H3 Image (int8)",
       "family": "h3",
@@ -63,16 +75,21 @@
     "vram24": {
       "primary": "h3-w4a8",
       "alternatives": [
+        "h3-int8-nvfp4",
         "h3-int8"
       ]
     },
     "vram16": {
       "primary": "h3-w4a8",
-      "alternatives": []
+      "alternatives": [
+        "h3-int8-nvfp4"
+      ]
     },
     "vram8-ram32": {
       "primary": "h3-w4a8",
-      "alternatives": [],
+      "alternatives": [
+        "h3-int8-nvfp4"
+      ],
       "warning": "H3 on 8 to 15 GB VRAM works only with 32 GB of system RAM and heavy offloading, so each image takes much longer than on a 16 GB card."
     },
     "vram8": {

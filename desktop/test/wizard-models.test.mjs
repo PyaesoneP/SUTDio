@@ -111,18 +111,78 @@ test("remainingBytes counts partial files", () => {
   assert.equal(M.remainingBytes("set", models, manifest), 2000 + 5000);
 });
 
-test("adoptFolder recognizes files by hash, links them, and leaves look-alikes", async () => {
+test("adoptFolder recognizes files by hash and uses them in place, copying nothing", async () => {
   const { manifest, body } = fakeManifest();
   const mine = tmp();
   fs.mkdirSync(path.join(mine, "deep", "er"), { recursive: true });
-  fs.writeFileSync(path.join(mine, "deep", "er", "renamed.safetensors"), body.a);    // renamed, same bytes
-  fs.writeFileSync(path.join(mine, "fake.safetensors"), Buffer.alloc(body.b.length)); // same size, other bytes
+  const renamed = path.join(mine, "deep", "er", "renamed.safetensors");
+  fs.writeFileSync(renamed, body.a);                                                   // renamed, same bytes
+  fs.writeFileSync(path.join(mine, "fake.safetensors"), Buffer.alloc(body.b.length));  // same size, other bytes
   const comfy = path.join(tmp(), "ComfyUI");
   const state = { files: {} };
   const adopted = await M.adoptFolder({ p: { comfy }, state }, mine, manifest);
   assert.deepEqual(adopted, ["a.safetensors"]);
-  assert.deepEqual(fs.readFileSync(path.join(comfy, "models", "diffusion_models", "a.safetensors")), body.a);
-  assert.ok(fs.existsSync(path.join(mine, "deep", "er", "renamed.safetensors"))); // source untouched
-  assert.equal(fs.existsSync(path.join(comfy, "models", "vae", "b.safetensors")), false);
-  assert.deepEqual(M.completeSets(path.join(comfy, "models"), manifest), []);
+  assert.deepEqual(state.files["a.safetensors"], { status: "done", bytes: body.a.length, path: renamed, as: "renamed.safetensors" });
+  // nothing lands in models/: ComfyUI is pointed at the student's folder instead
+  assert.equal(fs.existsSync(path.join(comfy, "models")), false);
+  const yaml = fs.readFileSync(path.join(comfy, M.EXTRA_PATHS), "utf8");
+  assert.match(yaml, /^sutdio_own_models:$/m);
+  assert.ok(yaml.includes(`diffusion_models: ${JSON.stringify(path.dirname(renamed).replaceAll("\\", "/"))}`), yaml);
+  assert.ok(!yaml.includes("vae:"));
+  // the adopted file counts as present; the look-alike does not
+  const models = path.join(comfy, "models");
+  assert.equal(M.remainingBytes("set", models, manifest, state.files), body.b.length);
+  assert.deepEqual(M.completeSets(models, manifest, state.files), []);
+});
+
+test("an adopted file that was moved away counts as missing again", async () => {
+  const { manifest, body } = fakeManifest();
+  const mine = tmp();
+  fs.writeFileSync(path.join(mine, "a.safetensors"), body.a);
+  const comfy = path.join(tmp(), "ComfyUI");
+  const state = { files: {} };
+  await M.adoptFolder({ p: { comfy }, state }, mine, manifest);
+  fs.rmSync(path.join(mine, "a.safetensors"));
+  assert.equal(M.remainingBytes("set", path.join(comfy, "models"), manifest, state.files), 8000);
+});
+
+test("extra paths: one line per folder, several folders per kind, none means no file", () => {
+  const files = {
+    "minimax_h3_image_pruned_int8_convrot.safetensors": { status: "done", path: "C:\\comfyui-models\\diffusion_models\\minimax_h3_image_pruned_int8_convrot.safetensors" },
+    "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors": { status: "done", path: "D:\\other\\te.safetensors" },
+    "minimax_h3_image_vae_fp16.safetensors": { status: "done", bytes: 1 }, // downloaded by setup: no path
+  };
+  const yaml = M.extraPathsYaml(files);
+  assert.ok(yaml.includes('diffusion_models: "C:/comfyui-models/diffusion_models"'));
+  assert.ok(yaml.includes('text_encoders: "D:/other"'));
+  assert.ok(!yaml.includes("vae"));
+  assert.equal(M.extraPathsYaml({}), null);
+  const two = M.extraPathsYaml({ ...files, "qwen3vl_32b_minimax_h3_int8_convrot.safetensors": { status: "done", path: "E:/m/te2.safetensors" } });
+  assert.ok(two.includes('text_encoders: "D:/other\\nE:/m"'));
+});
+
+test("download skips files the student already has and fetches only the rest", async () => {
+  const { manifest, body, fetchImpl, requests } = fakeManifest();
+  const mine = tmp();
+  fs.writeFileSync(path.join(mine, "a.safetensors"), body.a);
+  const comfy = path.join(tmp(), "ComfyUI");
+  const state = { files: {} };
+  await M.adoptFolder({ p: { comfy }, state }, mine, manifest);
+  await M.downloadSet({ p: { comfy }, state, fetchImpl }, "set", manifest);
+  assert.deepEqual(requests.map((u) => path.basename(u)), ["b.safetensors"]);
+  assert.equal(fs.existsSync(path.join(comfy, "models", "diffusion_models", "a.safetensors")), false);
+});
+
+test("the set with the least left to download becomes the pick", () => {
+  // this laptop's own folder: the int8 model and the 4-bit encoder, no VAE
+  const have = new Set(["minimax_h3_image_pruned_int8_convrot.safetensors", "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"]);
+  const remaining = (id) => M.setFiles(id).filter((f) => !have.has(f.name)).reduce((n, f) => n + f.size, 0);
+  const r = M.recommend("vram8-ram32", { remaining, freeBytes: 10 * GIB });
+  assert.equal(r.primary.id, "h3-int8-nvfp4");
+  assert.equal(r.primary.remaining, M.MANIFEST.files["minimax_h3_image_vae_fp16.safetensors"].size);
+  assert.ok(r.primary.fits);                      // 1.2 GB left fits where 37.8 GB would not
+  assert.equal(r.alternatives[0].id, "h3-w4a8");
+  assert.equal(r.alternatives[0].fits, false);
+  // with nothing on disk the tier's own primary stays first
+  assert.equal(M.recommend("vram8-ram32").primary.id, "h3-w4a8");
 });

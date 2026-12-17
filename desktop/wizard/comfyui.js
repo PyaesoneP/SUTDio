@@ -73,7 +73,9 @@ async function pipInstallRequirements(ctx, reqFile) {
 async function stepComfyui(ctx) {
   const c = PINS.comfyui;
   await installArchive(ctx, { repo: "comfyanonymous/ComfyUI", commit: c.commit, sha256: c.sha256,
-                              dest: ctx.p.comfy, keep: ["models", "custom_nodes", "output", "input", "user"] });
+                              dest: ctx.p.comfy,
+                              // extra_model_paths.yaml points at the student's own model folders (models.js)
+                              keep: ["models", "custom_nodes", "output", "input", "user", "extra_model_paths.yaml"] });
   return { comfyui: c.tag };
 }
 
