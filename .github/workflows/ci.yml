@@ -31,7 +31,7 @@ jobs:
           node-version: 22
       - name: Check the pages
         run: node site/scripts/check-site.mjs
-      - name: Test the release injection
+      - name: Test the site scripts (release injection, gutter guard)
         run: node --test site/scripts/*.test.mjs
       - name: Build the artifact
         run: node site/scripts/build-site.mjs
