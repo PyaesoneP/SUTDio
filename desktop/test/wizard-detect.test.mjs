@@ -98,3 +98,10 @@ test("every tier key is unique and the last tier catches everything", () => {
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(D.TIERS.at(-1).vram, 0);
 });
+
+test("free disk is read from the nearest existing folder, without creating the target", () => {
+  const target = path.join(FIX, "not", "there", "yet");
+  const free = D.freeBytes(target);
+  assert.ok(free > 0);
+  assert.equal(fs.existsSync(path.join(FIX, "not")), false);
+});

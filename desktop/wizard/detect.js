@@ -8,6 +8,7 @@
 const { execFile } = require("child_process");
 const fs = require("fs");
 const os = require("os");
+const path = require("path");
 
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
@@ -120,10 +121,17 @@ function run(cmd, args) {
   });
 }
 
+// Free space on the drive `target` will live on. Detection is read only, so it measures the
+// nearest folder that already exists instead of creating `target`.
 function freeBytes(target) {
+  let dir = target;
+  while (dir && !fs.existsSync(dir)) {
+    const up = path.dirname(dir);
+    if (up === dir) return null;
+    dir = up;
+  }
   try {
-    fs.mkdirSync(target, { recursive: true });
-    const s = fs.statfsSync(target);
+    const s = fs.statfsSync(dir);
     return s.bavail * s.bsize;
   } catch {
     return null;
@@ -176,6 +184,6 @@ function summary(hw) {
 }
 
 module.exports = {
-  TIERS, tierFor, detect, summary, pickGpu,
+  TIERS, tierFor, detect, summary, pickGpu, freeBytes,
   parseNvidiaSmi, parseCim, parseSystemProfiler, parseLspci,
 };
