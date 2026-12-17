@@ -69,7 +69,8 @@
         </a>
         <a class="btn-quiet" href="https://github.com/PyaesoneP/SUTDio/releases">All releases</a>
       </div>
-      <p class="hero-alt">Windows 10 or later. On Linux or macOS, <a href="install.html#source">run it in the browser</a>.</p>
+      <p class="hero-alt">Windows 10 or later. On Linux or macOS, <a href="install.html#source">run it in the browser</a>.
+        Windows may warn on first run: <a href="#first-run">here is what to click</a>.</p>
       <p class="note"><span class="dot"></span>
         <span>In v1.0, setup gets shorter: one click installs ComfyUI and picks a model that fits your GPU.
         <a href="https://github.com/PyaesoneP/SUTDio/issues/22">Follow it</a></span>
@@ -245,6 +246,27 @@
           <h3>Run the installer</h3>
           <p>Per-user, about 260 MB, no admin prompt. SUTDio installs beside your own files and uninstalls the same
             way.</p>
+          <div class="first-run" id="first-run">
+            <div class="fr-step">
+              <div class="fr-win" aria-hidden="true">
+                <span class="fr-title">Windows protected your PC</span>
+                <span class="fr-text">Microsoft Defender SmartScreen prevented an unrecognized app from starting.</span>
+                <span class="fr-link fr-hit">More info</span>
+                <span class="fr-btns"><span class="fr-btn">Don&#39;t run</span></span>
+              </div>
+              <p><span class="fr-n">1</span> The first time, Windows stops the installer. Choose <strong>More info</strong>.</p>
+            </div>
+            <div class="fr-step">
+              <div class="fr-win" aria-hidden="true">
+                <span class="fr-title">Windows protected your PC</span>
+                <span class="fr-text">App: SUTDio-Setup.exe<br>Publisher: Unknown publisher</span>
+                <span class="fr-btns"><span class="fr-btn fr-hit">Run anyway</span><span class="fr-btn">Don&#39;t run</span></span>
+              </div>
+              <p><span class="fr-n">2</span> Then choose <strong>Run anyway</strong>. Setup starts as normal.</p>
+            </div>
+            <p class="fr-note">A drawing of the dialog, not a screenshot. Windows shows it because pilot builds are not
+              code-signed yet. To check the file first, compare its SHA-256 with the one under the download button.</p>
+          </div>
         </div>
       </li>
       <li class="reveal" style="--i:1">
@@ -447,7 +469,8 @@
         <summary>Windows says this app is from an unknown publisher</summary>
         <div class="a">
           <p>Pilot builds are not code-signed yet, so SmartScreen shows a warning the first time. On the dialog
-            choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+            choose <strong>More info</strong>, then <strong>Run anyway</strong>
+            (<a href="#first-run">see the two steps</a>).</p>
           <p>If you would rather check the file first, compare its SHA-256 with the one printed on this page, or
             download the <code>SUTDio-SHA256.txt</code> file attached to the CI run that built it. The
             <a href="https://github.com/PyaesoneP/SUTDio">source is public</a> and the build runs in CI, so you can

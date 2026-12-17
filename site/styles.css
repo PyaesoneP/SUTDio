@@ -471,6 +471,33 @@ strong { font-weight: 600; }
 .steps p { color: var(--dim); font-size: 16px; line-height: 1.6; max-width: 66ch; }
 .steps .callout { margin-top: 12px; }
 
+/* The first-run warning, drawn: two small dialogs with the button to press ringed. The panel takes
+   the dialog's familiar blue so the reader recognises it on screen; the note says it is a drawing. */
+.first-run { display: grid; gap: 18px 22px; margin-top: 22px; max-width: 760px; }
+@media (min-width: 640px) { .first-run { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.first-run .fr-step p { margin: 12px 0 0; color: var(--dim); font-size: 14.5px; line-height: 1.55; }
+.fr-step strong { color: var(--ink); }
+.fr-win {
+  display: flex; flex-direction: column; gap: 10px; min-height: 172px; padding: 18px 18px 16px;
+  border-radius: var(--r-l); background: #1F5FAD; color: #FFFFFF;
+  box-shadow: var(--shadow-card); font-size: 12.5px; line-height: 1.45;
+}
+.fr-title { font-size: 17px; font-weight: 300; letter-spacing: -.01em; }
+.fr-text { opacity: .9; }
+.fr-link { align-self: flex-start; text-decoration: underline; text-underline-offset: 2px; }
+.fr-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; }
+.fr-btn { padding: 6px 14px; border: 1.5px solid rgba(255, 255, 255, .85); font-size: 12px; }
+/* The thing to press: a ring in the page's accent, offset so it reads as an annotation. */
+.fr-hit { position: relative; }
+.fr-hit::after {
+  content: ''; position: absolute; inset: -6px -8px; border: 2px solid #FFD60A; border-radius: 6px;
+}
+.fr-n {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px;
+  border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 11.5px; font-weight: 650; vertical-align: 1px;
+}
+.first-run .fr-note { grid-column: 1 / -1; margin: 2px 0 0; color: var(--dim); font-size: 13.5px; line-height: 1.55; max-width: 70ch; }
+
 /* ---------- bento board ---------- */
 /* Flat cells on a hairline grid, captures included. The contrast against the rounded paper
    panels is the point: the board is a spec sheet, the panels are prose. */
