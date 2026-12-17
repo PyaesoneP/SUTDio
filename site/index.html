@@ -37,6 +37,7 @@
       <svg class="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </label>
     <nav class="nav-links" id="menu" aria-label="Site">
+      <a href="index.html#gallery">Gallery</a>
       <a href="index.html#features">Features</a>
       <a href="index.html#requirements">Requirements</a>
       <a href="install.html">Install</a>
@@ -90,6 +91,112 @@
       <div class="fact"><span class="fact-k">Published</span><span class="fact-v">{{DATE}}</span></div>
       <div class="fact"><span class="fact-k">Licence</span><span class="fact-v">Apache-2.0, no account</span></div>
       <div class="fact fact-wide"><span class="fact-k">SHA-256 of the installer</span><span class="fact-v sha">{{SHA256}}<button class="copy-hash" type="button" data-copy="{{SHA256}}">copy</button></span></div>
+    </div>
+  </section>
+
+  <section class="night" id="gallery">
+    <div class="wrap">
+      <header class="sec-head reveal">
+        <span class="kicker">Made with SUTDio</span>
+        <div>
+          <h2>Real renders, <em>real prompts</em>.</h2>
+          <p class="sub">Every image here came out of MiniMax H3 on one student laptop. Open one to read the exact
+            prompt and settings, copied from its run record. Nothing was retouched or upscaled.</p>
+        </div>
+      </header>
+      <dl class="stats reveal">
+        <div><dt>16.8 MP</dt><dd>The potter, 5472 &times; 3072, rendered in 80 seconds</dd></div>
+        <div><dt>6 steps</dt><dd>For every image on this page, on the pruned int8 H3 model</dd></div>
+        <div><dt>12 GB</dt><dd>Of GPU memory, on an RTX 5070 Ti laptop</dd></div>
+        <div><dt>26 s</dt><dd>For the edit that changed the potter&#39;s pose and shirt</dd></div>
+      </dl>
+      <div class="gallery reveal">
+        <div class="g-row">
+          <figure class="g-item" style="--ar:1.0">
+            <a class="g-link" href="assets/gallery/tea-shop-1600.webp"><img src="assets/gallery/tea-shop-800.webp" srcset="assets/gallery/tea-shop-800.webp 800w, assets/gallery/tea-shop-1600.webp 1600w" sizes="(min-width: 900px) 46vw, 100vw" width="800" height="800" loading="lazy" decoding="async" data-full="assets/gallery/tea-shop-1600.webp" alt="A tea shop owner in his fifties smiles behind a weathered wooden counter, morning light through wooden shutters, stacks of glasses and a plate of samosas beside him."></a>
+            <figcaption><span class="g-title">Tea shop, Yangon</span><span class="g-meta">Text to image &middot; 4096 &times; 4096</span></figcaption>
+            <details class="g-detail"><summary>Prompt and settings</summary>
+              <blockquote class="prompt">An environmental portrait of a Burmese tea shop owner in his fifties standing behind the counter of a small Yangon tea shop, morning light through wooden shutters, stacks of glassyetti cups and plates of samosa beside him, warm steam in the air, weathered wooden counter, honest tired smile, shot on a 50mm lens at eye level, shallow depth of field, warm tones, photorealistic, captured as a real high-resolution photograph with natural true-to-life colour, real skin and material texture and fine detail, no text, no logos, no borders</blockquote>
+              <dl class="g-spec"><div><dt>Mode</dt><dd>Text to image</dd></div><div><dt>Model</dt><dd><code>minimax_h3_image_pruned_int8_convrot.safetensors</code></dd></div><div><dt>Size</dt><dd>4096 &times; 4096</dd></div><div><dt>Steps</dt><dd>6, euler/simple</dd></div><div><dt>Seed</dt><dd>42</dd></div><div><dt>Record</dt><dd>ComfyUI image metadata</dd></div></dl>
+            </details>
+          </figure>
+          <figure class="g-item" style="--ar:1.7812">
+            <a class="g-link" href="assets/gallery/potter-1600.webp"><img src="assets/gallery/potter-800.webp" srcset="assets/gallery/potter-800.webp 800w, assets/gallery/potter-1600.webp 1600w" sizes="(min-width: 900px) 46vw, 100vw" width="800" height="449" loading="lazy" decoding="async" data-full="assets/gallery/potter-1600.webp" alt="A woman potter leans over a wheel in a sunlit workshop, shaping the rim of a wet clay bowl with her fingertips, shelves soft in the background."></a>
+            <figcaption><span class="g-title">Potter at the wheel</span><span class="g-meta">Text to image &middot; 5472 &times; 3072 &middot; 80 s</span></figcaption>
+            <details class="g-detail"><summary>Prompt and settings</summary>
+              <blockquote class="prompt">A naturalistic photograph of a woman potter seated at a pottery wheel in a sunlit workshop, viewed from her left side at approximately hand level; she leans slightly forward with relaxed shoulders and looks down at the clay, her left hand supporting the bowl’s outer wall while the fingertips of her right hand shape the inner surface near the rim. A medium composition includes her profile, shoulders, forearms, hands and the complete bowl on the wheel, with enough of the wheel and stool visible to make her working posture clear; a worn wooden workbench and quiet shelves recede out of focus, keeping attention on the hands. No lettering or text appears. Soft sunlight enters from a side window, catching the moisture on the clay and casting gentle shadows beneath her wrists; wet slip coats her fingertips and gathers in fine concentric ridges on the rounded bowl; warm earth tones, believable skin texture and subtle workshop wear give the scene a tactile, unposed quality. No lettering or additional people appear.</blockquote>
+              <dl class="g-spec"><div><dt>Mode</dt><dd>Text to image</dd></div><div><dt>Model</dt><dd><code>minimax_h3_image_pruned_int8_convrot.safetensors</code></dd></div><div><dt>Size</dt><dd>5472 &times; 3072</dd></div><div><dt>Steps</dt><dd>6, er_sde/simple</dd></div><div><dt>Seed</dt><dd>42</dd></div><div><dt>Time</dt><dd>80 s</dd></div><div><dt>Record</dt><dd>SUTDio run log</dd></div></dl>
+            </details>
+          </figure>
+        </div>
+        <div class="g-row">
+          <figure class="g-item" style="--ar:1.7812">
+            <a class="g-link" href="assets/gallery/sales-chart-1600.webp"><img src="assets/gallery/sales-chart-800.webp" srcset="assets/gallery/sales-chart-800.webp 800w, assets/gallery/sales-chart-1600.webp 1600w" sizes="(min-width: 900px) 46vw, 100vw" width="800" height="449" loading="lazy" decoding="async" data-full="assets/gallery/sales-chart-1600.webp" alt="A clean sales dashboard titled Quarterly sales: two summary cards, a bar chart of products A, B and C at 12, 18 and 9 units with B in teal, and a small table."></a>
+            <figcaption><span class="g-title">Quarterly sales</span><span class="g-meta">Text to image &middot; 5472 &times; 3072 &middot; 96 s</span></figcaption>
+            <details class="g-detail"><summary>Prompt and settings</summary>
+              <blockquote class="prompt">An infographic: a clean sales dashboard on a warm white background in a restrained charcoal-and-teal palette with crisp sans-serif typography and a consistent alignment grid, titled “Quarterly sales”, summarizing products A, B and C with 12, 18 and 9 units. The title “Quarterly sales” sits at the upper left; two compact summary cards occupy the top row beneath it — “Total units” with the value “39” and “Best-performing product” with “B — 18 units”; the lower left contains a large vertical bar chart whose horizontal axis is labeled “Product” with categories “A”, “B” and “C” in that order and whose vertical axis is labeled “Units” with evenly spaced ticks at 0, 5, 10, 15 and 20, all bars sharing one zero baseline and equal widths, heights corresponding exactly to 12, 18 and 9 with each value printed above its bar, product B teal while A and C share a muted gray, thin horizontal gridlines aiding the scale; the lower right holds a compact table with column headings “Product” and “Units” and rows “A | 12”, “B | 18” and “C | 9”, its B row carrying a subtle teal accent matching the highlighted bar; balanced spacing separates cards, chart and table. No invented dates, forecasts, percentage changes or additional data series appear.</blockquote>
+              <dl class="g-spec"><div><dt>Mode</dt><dd>Text to image</dd></div><div><dt>Model</dt><dd><code>minimax_h3_image_pruned_int8_convrot.safetensors</code></dd></div><div><dt>Size</dt><dd>5472 &times; 3072</dd></div><div><dt>Steps</dt><dd>6, er_sde/simple</dd></div><div><dt>Seed</dt><dd>42</dd></div><div><dt>Time</dt><dd>96 s</dd></div><div><dt>Record</dt><dd>SUTDio run log</dd></div></dl>
+            </details>
+          </figure>
+          <figure class="g-item" style="--ar:1.0">
+            <a class="g-link" href="assets/gallery/heart-pucks-1600.webp"><img src="assets/gallery/heart-pucks-800.webp" srcset="assets/gallery/heart-pucks-800.webp 800w, assets/gallery/heart-pucks-1600.webp 1600w" sizes="(min-width: 900px) 46vw, 100vw" width="800" height="800" loading="lazy" decoding="async" data-full="assets/gallery/heart-pucks-1600.webp" alt="Two hands hold matching cardboard pucks, each with a red paper heart raised from a slot, joined by a thin string, on a grey workshop table."></a>
+            <figcaption><span class="g-title">Two pucks, one string</span><span class="g-meta">Text to image &middot; 4096 &times; 4096</span></figcaption>
+            <details class="g-detail"><summary>Prompt and settings</summary>
+              <blockquote class="prompt">A close-up photograph of two hands using a handmade lo-fi communication puck on a warm grey table. The left hand squeezes a palm-sized corrugated cardboard puck; its red paper heart is half raised from a slot, a red felt pad sits under the palm, and a thin string runs out through a straw guide. The right hand holds a matching puck with a fully raised red heart. A rubber band buzz bridge and masking tape are visible on both pucks. In the soft background, a paper cup telephone and a cardboard wall. Warm window light, shallow depth of field, honest recycled materials, hand-cut edges. The image contains no text, letters or numbers.</blockquote>
+              <dl class="g-spec"><div><dt>Mode</dt><dd>Text to image</dd></div><div><dt>Model</dt><dd><code>minimax_h3_image_pruned_int8_convrot.safetensors</code></dd></div><div><dt>Size</dt><dd>4096 &times; 4096</dd></div><div><dt>Steps</dt><dd>6, euler/simple</dd></div><div><dt>Seed</dt><dd>42</dd></div><div><dt>Record</dt><dd>ComfyUI image metadata</dd></div></dl>
+            </details>
+          </figure>
+        </div>
+        <div class="g-row">
+          <figure class="g-item" style="--ar:1.0">
+            <a class="g-link" href="assets/gallery/vein-cradle-1600.webp"><img src="assets/gallery/vein-cradle-800.webp" srcset="assets/gallery/vein-cradle-800.webp 800w, assets/gallery/vein-cradle-1600.webp 1600w" sizes="(min-width: 900px) 46vw, 100vw" width="800" height="800" loading="lazy" decoding="async" data-full="assets/gallery/vein-cradle-1600.webp" alt="A cardboard arm cradle lined with purple felt, a yellow scan strip with drawn veins, a taped phone torch and a red clay emergency button, on a workshop table."></a>
+            <figcaption><span class="g-title">Vein-map cradle</span><span class="g-meta">Text to image &middot; 4096 &times; 4096</span></figcaption>
+            <details class="g-detail"><summary>Prompt and settings</summary>
+              <blockquote class="prompt">A naturalistic photograph of a handmade lo-fi vein-map armrest cradle on a warm grey workshop table. The cradle is a U-shaped corrugated cardboard channel lined with purple felt over white foam. A yellow folder-card lid is hinged open inwards with a binder clip. A yellow folder-card scan strip with two drawn branching vein lines is threaded through two slits in the floor and pulled by a popsicle stick handle. A phone torch with red tape over the lens is held by a popsicle stick arm clipped to the side of the cradle. A folded yellow folder-card stand holds a sticky note with a branching vein map, facing the nurse side. A small white mini fan is taped to the nurse side. A half-cylinder cardboard hood covers part of the arm area with the nurse side open. A red clay ball sits on a card base as an emergency button, and a red slot beside it is labelled "WARM NEEDLE V2". Hand-cut edges, clear tape, pencil marks. Soft window light, no needle, no blood. The rest of the image contains no text, letters or numbers.</blockquote>
+              <dl class="g-spec"><div><dt>Mode</dt><dd>Text to image</dd></div><div><dt>Model</dt><dd><code>minimax_h3_image_pruned_int8_convrot.safetensors</code></dd></div><div><dt>Size</dt><dd>4096 &times; 4096</dd></div><div><dt>Steps</dt><dd>6, euler/simple</dd></div><div><dt>Seed</dt><dd>42</dd></div><div><dt>Record</dt><dd>ComfyUI image metadata</dd></div></dl>
+            </details>
+          </figure>
+          <figure class="g-item" style="--ar:1.7778">
+            <a class="g-link" href="assets/gallery/donor-and-close-one-1600.webp"><img src="assets/gallery/donor-and-close-one-800.webp" srcset="assets/gallery/donor-and-close-one-800.webp 800w, assets/gallery/donor-and-close-one-1600.webp 1600w" sizes="(min-width: 900px) 46vw, 100vw" width="800" height="450" loading="lazy" decoding="async" data-full="assets/gallery/donor-and-close-one-1600.webp" alt="A donor reclines in a grey donation chair and a companion sits across a cardboard wall; both hold cardboard pucks with raised red hearts and look toward each other."></a>
+            <figcaption><span class="g-title">Donor and close one</span><span class="g-meta">Text to image &middot; 4096 &times; 2304</span></figcaption>
+            <details class="g-detail"><summary>Prompt and settings</summary>
+              <blockquote class="prompt">A naturalistic documentary photograph of two people using a handmade lo-fi communication prototype in a bright blood donation centre. On the left, a first-time donor reclines in a grey donation chair, holding a palm-sized cardboard puck with a red felt pad; a red paper heart rises from the puck. On the right, a close one sits on a simple chair on the other side of a 500 by 350 millimetre cardboard wall, holding a matching puck with its heart also raised. A taut string runs through a small hole in the wall, and a paper cup telephone on a cardboard stand connects the two sides. Both people look toward each other, faces relaxed. No needle, no tubing and no blood are visible. Teal columns, warm wood and soft daylight, out of focus. Camera at seated eye level, 50mm lens, shallow depth of field, honest unposed style. The image contains no text, letters or numbers.</blockquote>
+              <dl class="g-spec"><div><dt>Mode</dt><dd>Text to image</dd></div><div><dt>Model</dt><dd><code>minimax_h3_image_pruned_int8_convrot.safetensors</code></dd></div><div><dt>Size</dt><dd>4096 &times; 2304</dd></div><div><dt>Steps</dt><dd>6, euler/simple</dd></div><div><dt>Seed</dt><dd>42</dd></div><div><dt>Record</dt><dd>ComfyUI image metadata</dd></div></dl>
+            </details>
+          </figure>
+        </div>
+        <div class="g-row">
+          <figure class="g-item" style="--ar:1.0">
+            <a class="g-link" href="assets/gallery/materials-1600.webp"><img src="assets/gallery/materials-800.webp" srcset="assets/gallery/materials-800.webp 800w, assets/gallery/materials-1600.webp 1600w" sizes="(min-width: 900px) 46vw, 100vw" width="800" height="800" loading="lazy" decoding="async" data-full="assets/gallery/materials-1600.webp" alt="A top-down grid of prototyping materials: cardboard sheets and discs, paper cups, string, red and purple felt, foam blocks, a mini fan, tape, scissors and a marker."></a>
+            <figcaption><span class="g-title">Materials, laid out</span><span class="g-meta">Text to image &middot; 4096 &times; 4096</span></figcaption>
+            <details class="g-detail"><summary>Prompt and settings</summary>
+              <blockquote class="prompt">A top-down photograph of the materials for two handmade lo-fi prototypes, laid out in a neat grid on a warm grey workshop table: corrugated cardboard sheets, two cardboard discs, two paper cups, a ball of string, rubber bands, red felt, purple felt, white foam blocks, short lengths of black and yellow plastic cable duct, a small white mini fan, a phone torch, masking tape, double-sided tape, scissors, a craft knife and a black marker. Generous space between the groups. Soft window light from the upper left, honest recycled materials. The image contains no text, letters or numbers, and no hands.</blockquote>
+              <dl class="g-spec"><div><dt>Mode</dt><dd>Text to image</dd></div><div><dt>Model</dt><dd><code>minimax_h3_image_pruned_int8_convrot.safetensors</code></dd></div><div><dt>Size</dt><dd>4096 &times; 4096</dd></div><div><dt>Steps</dt><dd>6, euler/simple</dd></div><div><dt>Seed</dt><dd>42</dd></div><div><dt>Record</dt><dd>ComfyUI image metadata</dd></div></dl>
+            </details>
+          </figure>
+          <figure class="g-item" style="--ar:1.0">
+            <a class="g-link" href="assets/gallery/twin-pucks-1600.webp"><img src="assets/gallery/twin-pucks-800.webp" srcset="assets/gallery/twin-pucks-800.webp 800w, assets/gallery/twin-pucks-1600.webp 1600w" sizes="(min-width: 900px) 46vw, 100vw" width="800" height="800" loading="lazy" decoding="async" data-full="assets/gallery/twin-pucks-1600.webp" alt="Two cardboard pucks with red hearts on sticks, linked by red pipe cleaners through a cable duct, with sticky notes reading WAIT, CHAIR and AFTER on the table."></a>
+            <figcaption><span class="g-title">Wait, chair, after</span><span class="g-meta">Text to image &middot; 4096 &times; 4096</span></figcaption>
+            <details class="g-detail"><summary>Prompt and settings</summary>
+              <blockquote class="prompt">A naturalistic photograph of two handmade lo-fi twin pucks on a warm grey workshop table, connected by two red pipe cleaners running through a black plastic cable duct fixed across a cardboard wall behind them. Each puck is a 100 millimetre corrugated cardboard disc with a yellow folder-card top, a purple felt soft pad, and a red paper heart rising from a slot on a popsicle stick. A small clay weight sits at the base of each heart stick. A folded sticky note face card is clipped to the side of each puck with a binder clip. Three sticky notes on the table are labelled "WAIT", "CHAIR" and "AFTER". A black cable with a plug and a black headband lie beside the wall as the phone link prop, and two phones on speaker sit on opposite sides of the wall. Hand-cut edges, clear tape and honest recycled materials. Soft window light from the upper left. The rest of the image contains no text, letters or numbers.</blockquote>
+              <dl class="g-spec"><div><dt>Mode</dt><dd>Text to image</dd></div><div><dt>Model</dt><dd><code>minimax_h3_image_pruned_int8_convrot.safetensors</code></dd></div><div><dt>Size</dt><dd>4096 &times; 4096</dd></div><div><dt>Steps</dt><dd>6, euler/simple</dd></div><div><dt>Seed</dt><dd>42</dd></div><div><dt>Record</dt><dd>ComfyUI image metadata</dd></div></dl>
+            </details>
+          </figure>
+          <figure class="g-item g-pair" style="--ar:2">
+            <a class="g-link" href="assets/gallery/potter-edit-736.webp"><img src="assets/gallery/potter-source-736.webp" width="736" height="736" loading="lazy" decoding="async" data-full="assets/gallery/potter-source-736.webp" alt="The source: the potter seated at the wheel, looking down at the bowl, rendered by text to image."><span class="g-arrow" aria-hidden="true"></span><img src="assets/gallery/potter-edit-736.webp" width="736" height="736" loading="lazy" decoding="async" data-full="assets/gallery/potter-edit-736.webp" alt="The edit: the same potter now standing beside the wheel in a mustard-yellow linen shirt, smiling at the camera."></a>
+            <figcaption><span class="g-title">One edit, same person</span><span class="g-meta">Image to image &middot; 736 &times; 736 &middot; 26 s</span></figcaption>
+            <details class="g-detail"><summary>Prompt and settings</summary>
+              <p class="g-step">The edit, with the render on the left as Picture 1:</p>
+              <blockquote class="prompt">The woman at the pottery wheel in &lt;Picture 1&gt; is &lt;Subject 1&gt;. The target image shows the same woman standing beside the pottery wheel, turned toward the camera with a warm smile. &lt;Subject 1&gt; is partially preserved; face, facial features, hairstyle and skin tone remain exactly as in the source. She now wears a mustard-yellow linen shirt with rolled sleeves; she stands upright with her weight on one hip and one hand resting on the wheel; her eyes lift to the camera and the corners of her mouth curve into a smile; the workshop background and side-window light of &lt;Picture 1&gt; continue unchanged.</blockquote>
+              <dl class="g-spec"><div><dt>Mode</dt><dd>Image to image</dd></div><div><dt>Model</dt><dd><code>minimax_h3_image_pruned_int8_convrot.safetensors</code></dd></div><div><dt>Size</dt><dd>736 &times; 736</dd></div><div><dt>Steps</dt><dd>6, euler/simple</dd></div><div><dt>Seed</dt><dd>42</dd></div><div><dt>Time</dt><dd>26 s</dd></div><div><dt>Record</dt><dd>SUTDio run log</dd></div></dl>
+              <p class="g-step">The source render (98 s, the same prompt as the potter above at 736 &times; 736).</p>
+            </details>
+          </figure>
+        </div>
+      </div>
+      <p class="g-note">The cardboard prototypes come from Week 11 coursework: lo-fi concepts for first-time blood
+        donors, pictured as photographs before anything was built. The potter, the chart and the edit
+        were written with the prompt builder.</p>
     </div>
   </section>
 

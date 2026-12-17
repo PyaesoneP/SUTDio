@@ -50,6 +50,8 @@
      the line the hairline grid draws with, a step stronger than --hairline. */
   --paper: #FAFAF8;
   --rule: rgba(0, 0, 0, .13);
+  /* The night band (the gallery) is dark in both palettes: images read best on near black. */
+  --night: #0B0B0C; --night-ink: #F5F5F7; --night-dim: #A1A1A6; --night-link: #6CB4FF;
 }
 /* System dark = the default; data-theme="light" opts out, data-theme="dark" forces in. */
 @media (prefers-color-scheme: dark) {
@@ -72,6 +74,8 @@
     --btn: #0A6ED1; --btn-hi: #1176D5;
     --paper: #232325;
     --rule: rgba(255, 255, 255, .16);
+    /* The night band (the gallery) is dark in both palettes: images read best on near black. */
+    --night: #0B0B0C; --night-ink: #F5F5F7; --night-dim: #A1A1A6; --night-link: #6CB4FF;
   }
 }
 :root[data-theme="dark"] {
@@ -93,6 +97,8 @@
   --btn: #0A6ED1; --btn-hi: #1176D5;
   --paper: #232325;
   --rule: rgba(255, 255, 255, .16);
+  /* The night band (the gallery) is dark in both palettes: images read best on near black. */
+  --night: #0B0B0C; --night-ink: #F5F5F7; --night-dim: #A1A1A6; --night-link: #6CB4FF;
 }
 :root[data-theme="light"] {
   --bg: #F5F5F7; --bg2: #FFFFFF; --surface: #FFFFFF;
@@ -113,6 +119,8 @@
   --btn: #0066CC; --btn-hi: #0A6ED1;
   --paper: #FAFAF8;
   --rule: rgba(0, 0, 0, .13);
+  /* The night band (the gallery) is dark in both palettes: images read best on near black. */
+  --night: #0B0B0C; --night-ink: #F5F5F7; --night-dim: #A1A1A6; --night-link: #6CB4FF;
 }
 
 /* Site layout scale. Space: 4/8/12/16/24/32/48/72/96. The app uses the same 4px base. */
@@ -481,6 +489,112 @@ strong { font-weight: 600; }
 .cell .shot { border-radius: var(--r-m); box-shadow: var(--shadow-sm); }
 .cell figcaption { margin-top: 11px; color: var(--dim); font: 400 12.5px/1.5 var(--mono); }
 
+/* ---------- night band: the gallery ---------- */
+/* The page's own tokens are remapped inside the band, so kickers, rules, headings and links all
+   follow without rules of their own. */
+.night {
+  --ink: var(--night-ink); --dim: var(--night-dim); --link: var(--night-link);
+  --hairline: rgba(255, 255, 255, .1); --rule: rgba(255, 255, 255, .16);
+  --surface: #161618; --paper: #141416; --inset: rgba(255, 255, 255, .06); --track: rgba(255, 255, 255, .09);
+  color-scheme: dark;
+  position: relative; isolation: isolate;
+  margin-top: var(--step); padding-block: var(--step);
+  background: var(--night); color: var(--ink);
+}
+/* One cool light from above, so the black has depth instead of being a hole in the page. */
+.night::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(70% 45% at 50% 0%, rgba(10, 132, 255, .16), transparent 70%);
+}
+.stats {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 clamp(44px, 5vw, 64px);
+  border-top: 1px solid var(--rule);
+}
+@media (min-width: 900px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.stats div { padding: 22px 22px 4px 0; }
+.stats dt { font: 400 clamp(2.1rem, 1.5rem + 2vw, 3.2rem)/1 var(--font-display); letter-spacing: -.02em; }
+.stats dd { margin: 10px 0 0; color: var(--dim); font-size: 14px; line-height: 1.5; max-width: 26ch; }
+
+/* Justified rows: each tile grows by its aspect ratio from a zero basis, so a row shares one height
+   and the images keep their shape. Phones get one column. */
+.gallery { display: grid; gap: clamp(10px, 1.2vw, 16px); }
+.g-row { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 16px); }
+@media (min-width: 760px) {
+  .g-row { flex-direction: row; }
+  .g-item { flex: var(--ar) 1 0; min-width: 0; }
+}
+.g-item { position: relative; margin: 0; }
+.g-link {
+  display: flex; gap: 2px; position: relative; overflow: hidden; border-radius: var(--r-l);
+  background: #161618; box-shadow: 0 0 0 1px var(--hairline);
+}
+.g-link img { width: 100%; min-width: 0; flex: 1 1 0; object-fit: cover; transition: transform .9s var(--ease); }
+@media (hover: hover) { .g-link:hover img { transform: scale(1.025); } }
+/* The edit pair: source and result side by side, an arrow on the seam. */
+.g-arrow {
+  position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; z-index: 1;
+  border-radius: 50%; background: rgba(11, 11, 12, .72); box-shadow: 0 0 0 1px rgba(255, 255, 255, .2);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.g-arrow::after {
+  content: ''; position: absolute; left: 11px; top: 13px; width: 8px; height: 8px;
+  border: solid #F5F5F7; border-width: 1.6px 1.6px 0 0; transform: rotate(45deg);
+}
+.g-item figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; padding: 12px 2px 0; }
+.g-title { font: 400 19px/1.2 var(--font-display); letter-spacing: -.01em; }
+.g-meta { color: var(--dim); font: 400 12px/1.5 var(--mono); font-variant-numeric: tabular-nums; }
+.g-note { margin: clamp(36px, 4vw, 52px) 0 0; color: var(--dim); font-size: 14.5px; max-width: 70ch; }
+
+/* Without the script, each tile's prompt opens in place. With it, the same block feeds the viewer
+   and stays out of the grid. */
+.g-detail { margin-top: 8px; font-size: 14px; color: var(--dim); }
+.g-detail summary { cursor: pointer; color: var(--link); padding: 4px 2px; }
+.js .g-detail { display: none; }
+.prompt {
+  margin: 12px 0; padding: 0 0 0 16px; border-left: 1px solid var(--rule);
+  color: var(--ink); font-size: 15px; line-height: 1.65;
+}
+.g-step { margin: 10px 0 0; color: var(--dim); font-size: 14px; line-height: 1.55; }
+.g-spec { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; margin: 14px 0 0; }
+.g-spec div { padding: 9px 0; border-top: 1px solid var(--hairline); min-width: 0; }
+.g-spec dt { color: var(--dim); font-size: 10.5px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; }
+.g-spec dd { margin: 3px 0 0; color: var(--ink); font: 400 13px/1.45 var(--mono); overflow-wrap: anywhere; }
+.g-spec code { padding: 0; border: 0; background: none; font-size: inherit; }
+
+/* The viewer: a native dialog, full screen on near black, image left and the record right. */
+.viewer {
+  --ink: var(--night-ink); --dim: var(--night-dim); --link: var(--night-link);
+  --hairline: rgba(255, 255, 255, .1); --rule: rgba(255, 255, 255, .16);
+  width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0;
+  background: rgba(8, 8, 9, .96); color: var(--ink); color-scheme: dark;
+}
+.viewer::backdrop { background: rgba(0, 0, 0, .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; animation: viewer-in .32s var(--ease); }
+@keyframes viewer-in { from { opacity: 0; } }
+@media (min-width: 980px) { .viewer[open] { grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: none; } }
+.v-stage { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 0; padding: clamp(16px, 4vw, 56px); }
+.v-stage img { max-width: 100%; max-height: 100%; min-width: 0; object-fit: contain; border-radius: var(--r-m); box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
+.v-stage img + img { max-width: calc(50% - 6px); }
+.v-stage img:first-child:not(:last-child) { max-width: calc(50% - 6px); }
+.v-side {
+  overflow-y: auto; padding: 72px 28px 32px; border-top: 1px solid var(--hairline);
+  max-height: 46dvh;
+}
+@media (min-width: 980px) { .v-side { max-height: none; border-top: 0; border-left: 1px solid var(--hairline); } }
+/* The side panel scrolls, so it takes focus for keyboard scrolling; its ring sits inside the edge. */
+.v-side:focus-visible { outline-offset: -4px; }
+.v-side h3 { font: 400 30px/1.1 var(--font-display); letter-spacing: -.015em; }
+.v-side .g-meta { display: block; margin-top: 8px; }
+.v-side .prompt { margin-top: 22px; }
+.v-tools { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; z-index: 2; }
+.v-btn {
+  min-width: 40px; height: 40px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: var(--r-pill); background: rgba(255, 255, 255, .1); color: var(--ink);
+  font: 500 13.5px/1 var(--font); cursor: pointer; transition: background .15s var(--ease);
+}
+.v-btn:hover { background: rgba(255, 255, 255, .18); }
+.v-btn svg { width: 18px; height: 18px; }
+
 /* ---------- prose blocks and tables ---------- */
 .prose { max-width: 68ch; }
 .prose h3 { margin: 34px 0 10px; }
@@ -616,5 +730,7 @@ html:not(.js) .reveal { opacity: 1; transform: none; filter: none; }
   body::before { animation: none; }
   .reveal { opacity: 1; transform: none; filter: none; transition: none; }
   .badge-dot::after, .stage .shot { animation: none; }
+  .viewer[open] { animation: none; }
+  .g-link img { transition: none; }
   .btn, .faq summary::after { transition: none; }
 }

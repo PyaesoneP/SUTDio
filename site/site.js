@@ -1,7 +1,7 @@
 /* SUTDio site: progressive enhancement only. Every page works with this file absent.
-   Six jobs, all optional: mark the page for CSS, remember a theme choice, keep the captures on
-   the chosen palette, reveal sections once on first sight, copy the release checksum, and close
-   the phone menu after a tap. */
+   Seven jobs, all optional: mark the page for CSS, remember a theme choice, keep the captures on
+   the chosen palette, reveal sections once on first sight, copy the release checksum, open the
+   gallery viewer, and close the phone menu after a tap. */
 (function () {
   'use strict';
 
@@ -94,6 +94,80 @@
       }, function () { /* refused: leave the text selectable */ });
     });
   });
+
+  /* Gallery viewer. Each tile carries its prompt and settings in a <details> block, which is what
+     a reader without this script opens. Here the same block is shown beside the full-size image in
+     one native dialog, so focus trapping, Esc and the backdrop come from the browser. */
+  var tiles = Array.prototype.slice.call(document.querySelectorAll('.g-item'));
+  if (tiles.length && window.HTMLDialogElement) {
+    var icon = function (d) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="' + d + '"/></svg>';
+    };
+    var dlg = document.createElement('dialog');
+    dlg.className = 'viewer';
+    dlg.setAttribute('aria-label', 'Image with its prompt and settings');
+    dlg.innerHTML =
+      '<div class="v-stage"></div>' +
+      '<aside class="v-side"><h3></h3><span class="g-meta"></span><div class="v-body"></div></aside>' +
+      '<div class="v-tools">' +
+      '<button class="v-btn" type="button" data-go="-1" aria-label="Previous image">' + icon('M15 5l-7 7 7 7') + '</button>' +
+      '<button class="v-btn" type="button" data-go="1" aria-label="Next image">' + icon('M9 5l7 7-7 7') + '</button>' +
+      '<button class="v-btn" type="button" data-copy-prompt>Copy prompt</button>' +
+      '<button class="v-btn" type="button" data-close aria-label="Close">' + icon('M6 6l12 12M18 6L6 18') + '</button>' +
+      '</div>';
+    document.body.appendChild(dlg);
+    var stage = dlg.querySelector('.v-stage');
+    var copyBtn = dlg.querySelector('[data-copy-prompt]');
+    var at = 0;
+
+    var show = function (i) {
+      at = (i + tiles.length) % tiles.length;
+      var tile = tiles[at];
+      stage.textContent = '';
+      Array.prototype.forEach.call(tile.querySelectorAll('.g-link img'), function (img) {
+        var big = document.createElement('img');
+        big.src = img.getAttribute('data-full') || img.currentSrc || img.src;
+        big.alt = img.alt;
+        big.decoding = 'async';
+        stage.appendChild(big);
+      });
+      dlg.querySelector('h3').textContent = tile.querySelector('.g-title').textContent;
+      dlg.querySelector('.g-meta').innerHTML = tile.querySelector('.g-meta').innerHTML;
+      var body = dlg.querySelector('.v-body');
+      body.textContent = '';
+      Array.prototype.forEach.call(tile.querySelectorAll('.g-detail > :not(summary)'), function (el) {
+        body.appendChild(el.cloneNode(true));
+      });
+      copyBtn.textContent = 'Copy prompt';
+    };
+
+    tiles.forEach(function (tile, i) {
+      var link = tile.querySelector('.g-link');
+      link.setAttribute('aria-label', 'Open ' + tile.querySelector('.g-title').textContent + ' with its prompt');
+      link.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // a new tab still gets the plain image
+        e.preventDefault();
+        show(i);
+        dlg.showModal();
+      });
+    });
+    dlg.addEventListener('click', function (e) {
+      var go = e.target.closest('[data-go]');
+      if (go) { show(at + Number(go.getAttribute('data-go'))); return; }
+      if (e.target.closest('[data-close]') || e.target === stage) { dlg.close(); return; }
+      if (e.target.closest('[data-copy-prompt]')) {
+        var text = dlg.querySelector('.v-body .prompt');
+        if (!text || !navigator.clipboard) return;
+        navigator.clipboard.writeText(text.textContent).then(function () {
+          copyBtn.textContent = 'Copied';
+        }, function () { /* refused: the prompt stays selectable */ });
+      }
+    });
+    dlg.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') show(at + 1);
+      else if (e.key === 'ArrowLeft') show(at - 1);
+    });
+  }
 
   /* The menu is a checkbox so it works without JS; a tap on a link dismisses it. */
   var check = document.getElementById('nav-open');

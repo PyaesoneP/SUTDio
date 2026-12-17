@@ -72,8 +72,11 @@ for (const page of pages) {
   const h1s = [...html.matchAll(/<h1\b/g)];
   if (h1s.length !== 1) fail(page, `expected one <h1>, found ${h1s.length}`);
 
-  if (html.includes(EM_DASH) || html.includes(EN_DASH)) fail(page, 'an em dash or en dash in the copy (repo writing rule: use commas, periods, parentheses)');
-  const emoji = html.match(EMOJI);
+  /* A published prompt is quoted verbatim from its run record, so it is data, not copy: the writing
+     rules apply to everything around it. */
+  const copy = html.replace(/<blockquote class="prompt">[\s\S]*?<\/blockquote>/g, '');
+  if (copy.includes(EM_DASH) || copy.includes(EN_DASH)) fail(page, 'an em dash or en dash in the copy (repo writing rule: use commas, periods, parentheses)');
+  const emoji = copy.match(EMOJI);
   if (emoji) fail(page, `an emoji in the copy: ${emoji[0]}`);
   if (/href="#"|href="TODO"|href=""|lorem ipsum/i.test(html)) fail(page, 'a dead or placeholder link');
   if (/http:\/\/(?!127\.0\.0\.1|localhost)/.test(html)) fail(page, 'an http:// reference to an outside host; those should all be https');
