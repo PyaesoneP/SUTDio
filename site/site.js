@@ -1,7 +1,7 @@
 /* SUTDio site: progressive enhancement only. Every page works with this file absent.
-   Seven jobs, all optional: mark the page for CSS, remember a theme choice, keep the captures on
+   Eight jobs, all optional: mark the page for CSS, remember a theme choice, keep the captures on
    the chosen palette, reveal sections once on first sight, copy the release checksum, open the
-   gallery viewer, and close the phone menu after a tap. */
+   gallery viewer, answer the hardware checker, and close the phone menu after a tap. */
 (function () {
   'use strict';
 
@@ -167,6 +167,41 @@
       if (e.key === 'ArrowRight') show(at + 1);
       else if (e.key === 'ArrowLeft') show(at - 1);
     });
+  }
+
+  /* Hardware checker. It answers from the same rows as the GPU table under it, which is what a
+     reader without this script gets instead, so the two cannot disagree for long. Nothing typed or
+     picked here leaves the page. */
+  var checker = document.getElementById('checker');
+  if (checker) {
+    var DISK = ' Leave 27 to 38 GB free for the model set.';
+    var answer = function (vram, ram) {
+      if (vram < 6) return ['wait', 'Not with H3 today.', 'No H3 set fits under 6 GB of GPU memory. v1.0 targets these machines with smaller models, and states their sizes before anything downloads.'];
+      if (vram < 8) return ['wait', 'Not yet.', 'No H3 set fits in 6 GB. Smaller models for 6 GB cards arrive with v1.0.'];
+      if (ram < 32) return ['maybe', 'It runs, slowly.', 'Every H3 set assumes 32 GB of system RAM. With less, expect heavy paging; a smaller model from v1.0 will be the faster choice.' + DISK];
+      if (vram < 12) return ['go', 'Yes: H3 GGUF int8 or fp8.', 'This is the common student laptop.' + DISK];
+      if (vram < 16) return ['go', 'Yes: H3 pruned int8.', 'Every image in the gallery was made this way, on a 12 GB laptop GPU, up to 16.8 MP.' + DISK];
+      if (vram < 24) return ['go', 'Yes, with headroom.', 'H3 quantized runs with room to spare.' + DISK];
+      return ['go', 'Yes, all of it.', 'Full precision H3, batches, and video at 720p.' + DISK];
+    };
+    var out = checker.querySelector('.verdict');
+    var pick = function (name) {
+      var on = checker.querySelector('input[name="' + name + '"]:checked');
+      return on ? Number(on.value) : null;
+    };
+    checker.addEventListener('change', function () {
+      var vram = pick('vram'), ram = pick('ram');
+      if (vram === null || ram === null) return;
+      var a = answer(vram, ram);
+      out.setAttribute('data-tone', a[0]);
+      out.querySelector('.verdict-h').textContent = a[1];
+      out.querySelector('.verdict-p').textContent = a[2];
+      out.querySelector('.verdict-cta').hidden = a[0] === 'wait';
+      out.querySelector('.verdict-alt').hidden = a[0] === 'go';
+    });
+    checker.hidden = false;
+    var more = document.querySelector('.tbl-more');
+    if (more) more.open = false;
   }
 
   /* The menu is a checkbox so it works without JS; a tap on a link dismisses it. */

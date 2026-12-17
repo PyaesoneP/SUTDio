@@ -624,6 +624,55 @@ td { color: var(--dim); }
 tbody td:last-child { white-space: nowrap; }   /* the model set in the GPU table should not wrap */
 .tbl-card { padding: 10px 8px; }
 
+/* ---------- hardware checker ---------- */
+.checker { margin-top: 40px; overflow: hidden; }
+.checker-in { display: grid; }
+@media (min-width: 900px) { .checker-in { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+.checker-form { padding: clamp(26px, 3.5vw, 44px); }
+.checker-h { font: 400 clamp(1.7rem, 1.35rem + 1.2vw, 2.4rem)/1.05 var(--font-display); letter-spacing: -.015em; margin-bottom: 24px; }
+.checker fieldset { border: 0; margin: 0 0 20px; padding: 0; }
+.checker legend {
+  padding: 0; margin-bottom: 10px; color: var(--dim);
+  font-size: 10.5px; font-weight: 650; letter-spacing: .15em; text-transform: uppercase;
+}
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg-opt { position: relative; cursor: pointer; }
+.seg-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.seg-opt span {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 0 15px;
+  border: 1px solid var(--rule); border-radius: var(--r-pill);
+  font-size: 14px; font-weight: 500; color: var(--ink); background: var(--surface);
+  transition: background .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease);
+}
+.seg-opt:hover span { border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.seg-opt input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.seg-opt input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.checker-how { margin: 6px 0 0; color: var(--dim); font-size: 14px; line-height: 1.55; max-width: 56ch; }
+.checker-how strong { color: var(--ink); }
+
+/* The answer: a quiet panel until both questions are answered, then a dot in the tone's colour. */
+.verdict {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+  padding: clamp(26px, 3.5vw, 44px); background: var(--surface);
+  border-top: 1px solid var(--hairline);
+}
+@media (min-width: 900px) { .verdict { border-top: 0; border-left: 1px solid var(--hairline); justify-content: center; } }
+.verdict-k {
+  display: inline-flex; align-items: center; gap: 9px; color: var(--dim);
+  font-size: 10.5px; font-weight: 650; letter-spacing: .15em; text-transform: uppercase;
+}
+.verdict-k::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--rule); transition: background .2s var(--ease); }
+.verdict[data-tone="go"] .verdict-k::before { background: var(--ok-fill); }
+.verdict[data-tone="maybe"] .verdict-k::before { background: var(--warn-fill); }
+.verdict[data-tone="wait"] .verdict-k::before { background: var(--dim); }
+.verdict-h { font: 400 clamp(1.9rem, 1.4rem + 1.6vw, 2.8rem)/1.05 var(--font-display); letter-spacing: -.018em; }
+.verdict-p { color: var(--dim); font-size: 15.5px; line-height: 1.6; max-width: 44ch; }
+.verdict .btn { margin-top: 8px; }
+.verdict [hidden] { display: none; }
+.tbl-more { margin-top: 20px; }
+.tbl-more summary { cursor: pointer; padding: 10px 10px; font-size: 15px; font-weight: 550; color: var(--link); }
+.tbl-more[open] summary { margin-bottom: 4px; }
+
 /* ---------- check list ---------- */
 .tick li::before { content: none; }
 .tick li { padding-left: 30px; }
