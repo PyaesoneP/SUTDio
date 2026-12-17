@@ -246,8 +246,10 @@ const BLD_SUGG = {
     'neon light at night', 'warm earth tones', 'muted pastel colours', 'high-contrast black and white', 'fine film grain',
     'glossy surfaces with crisp reflections'] },
   'b-exclude': { sep: ', ', list: ['watermarks', 'brand logos', 'additional people', 'borders or frames'] },
-  'b-changes': { sep: '; ', list: ['the rest of the image remains unchanged', 'lighting and shadows match the original scene',
-    'the camera angle and framing remain the same'] },
+  // physical wording: "lighting matches the scene" gives the model nothing to act on
+  'b-changes': { sep: '; ', list: ['the camera angle and framing remain the same',
+    'the light keeps the direction and colour of the original scene', 'new shadows fall the same way as the existing ones',
+    'the same grain, noise and sharpness as the original photo', 'everything outside the edited area stays as it is'] },
 };
 const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const snipRe = snip => new RegExp(`(?:^|\\s*[,;]\\s*)${escRe(snip)}(?=\\s*(?:[,;.]|$))`, 'i');
@@ -346,6 +348,26 @@ function bldAddSentences(adds) {
     if (blend) out.push(bSent(`${ref} takes the scene’s own light: ${blend}`));
   }
   return out;
+}
+/* "keep everything else" next to a change that touches the whole picture (weather, time of day,
+   season, style): the model can't do both, and usually does half of each. */
+const BLD_KEEP_ALL = /\b(?:rest of the (?:source |original )?(?:image|picture|photo|scene)|everything (?:else|outside the edited area))\b[^.;]*?\b(?:unchanged|remains?|stays?|preserved|as it is|the same)\b/i;
+const BLD_GLOBAL = [
+  [/\b(?:rain(?:s|ing|y)?|snow(?:s|ing|y)?|fog(?:gy)?|mist(?:y)?|storm(?:y)?|thunderstorm)\b/i, 'a weather change'],
+  [/\b(?:at night|night[- ]?time|sunset|sunrise|dusk|dawn|golden[- ]hour|time of day)\b/i, 'a time-of-day change'],
+  [/\b(?:in (?:autumn|winter|spring|summer)|autumn|wintry|snow-covered)\b/i, 'a change of season'],
+  [/\b(?:as an? (?:painting|watercolou?r|sketch|cartoon|illustration|anime)|in the style of|restyled|colour grade|color grade)\b/i, 'a change of style'],
+];
+function bldConflict(b) {
+  const keep = [b.changes, b.target].map(x => String(x || '')).join(' ');
+  if (!BLD_KEEP_ALL.test(keep)) return null;
+  const said = [b.target, b.changes, ...(b.adds || []).flatMap(a => [a.where, a.blend])]
+    .map(x => String(x || '')).join(' ').replace(/\b(?:no|without|not)\s+\w+/gi, ' ');
+  for (const [re, kind] of BLD_GLOBAL) {
+    const m = said.match(re);
+    if (m) return { word: m[0].toLowerCase(), kind };
+  }
+  return null;
 }
 function assemblePrompt() {
   const b = bldState(), parts = [];
@@ -572,6 +594,11 @@ function updateBldOut() {
     bud.classList.toggle('warn', est > 3500 && est <= 4096);
     bud.classList.toggle('over', est > 4096);
   }
+  const c = bldVariant() === 'edit' && txt ? bldConflict(b) : null;
+  $('#bWarn').classList.toggle('hidden', !c);
+  if (c) $('#bWarn').textContent = `“${c.word}” is ${c.kind}, so it touches the whole picture, `
+    + 'but the prompt also asks for the rest to stay unchanged. The model usually does half of each. '
+    + 'Name what stays instead, such as the buildings, the framing and the camera angle.';
   const filled = markBSteps(b);
   renderBTokChips();
   $('#bldSummary').textContent = `${filled.filter(Boolean).length} of ${filled.length} steps filled`;
