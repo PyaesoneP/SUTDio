@@ -10,6 +10,7 @@
    The release facts are filled by site/scripts/inject-release.mjs, separately, so a preview build
    needs no network and a failed fetch cannot corrupt an already built site. */
 
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +40,19 @@ for (const file of readdirSync(SITE)) {
     const html = readFileSync(from, 'utf8');
     writeFileSync(join(DIST, file), info ? inject(html, info) : html, 'utf8');
   } else if (file.endsWith('.css') || file.endsWith('.js')) cpSync(from, join(DIST, file));
+}
+
+/* Pages lets a browser keep styles.css and site.js for ten minutes. A deploy that adds markup and the
+   rules for it would then be read with the old stylesheet, and the new section shows unstyled. Each
+   page therefore asks for both files by a hash of their content: changed file, new URL. The sources
+   keep the plain names, so check-site.mjs and a local preview read them as written. */
+const stamp = (file) => createHash('sha256').update(readFileSync(join(DIST, file))).digest('hex').slice(0, 10);
+const busted = { 'styles.css': stamp('styles.css'), 'site.js': stamp('site.js') };
+for (const file of readdirSync(DIST).filter((f) => f.endsWith('.html'))) {
+  const html = readFileSync(join(DIST, file), 'utf8')
+    .replaceAll('href="styles.css"', `href="styles.css?v=${busted['styles.css']}"`)
+    .replaceAll('src="site.js"', `src="site.js?v=${busted['site.js']}"`);
+  writeFileSync(join(DIST, file), html, 'utf8');
 }
 
 /* site/assets holds what only the site uses (favicon, share card); assets/ holds the brand art the
