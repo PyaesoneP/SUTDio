@@ -822,9 +822,10 @@ tbody td:last-child { white-space: nowrap; }   /* the model set in the GPU table
   color: var(--dim); font-size: 13px;
 }
 .foot-bar .mono { font-size: 12px; }
-/* The sign-off: the wordmark set the width of the page, in ink so faint it reads as a watermark. */
-.foot-mark { margin-top: clamp(40px, 6vw, 72px); color: color-mix(in srgb, var(--ink) 7%, transparent); }
-.foot-mark svg { display: block; width: 100%; height: auto; }
+/* The sign-off: the wordmark once more, faint, at about the width of the footer's first column. Set
+   any wider and it outweighs everything above it on a desktop screen. */
+.foot-mark { margin-top: clamp(32px, 4vw, 48px); color: color-mix(in srgb, var(--ink) 5%, transparent); }
+.foot-mark svg { display: block; width: min(100%, 420px); height: auto; }
 
 /* Theme switch: a short cross-fade so a palette change does not snap. site.js adds the class
    for the length of the fade and leaves it off under prefers-reduced-motion. */
