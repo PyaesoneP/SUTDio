@@ -31,7 +31,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  redeploy:
+    # A release run is tied to the tag: the github-pages environment only accepts deployments from
+    # main, and checkout would build the tree as of the tagged commit. So a release run deploys
+    # nothing; it starts a fresh run from main instead. workflow_dispatch is the documented case
+    # where an event created with GITHUB_TOKEN still starts a run, so no personal token is needed.
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --ref main -R "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
+    # Runs on push and dispatch; a release run only queues the redeploy job above.
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
