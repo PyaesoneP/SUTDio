@@ -19,6 +19,26 @@ interpreter discovery as `run.sh` and `run.bat`: `COMFY_PY`, then the ComfyUI re
 `~/comfyui/repo/venv`, then the `py -3` launcher (`python3` on POSIX). If the port already
 serves SUTDio, the shell attaches to that server instead of spawning one.
 
+## First run: the setup wizard
+
+On a machine where the shell finds no usable Python (no `COMFY_PY`, no `~/comfyui/repo/venv`),
+it opens the setup wizard instead of an error. **Start setup** installs uv, a private Python
+3.12, a venv, PyTorch and a pinned ComfyUI into `%LOCALAPPDATA%\SUTDio`, with no admin rights
+and nothing added to PATH. The student then picks a model (the wizard recommends one from the
+detected GPU, VRAM and RAM, with the download size shown first), and a small test image
+confirms it works before the app opens. The tray's **Run setup** reopens it later.
+
+Every download is pinned by version and SHA256 and refused unless it comes from the hosts in
+`wizard/download.js`. Closing the window or quitting mid-step is safe: progress lives in
+`%APPDATA%\SUTDio\wizard.json` and the next launch resumes. Delete that file to start over;
+downloaded files are kept and checked again rather than fetched twice. Under **Advanced** a
+student can use an existing ComfyUI as it is, or point at a folder of model files they already
+have. Design and scope: [`docs/wizard-spec.md`](../docs/wizard-spec.md).
+
+To bump a pin, edit `wizard/pins.json` or `wizard/models.json` with the new version and the
+SHA256 the upstream release or Hugging Face lists for it; `npm test` checks that every pin is
+complete and on the allowlist.
+
 ## Settings
 
 `config.json` next to the run log (on Windows: `%APPDATA%\SUTDio\config.json`):
