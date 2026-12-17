@@ -176,6 +176,28 @@ for (const f of ['instrument-serif-regular.woff2', 'instrument-serif-italic.woff
 if (!siteCss.includes('@font-face')) fail('styles.css', 'no @font-face block, the display font is not wired up');
 if (!decl(siteCss, '--font-display')) fail('styles.css', '--font-display is missing, headings fall back to the system sans');
 
+/* The gutter contract. .wrap owns the side padding, so no rule may use the padding shorthand on an
+   element that shares its class list with .wrap: a later same-specificity rule wins and zeroes the
+   gutter, which is how the live hero pressed its text against the screen on phones. */
+const wrapFriends = new Set();
+for (const html of bodies.values()) {
+  for (const m of html.matchAll(/class="([^"]*\bwrap\b[^"]*)"/g)) {
+    for (const cls of m[1].split(/\s+/)) if (cls && cls !== 'wrap') wrapFriends.add(cls);
+  }
+}
+for (const rule of siteCss.matchAll(/([^{}@\/]+)\{([^{}]*)\}/g)) {
+  const body = rule[3];
+  if (!/padding(-left|-right)?:/.test(body) || /padding-inline/.test(body)) continue;
+  for (const sel of rule[2].split(',')) {
+    const s = sel.trim();
+    if (/[\s>+~]/.test(s)) continue;   // descendant rules cannot touch the wrap element's own padding
+    const classes = [...s.matchAll(/\.([a-zA-Z0-9_-]+)/g)].map((c) => c[1]);
+    if (classes.some((c) => wrapFriends.has(c))) {
+      fail('styles.css', `the "${s}" rule sets the padding shorthand; it erases the .wrap gutter on phones (use padding-top or padding-block)`);
+    }
+  }
+}
+
 /* Text has to be readable in both palettes. */
 for (const block of [BLOCKS[0], BLOCKS[2]]) {
   let tokens;
