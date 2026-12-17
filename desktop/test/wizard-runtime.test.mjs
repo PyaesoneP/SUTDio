@@ -49,18 +49,25 @@ test("CUDA wheels only with a new enough driver; an old driver says why", () => 
   const old = R.torchBuild({ cuda: true, driver: "560.94" }, "win32");
   assert.equal(old.kind, "cpu");
   assert.match(old.note, /560\.94/);
-  assert.deepEqual(R.torchBuild({ cuda: false }, "win32"), { kind: "cpu", index: R.PINS.torch.cpu.index, note: null });
+  assert.deepEqual(R.torchBuild({ cuda: false }, "win32"), { kind: "cpu", index: R.PINS.torch.cpu.index, local: "cpu", note: null });
   assert.equal(R.torchBuild({ cuda: false }, "darwin").kind, "mps");
 });
 
 test("uv stays inside the app folder and ignores user config", () => {
   const p = R.paths("C:\\A\\SUTDio", "win32");
-  const env = R.uvEnv(p, { PATH: "x", VIRTUAL_ENV: "C:\\other" });
+  const env = R.uvEnv(p, { PATH: "x", VIRTUAL_ENV: "C:\\other", UV_INDEX_URL: "https://mirror.example/simple",
+                          PIP_INDEX_URL: "https://mirror.example/simple", uv_extra_index_url: "https://x" });
   assert.equal(env.UV_PYTHON_INSTALL_DIR, "C:\\A\\SUTDio\\python");
   assert.equal(env.UV_PYTHON_PREFERENCE, "only-managed");
   assert.equal(env.UV_NO_CONFIG, "1");
   assert.equal(env.VIRTUAL_ENV, "");
   assert.equal(env.PATH, "x");
+  // a student's index settings are dropped, and no default index is set by environment:
+  // UV_DEFAULT_INDEX beat --index-url in a real run and installed PyPI's CPU-only torch
+  assert.equal(env.UV_INDEX_URL, undefined);
+  assert.equal(env.PIP_INDEX_URL, undefined);
+  assert.equal(env.uv_extra_index_url, undefined);
+  assert.equal(env.UV_DEFAULT_INDEX, undefined);
   assert.equal(p.python, "C:\\A\\SUTDio\\venv\\Scripts\\python.exe");
   assert.equal(R.paths("/a", "linux").python, "/a/venv/bin/python");
 });
@@ -90,14 +97,25 @@ test("python and venv steps: managed Python, aiohttp import checked", async () =
   assert.ok(calls.some((c) => c.includes("aiohttp") && c.includes("install")));
 });
 
-test("torch step installs from the chosen index and checks the GPU is visible", async () => {
+test("torch step pins the build by local version and checks the GPU is visible", async () => {
+  if (process.platform === "darwin") return; // macOS always takes the PyPI build
   const ok = fakeCtx({ "import torch": "2.14.1+cu130 True\n" });
   ok.ctx.hw = { cuda: true, driver: "610.88" };
-  if (process.platform === "darwin") return; // macOS always takes the PyPI build
   const r = await R.steps.torch(ok.ctx);
   assert.equal(r.torch, "cuda");
-  assert.ok(ok.calls[0].includes(R.PINS.torch.cuda.index));
-  for (const pkg of R.PINS.torch.packages) assert.ok(ok.calls[0].includes(pkg));
+  const args = ok.calls[0];
+  assert.equal(args[args.indexOf("--default-index") + 1], R.PINS.torch.cuda.index);
+  for (const pkg of R.PINS.torch.packages) assert.ok(args.includes(`${pkg}+cu130`), pkg);
+
+  // what the first real run got: PyPI's CPU build where the CUDA one was asked for
+  const wrong = fakeCtx({ "import torch": "2.14.1+cpu False\n" });
+  wrong.ctx.hw = { cuda: true, driver: "610.88" };
+  await assert.rejects(R.steps.torch(wrong.ctx), /wrong PyTorch build was installed \(2\.14\.1\+cpu\)/);
+
+  const cpu = fakeCtx({ "import torch": "2.14.1+cpu False\n" });
+  cpu.ctx.hw = { cuda: false };
+  assert.equal((await R.steps.torch(cpu.ctx)).torch, "cpu");
+  assert.ok(cpu.calls[0].includes("torch==2.14.1+cpu"));
 
   const blind = fakeCtx({ "import torch": "2.14.1+cu130 False\n" });
   blind.ctx.hw = { cuda: true, driver: "610.88" };

@@ -59,28 +59,39 @@ function driverAtLeast(version, min) {
 // CUDA version; an older driver gets CPU wheels and a note asking for a driver update.
 // macOS takes the PyPI wheels, which carry Apple's Metal backend.
 function torchBuild(hw, platform = process.platform, pins = PINS) {
-  if (platform === "darwin") return { kind: "mps", index: pins.pypi, note: null };
+  if (platform === "darwin") return { kind: "mps", index: pins.pypi, local: null, note: null };
   if (hw && hw.cuda && driverAtLeast(hw.driver, pins.torch.cuda.minDriver)) {
-    return { kind: "cuda", index: pins.torch.cuda.index, note: null };
+    return { kind: "cuda", index: pins.torch.cuda.index, local: pins.torch.cuda.local, note: null };
   }
   const note = hw && hw.cuda
     ? `Your NVIDIA driver (${hw.driver || "unknown version"}) is older than ${pins.torch.cuda.minDriver}, so SUTDio ` +
       "installs the slower CPU build. Update the driver from nvidia.com, then run setup again."
     : null;
-  return { kind: "cpu", index: pins.torch.cpu.index, note };
+  return { kind: "cpu", index: pins.torch.cpu.index, local: pins.torch.cpu.local, note };
+}
+
+// The pinned packages with the build's local version (torch==2.14.1+cu130). PyPI's Windows
+// wheel is the CPU build under the bare version, so a bare pin is already satisfied by the
+// wrong build and a retry would keep it; the local tag makes uv replace it.
+function torchSpecs(build, pins = PINS) {
+  return pins.torch.packages.map((spec) => (build.local ? `${spec}+${build.local}` : spec));
 }
 
 // uv settings that keep it inside the app folder: managed Pythons only (never a system
-// one), no shims on PATH, its own cache, and PyPI as the only package index.
+// one), no shims on PATH, its own cache, and no user config. Index settings from the
+// student's environment (UV_INDEX_URL, PIP_INDEX_URL and the like) are dropped, so PyPI is
+// the default index and each call that needs another one passes --default-index itself.
+// Setting UV_DEFAULT_INDEX here instead would win over that flag and install PyPI's
+// CPU-only Windows torch in place of the CUDA build.
 function uvEnv(p, base = process.env) {
+  const clean = Object.fromEntries(Object.entries(base).filter(([k]) => !/^(UV|PIP)_/i.test(k)));
   return {
-    ...base,
+    ...clean,
     UV_PYTHON_INSTALL_DIR: p.pythons,
     UV_PYTHON_PREFERENCE: "only-managed",
     UV_PYTHON_DOWNLOADS: "manual",
     UV_CACHE_DIR: path.join(p.cache, "uv"),
     UV_NO_MODIFY_PATH: "1",
-    UV_DEFAULT_INDEX: PINS.pypi,
     UV_NO_CONFIG: "1", // a student's own uv.toml must not redirect indexes
     VIRTUAL_ENV: "",
   };
@@ -181,17 +192,22 @@ async function stepVenv(ctx) {
 async function stepTorch(ctx) {
   const build = torchBuild(ctx.hw);
   await ctx.run(ctx.p.uv, ["pip", "install", "--python", ctx.p.python,
-                           "--index-url", build.index, ...PINS.torch.packages],
+                           "--default-index", build.index, ...torchSpecs(build)],
                 { env: uvEnv(ctx.p), signal: ctx.signal, onLine: ctx.onLine });
   const probe = "import torch; print(torch.__version__, torch.cuda.is_available())";
   const out = (await ctx.run(ctx.p.python, ["-c", probe], { signal: ctx.signal })).trim();
+  if (build.local && !out.split(/\s+/)[0].endsWith(`+${build.local}`)) {
+    throw Object.assign(new Error(`The wrong PyTorch build was installed (${out.split(/\s+/)[0]}). Retry replaces it.`),
+                        { detail: out });
+  }
   if (build.kind === "cuda" && !/\bTrue$/.test(out)) {
-    throw new Error("PyTorch installed, but it cannot see the NVIDIA GPU. Update the NVIDIA driver, then retry.");
+    throw Object.assign(new Error("PyTorch's CUDA build is installed, but it cannot see the NVIDIA GPU. " +
+                                  "Update the NVIDIA driver, then retry."), { detail: out });
   }
   return { torch: build.kind, note: build.note, detail: out };
 }
 
 module.exports = {
-  PINS, appRoot, paths, uvAsset, tarCmd, driverAtLeast, torchBuild, uvEnv, runCmd,
+  PINS, appRoot, paths, uvAsset, tarCmd, torchSpecs, driverAtLeast, torchBuild, uvEnv, runCmd,
   steps: { uv: stepUv, python: stepPython, venv: stepVenv, torch: stepTorch },
 };
