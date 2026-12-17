@@ -4,9 +4,8 @@ name: Deploy site
 # captures in docs/screenshots/ are assembled by site/scripts/build-site.mjs, then the download
 # button, version, size and checksum are filled from the newest published release.
 #
-# One-time enablement (the API cannot be called by a workflow): Settings, Pages, Build and
-# deployment, Source: GitHub Actions. Then this workflow shows up as the deployment source.
-#   gh api -X POST repos/PyaesoneP/SUTDio/pages -f build_type=workflow
+# Enabled once through the API (Source: GitHub Actions, build_type=workflow), serving
+# https://pyaesonep.github.io/SUTDio/.
 
 on:
   push:
@@ -16,7 +15,10 @@ on:
       - "assets/**"
       - "docs/screenshots/**"
       - "static/style.css"          # the palette guard compares against it
+      - "desktop/update.js"         # inject-release.mjs imports its version logic
       - ".github/workflows/pages.yml"
+  release:
+    types: [published]              # a new release republishes with fresh facts, no code change
   workflow_dispatch:                 # re-run to pick up a new release without a code change
 
 permissions:

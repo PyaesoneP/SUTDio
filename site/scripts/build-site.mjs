@@ -33,8 +33,12 @@ const info = arg('--json') ? fromJson(resolve(arg('--json'))) : null;
 for (const file of readdirSync(SITE)) {
   const from = join(SITE, file);
   if (!statSync(from).isFile()) continue;
-  if (file.endsWith('.html')) writeFileSync(join(DIST, file), inject(readFileSync(from, 'utf8'), info), 'utf8');
-  else if (file.endsWith('.css') || file.endsWith('.js')) cpSync(from, join(DIST, file));
+  if (file.endsWith('.html')) {
+    /* Without --json the copy must keep every {{token}}: inject(html, null) would erase them and
+       the later inject-release.mjs would find nothing to fill. That copy is what pages.yml builds. */
+    const html = readFileSync(from, 'utf8');
+    writeFileSync(join(DIST, file), info ? inject(html, info) : html, 'utf8');
+  } else if (file.endsWith('.css') || file.endsWith('.js')) cpSync(from, join(DIST, file));
 }
 
 /* site/assets holds what only the site uses (favicon, share card); assets/ holds the brand art the

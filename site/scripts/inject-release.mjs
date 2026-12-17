@@ -29,13 +29,15 @@ function escapeHtml(value) {
   return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/* Substitutes every known placeholder. A value-less token goes away with the <span> that carried
-   it, so no empty chip is left in the row. */
+/* Substitutes every known placeholder. A value-less token takes its row with it: a fact div first
+   (an orphan "SHA-256 of the installer" label above nothing is worse than the row's absence), then
+   any plain span that carried the token, then the bare token itself. */
 export function inject(html, info) {
   for (const key of KEYS) {
     const token = `{{${key}}}`;
     const value = info && info[key];
     if (value) { html = html.split(token).join(escapeHtml(value)); continue; }
+    html = html.replace(new RegExp(`[ \\t]*<div class="fact[^"]*"[^>]*>(?:(?!</div>)[\\s\\S])*?${token}(?:(?!</div>)[\\s\\S])*?</div>\\n?`, 'g'), '');
     html = html.replace(new RegExp(`<span[^>]*>(?:(?!</span>)[\\s\\S])*?${token}(?:(?!</span>)[\\s\\S])*?</span>`, 'g'), '');
     html = html.split(token).join(FALLBACK[key] || '');
   }
@@ -49,12 +51,15 @@ export function formatSize(bytes) {
 }
 
 /* Newest published release, and its Windows installer asset. Exported for a fixture test. */
+const VERSION = /^\d+\.\d+\.\d+(?:[-+].*)?$/;   // the shape desktop/update.js parse() accepts
 export function pickRelease(releases) {
   let best = null;
   for (const rel of releases || []) {
     if (!rel || rel.draft) continue;
     const tag = String(rel.tag_name || '').replace(/^v/, '');
-    if (!tag) continue;
+    /* A tag that never parses (a "nightly" moving tag, say) must not enter the race: isNewer is
+       false against it, so whichever got in first would hold the site still forever. */
+    if (!VERSION.test(tag)) continue;
     if (!best || isNewer(tag, best.tag)) best = { tag, htmlUrl: rel.html_url || '', published: rel.published_at || '' };
   }
   if (!best) return null;
@@ -68,6 +73,7 @@ export function pickRelease(releases) {
     size: setup ? formatSize(setup.size) : '',
     date: (best.published || '').slice(0, 10),
     checksumAsset: checksum ? checksum.browser_download_url : '',
+    setupName: setup ? setup.name : '',
   };
 }
 
@@ -97,7 +103,8 @@ export async function fromGithub(repo, token) {
   if (picked.checksumAsset) {
     try {
       const res = await fetch(picked.checksumAsset, { headers: { 'user-agent': 'sutdio-site' } });
-      if (res.ok) sha = parseChecksum(await res.text(), '');
+      /* The name is the match key: a txt listing several builds must give the installer's own hash. */
+      if (res.ok) sha = parseChecksum(await res.text(), picked.setupName);
     } catch { /* no checksum line is better than a wrong one */ }
   }
   return {

@@ -31,8 +31,12 @@ jobs:
           node-version: 22
       - name: Check the pages
         run: node site/scripts/check-site.mjs
+      - name: Test the release injection
+        run: node --test site/scripts/*.test.mjs
       - name: Build the artifact
         run: node site/scripts/build-site.mjs
+      - name: A copy build keeps the placeholders for the inject step
+        run: grep -q "{{TAG}}" site/dist/index.html
       - name: Injection leaves no placeholder behind
         run: |
           node site/scripts/inject-release.mjs --dir site/dist --json tests/fixtures/release.json
