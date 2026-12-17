@@ -67,7 +67,7 @@
     });
   }
 
-  /* One gesture for the whole page: a 14px rise, once, staggered by the element's --i. */
+  /* One gesture for the whole page: a short rise out of soft focus, once, staggered by the element's --i. */
   var items = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (still || !('IntersectionObserver' in window)) {
