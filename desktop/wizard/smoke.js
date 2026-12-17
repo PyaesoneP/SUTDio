@@ -12,14 +12,16 @@ const STEPS = 4;
 const TIMEOUT_MS = 15 * 60 * 1000; // the first load reads ~30 GB from disk; slow drives take minutes
 const PROMPT = "A white ceramic mug on a wooden desk by a window, soft morning light.";
 
-// The model, text encoder and VAE file names of a set, by ComfyUI subfolder.
-function setRoles(id, manifest = MANIFEST) {
+// The model, text encoder and VAE file names of a set, by ComfyUI subfolder. A file the
+// student already had keeps its own name (files[name].as), which is what ComfyUI lists.
+function setRoles(id, manifest = MANIFEST, files = {}) {
   const roles = {};
   for (const name of manifest.models[id].files) {
     const sub = manifest.files[name].subfolder;
-    if (sub === "diffusion_models") roles.unet = name;
-    else if (sub === "text_encoders") roles.te = name;
-    else if (sub === "vae") roles.vae = name;
+    const as = (files[name] && files[name].as) || name;
+    if (sub === "diffusion_models") roles.unet = as;
+    else if (sub === "text_encoders") roles.te = as;
+    else if (sub === "vae") roles.vae = as;
   }
   return roles;
 }
@@ -64,10 +66,10 @@ function rejection(body) {
   return { message: firstSentence((err && err.message) || detail[0]), detail: [err && err.message, ...detail].filter(Boolean).join("\n") };
 }
 
-async function run({ model, port = COMFY_PORT, fetchImpl = fetch, signal, timeoutMs = TIMEOUT_MS,
+async function run({ model, files = {}, port = COMFY_PORT, fetchImpl = fetch, signal, timeoutMs = TIMEOUT_MS,
                      pollMs = 1500, manifest = MANIFEST } = {}) {
   const base = `http://127.0.0.1:${port}`;
-  const graph = buildGraph(setRoles(model, manifest), Math.floor(Math.random() * 2 ** 31));
+  const graph = buildGraph(setRoles(model, manifest, files), Math.floor(Math.random() * 2 ** 31));
   let res;
   try {
     res = await fetchImpl(`${base}/prompt`, { method: "POST", headers: { "content-type": "application/json" },

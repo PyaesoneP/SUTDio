@@ -20,6 +20,13 @@ test("every model set has a model, text encoder and VAE for the graph", () => {
   }
 });
 
+test("a renamed file the student already had is queued under its own name", () => {
+  const files = { "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors": { status: "done", path: "C:/m/te.safetensors", as: "te.safetensors" } };
+  const r = S.setRoles("h3-int8-nvfp4", undefined, files);
+  assert.equal(r.te, "te.safetensors");
+  assert.equal(r.unet, "minimax_h3_image_pruned_int8_convrot.safetensors");
+});
+
 test("the graph uses the same node types as the app's official image path", () => {
   const app = fs.readFileSync(path.join(HERE, "..", "..", "static", "app.js"), "utf8");
   const fn = app.slice(app.indexOf("function buildOfficialImage"), app.indexOf("function buildVideo"));
