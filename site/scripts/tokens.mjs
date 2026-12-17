@@ -67,6 +67,7 @@ export const CONTRAST = [
   ['--dim', '--bg'], ['--dim', '--surface'], ['--dim', '--paper'],
   ['--link', '--bg'], ['--link', '--surface'], ['--link', '--paper'],
   ['--accent-ink', '--btn'], ['--accent-ink', '--btn-hi'],
+  ['--night-ink', '--night'], ['--night-dim', '--night'], ['--night-link', '--night'],
 ];
 export const AA = 4.5;
 
