@@ -13,9 +13,11 @@ const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", 
 const fixture = (name) => fs.readFileSync(path.join(FIX, name), "utf8");
 const GIB = 1024 ** 3;
 
-test("nvidia-smi: name and VRAM in MiB, CRLF tolerated", () => {
+test("nvidia-smi: name, VRAM in MiB and driver, CRLF tolerated", () => {
   assert.deepEqual(D.parseNvidiaSmi(fixture("nvidia-smi-laptop.txt")),
-                   [{ name: "NVIDIA GeForce RTX 5070 Ti Laptop GPU", vramMb: 12227, vendor: "nvidia" }]);
+                   [{ name: "NVIDIA GeForce RTX 5070 Ti Laptop GPU", vramMb: 12227, vendor: "nvidia", driver: "610.88" }]);
+  assert.deepEqual(D.parseNvidiaSmi("NVIDIA RTX A4000, 16376"),
+                   [{ name: "NVIDIA RTX A4000", vramMb: 16376, vendor: "nvidia" }]);
   assert.deepEqual(D.parseNvidiaSmi(""), []);
   assert.deepEqual(D.parseNvidiaSmi("'nvidia-smi' is not recognized"), []);
 });
@@ -74,6 +76,7 @@ test("detect: nvidia-smi first, no fallback probe when it answers", async () => 
   const hw = await D.detect({ platform: "win32", exec, totalmem: () => 33778274304, target: "x", free: () => 400 * GIB });
   assert.deepEqual(calls, ["nvidia-smi"]);
   assert.equal(hw.tier, "vram8-ram32");
+  assert.equal(hw.driver, "610.88");
   assert.equal(D.summary(hw), "NVIDIA GeForce RTX 5070 Ti Laptop GPU, 12 GB VRAM, 31 GB RAM, 400 GB free");
 });
 

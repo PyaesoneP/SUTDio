@@ -36,11 +36,15 @@ function tierFor({ vramMb, ramBytes, cuda }) {
 }
 
 // ---------------------------------------------------------------- parsers (tested)
-// nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits
+// nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader,nounits
+// The driver version decides the PyTorch CUDA build (runtime.js).
 function parseNvidiaSmi(text) {
   return String(text || "").split(/\r?\n/).map((line) => {
-    const m = /^(.+?),\s*(\d+)\s*$/.exec(line.trim());
-    return m ? { name: m[1].trim(), vramMb: Number(m[2]), vendor: "nvidia" } : null;
+    const m = /^(.+?),\s*(\d+)\s*(?:,\s*([\d.]+))?\s*$/.exec(line.trim());
+    if (!m) return null;
+    const gpu = { name: m[1].trim(), vramMb: Number(m[2]), vendor: "nvidia" };
+    if (m[3]) gpu.driver = m[3];
+    return gpu;
   }).filter(Boolean);
 }
 
@@ -130,7 +134,7 @@ function freeBytes(target) {
 async function detect({ target, platform = process.platform, exec = run,
                         totalmem = os.totalmem, free = freeBytes } = {}) {
   const ramBytes = totalmem();
-  let gpus = parseNvidiaSmi(await exec("nvidia-smi", ["--query-gpu=name,memory.total",
+  let gpus = parseNvidiaSmi(await exec("nvidia-smi", ["--query-gpu=name,memory.total,driver_version",
                                                       "--format=csv,noheader,nounits"]));
   const cuda = gpus.length > 0; // nvidia-smi answering means a working driver
   if (!gpus.length && platform === "win32") {
@@ -149,6 +153,7 @@ async function detect({ target, platform = process.platform, exec = run,
     vramAtLeast: Boolean(gpu && gpu.vramAtLeast),
     unified: Boolean(gpu && gpu.unified),
     cuda,
+    driver: (gpu && gpu.driver) || null,
     ramBytes,
     freeBytes: target ? free(target) : null,
   };
