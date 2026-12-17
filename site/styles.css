@@ -632,6 +632,37 @@ strong { font-weight: 600; }
 .v-btn:hover { background: rgba(255, 255, 255, .18); }
 .v-btn svg { width: 18px; height: 18px; }
 
+/* ---------- coursework: one annotated run record ---------- */
+.rec-split { display: grid; gap: clamp(36px, 5vw, 64px); align-items: center; }
+@media (min-width: 980px) { .rec-split { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); } }
+.rec-copy .kicker + h2 { margin-top: 18px; }
+.rec { margin: 0; }
+/* The record sits on the night palette in both themes: it is a file, and files look like files. */
+.rec-card {
+  --ink: var(--night-ink); --dim: var(--night-dim);
+  border-radius: var(--r-stage); overflow: hidden; background: var(--night); color: var(--ink);
+  box-shadow: var(--shadow-stage); border: 1px solid rgba(255, 255, 255, .08);
+}
+.rec-bar {
+  display: flex; justify-content: space-between; gap: 12px; padding: 13px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, .08); color: var(--dim); font: 400 12px/1.4 var(--mono);
+}
+@media (max-width: 520px) { .rec-line { display: none; } }
+.rec-body { padding: 12px 0 16px; font: 400 13px/1.55 var(--mono); }
+.rec-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 2px 14px; padding: 6px 20px; }
+@media (min-width: 640px) { .rec-row { grid-template-columns: 118px minmax(0, 1fr) auto; } }
+.rec-k { color: var(--dim); }
+.rec-v { overflow-wrap: anywhere; color: color-mix(in srgb, var(--ink) 78%, transparent); }
+/* The four answers a declaration wants are lit; the rest of the line stays quiet. */
+.rec-key { background: rgba(10, 132, 255, .1); box-shadow: inset 2px 0 0 #0A84FF; }
+.rec-key .rec-v { color: var(--ink); }
+.rec-tag {
+  grid-column: 2; justify-self: start; align-self: start; padding: 1px 9px; border-radius: var(--r-pill);
+  background: rgba(10, 132, 255, .22); color: #CFE6FF; font: 600 11px/1.6 var(--font); white-space: nowrap;
+}
+@media (min-width: 640px) { .rec-tag { grid-column: 3; } }
+.rec figcaption { margin-top: 18px; }
+
 /* ---------- prose blocks and tables ---------- */
 .prose { max-width: 68ch; }
 .prose h3 { margin: 34px 0 10px; }

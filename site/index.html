@@ -451,6 +451,38 @@
     </div>
   </section>
 
+  <section class="section wrap" id="coursework">
+    <div class="rec-split">
+      <header class="rec-copy reveal">
+        <span class="kicker">For coursework</span>
+        <h2>Declare it in <em>one line</em>.</h2>
+        <p class="sub">An AI-use declaration usually asks four things: which tool, what you asked it, what went in, and
+          what came out. SUTDio writes all four to a file on your own machine, one line per run. Find the line for
+          the image you submit and attach it.</p>
+        <p class="sub">The line also stores the full graph sent to ComfyUI (left out here), so anyone can repeat the
+          run exactly. <a href="https://github.com/PyaesoneP/SUTDio/blob/main/docs/runs-log.md">Every field, explained</a>.</p>
+      </header>
+      <figure class="rec reveal" style="--i:1">
+        <div class="rec-card">
+          <div class="rec-bar"><span class="rec-file">%APPDATA%\SUTDio\runs.jsonl</span><span class="rec-line">one line, unwrapped</span></div>
+          <div class="rec-body">
+            <div class="rec-row"><span class="rec-k">logged</span><span class="rec-v">"2026-11-22 18:56:19"</span></div>
+            <div class="rec-row"><span class="rec-k">mode</span><span class="rec-v">"i2i"</span></div>
+            <div class="rec-row rec-key"><span class="rec-k">model</span><span class="rec-v">"minimax_h3_image_pruned_int8_convrot.safetensors"</span><span class="rec-tag">Which tool</span></div>
+            <div class="rec-row rec-key"><span class="rec-k">prompt</span><span class="rec-v">"The woman at the pottery wheel in &lt;Picture 1&gt; is &lt;Subject 1&gt;. The target image shows the same woman standing beside the pottery wheel&#8230;"</span><span class="rec-tag">What you asked</span></div>
+            <div class="rec-row"><span class="rec-k">prompt_source</span><span class="rec-v">"builder"</span></div>
+            <div class="rec-row rec-key"><span class="rec-k">inputs</span><span class="rec-v">["i2i:h3studio/img_00015_.png [output]"]</span><span class="rec-tag">What went in</span></div>
+            <div class="rec-row rec-key"><span class="rec-k">outputs</span><span class="rec-v">["h3studio/img_00016_.png"]</span><span class="rec-tag">What came out</span></div>
+            <div class="rec-row"><span class="rec-k">settings</span><span class="rec-v">"736&times;736 &middot; 6 steps &middot; euler/simple"</span></div>
+            <div class="rec-row"><span class="rec-k">seed</span><span class="rec-v">42</span></div>
+            <div class="rec-row"><span class="rec-k">seconds</span><span class="rec-v">"26.1"</span></div>
+          </div>
+        </div>
+        <figcaption class="meta">The real record for the potter edit in the <a href="#gallery">gallery</a>, prompt shortened.</figcaption>
+      </figure>
+    </div>
+  </section>
+
   <section class="section wrap" id="faq">
     <header class="sec-head reveal">
       <span class="kicker">Questions</span>
@@ -498,7 +530,8 @@
         <summary>Can I use this in coursework?</summary>
         <div class="a">
           <p>Yes. SUTDio is Apache-2.0, free for any use. The run log exists so you can declare exactly which model
-            and settings produced a given image, which is usually what a submission asks for.</p>
+            and settings produced a given image, which is usually what a submission asks for.
+            <a href="#coursework">See what one record looks like</a>.</p>
         </div>
       </details>
       <details>
