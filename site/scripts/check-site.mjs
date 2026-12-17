@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gutterViolations, wrapClasses } from './gutter.mjs';
 import { BASE_ONLY, BLOCKS, CONTRAST, AA, SHARED, appFontStack, blockTokens, contrast, decl, read } from './tokens.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -175,6 +176,9 @@ for (const f of ['instrument-serif-regular.woff2', 'instrument-serif-italic.woff
 }
 if (!siteCss.includes('@font-face')) fail('styles.css', 'no @font-face block, the display font is not wired up');
 if (!decl(siteCss, '--font-display')) fail('styles.css', '--font-display is missing, headings fall back to the system sans');
+
+/* The gutter contract: see gutter.mjs. */
+for (const v of gutterViolations(siteCss, wrapClasses(bodies.values()))) fail('styles.css', v);
 
 /* Text has to be readable in both palettes. */
 for (const block of [BLOCKS[0], BLOCKS[2]]) {

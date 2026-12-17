@@ -317,7 +317,9 @@ strong { font-weight: 600; }
 }
 
 /* ---------- hero ---------- */
-.hero { padding: clamp(46px, 6vw, 86px) 0 0; }
+/* padding-top only, never the padding shorthand: this element is also .wrap, and a shorthand
+   declared later would zero the gutter and press the hero against the screen on phones. */
+.hero { padding-top: clamp(46px, 6vw, 86px); }
 .hero-grid { display: grid; gap: clamp(38px, 5vw, 66px); align-items: center; }
 @media (min-width: 980px) { .hero-grid { grid-template-columns: 1.04fr 1fr; } }
 .hero .kicker { margin-top: 8px; }
