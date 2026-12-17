@@ -446,6 +446,16 @@ strong { font-weight: 600; }
 }
 .shot img { width: 100%; }
 
+/* ---------- builder clip ---------- */
+.clip-split { display: grid; gap: clamp(40px, 5vw, 72px); align-items: center; }
+@media (min-width: 980px) { .clip-split { grid-template-columns: minmax(0, .9fr) minmax(0, 1.25fr); } }
+.clip-copy .kicker + h2 { margin-top: 18px; }
+.clip-copy .sub { margin-bottom: 28px; }
+.clip { margin: 0; }
+.clip .shot { border-radius: var(--r-stage); box-shadow: var(--shadow-stage); }
+.clip video { display: block; width: 100%; height: auto; background: var(--surface); }
+.clip figcaption { margin-top: 18px; }
+
 /* ---------- steps ---------- */
 .steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .steps li {

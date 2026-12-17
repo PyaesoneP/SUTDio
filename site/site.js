@@ -1,7 +1,8 @@
 /* SUTDio site: progressive enhancement only. Every page works with this file absent.
-   Eight jobs, all optional: mark the page for CSS, remember a theme choice, keep the captures on
-   the chosen palette, reveal sections once on first sight, copy the release checksum, open the
-   gallery viewer, answer the hardware checker, and close the phone menu after a tap. */
+   Nine jobs, all optional: mark the page for CSS, remember a theme choice, keep the captures and
+   the builder clip on the chosen palette, play the clip while it is on screen, reveal sections once
+   on first sight, copy the release checksum, open the gallery viewer, answer the hardware checker,
+   and close the phone menu after a tap. */
 (function () {
   'use strict';
 
@@ -39,7 +40,24 @@
     });
   });
 
+  /* The builder clip is recorded in both palettes. Without this file it plays the light take, with
+     controls; here it follows the palette, and plays itself only while on screen and only when the
+     reader has not asked for less motion. */
+  var clip = document.querySelector('.clip-video');
+  function paintClip() {
+    if (!clip) return;
+    var tone = isDark() ? 'dark' : 'light';
+    var want = clip.getAttribute('data-' + tone);
+    if (clip.getAttribute('data-tone') === tone) return;
+    clip.setAttribute('data-tone', tone);
+    clip.poster = clip.getAttribute('data-poster-' + tone);
+    var playing = !clip.paused;
+    clip.src = want;
+    if (playing) clip.play().catch(function () { /* blocked: the poster stays */ });
+  }
+
   function paintShots() {
+    paintClip();
     var set = root.getAttribute('data-theme');
     var override = set === 'light' || set === 'dark';
     shots.forEach(function (s) {
@@ -65,6 +83,17 @@
       root.classList.add('theming');
       setTimeout(function () { root.classList.remove('theming'); }, 220);
     });
+  }
+
+  if (clip && 'IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    clip.removeAttribute('controls');
+    clip.preload = 'auto';
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) clip.play().catch(function () { clip.setAttribute('controls', ''); });
+        else clip.pause();
+      });
+    }, { threshold: 0.35 }).observe(clip);
   }
 
   /* One gesture for the whole page: a short rise out of soft focus, once, staggered by the element's --i. */
