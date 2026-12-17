@@ -73,7 +73,7 @@
     "vram8-ram32": {
       "primary": "h3-w4a8",
       "alternatives": [],
-      "warning": "H3 on 8 to 15 GB VRAM works only with 32 GB of system RAM and heavy offloading. Expect several minutes per image."
+      "warning": "H3 on 8 to 15 GB VRAM works only with 32 GB of system RAM and heavy offloading, so each image takes much longer than on a 16 GB card."
     },
     "vram8": {
       "primary": null,
