@@ -56,6 +56,13 @@ test("allowlist: https on listed hosts only", () => {
   assert.equal(allowed("https://huggingface.co.evil.example/a"), false);
   assert.equal(allowed("https://user:pw@huggingface.co/a"), false);
   assert.equal(allowed("not a url"), false);
+  assert.equal(allowed("https://huggingface.co:8443/a"), false);
+  // Hugging Face's regional CDN hosts, as its redirects really answer
+  assert.equal(allowed("https://us.aws.cdn.hf.co/xet-bridge-us/abc"), true);
+  assert.equal(allowed("https://cas-bridge.xethub.hf.co/abc"), true);
+  assert.equal(allowed("https://cdn-lfs-us-1.huggingface.co/abc"), true);
+  assert.equal(allowed("https://evilhf.co/abc"), false);           // a suffix match needs the dot
+  assert.equal(allowed("https://hf.co.evil.example/abc"), false);
   assert.ok(ALLOWED.every((h) => h === h.toLowerCase()));
 });
 

@@ -20,9 +20,12 @@ const ALLOWED = [
   "pypi.org", "files.pythonhosted.org",      // PyPI
   "download.pytorch.org",                    // the official PyTorch wheel index
   "huggingface.co",                          // official model repos (models.json names each one)
-  "cdn-lfs.huggingface.co", "cdn-lfs-us-1.huggingface.co", "cdn-lfs-eu-1.huggingface.co",
-  "cas-bridge.xethub.hf.co",                 // Hugging Face's own LFS and Xet storage
 ];
+// Hugging Face serves file bytes from regional CDN hosts that change over time (seen:
+// us.aws.cdn.hf.co, cas-bridge.xethub.hf.co, cdn-lfs-us-1.huggingface.co). Both domains
+// belong to Hugging Face, so any subdomain of them counts as the owner's own storage.
+// Which repository a file comes from is pinned by the first URL, which must be exact.
+const ALLOWED_SUFFIXES = [".hf.co", ".huggingface.co"];
 const MAX_REDIRECTS = 8;
 
 class DownloadError extends Error {
@@ -32,14 +35,16 @@ class DownloadError extends Error {
   }
 }
 
-function allowed(url, hosts = ALLOWED) {
+function allowed(url, hosts = ALLOWED, suffixes = ALLOWED_SUFFIXES) {
   let u;
   try {
     u = new URL(url);
   } catch {
     return false;
   }
-  return u.protocol === "https:" && hosts.includes(u.hostname.toLowerCase()) && !u.username && !u.password;
+  if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return false;
+  const host = u.hostname.toLowerCase();
+  return hosts.includes(host) || suffixes.some((s) => host.endsWith(s));
 }
 
 function assertAllowed(url, hosts) {
@@ -148,4 +153,4 @@ async function download({ url, dest, sha256, size, signal, onProgress,
   return { path: dest, bytes: fs.statSync(dest).size, resumed };
 }
 
-module.exports = { ALLOWED, allowed, download, hashFile, DownloadError };
+module.exports = { ALLOWED, ALLOWED_SUFFIXES, allowed, download, hashFile, DownloadError };
