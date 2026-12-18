@@ -153,12 +153,13 @@ def test_spawn_flags_posix(monkeypatch):
     assert server.spawn_flags() == {"start_new_session": True}
 
 
-def test_spawn_flags_windows_detaches(monkeypatch):
-    # the constants only exist on Windows; the values match the real API constants
+def test_spawn_flags_windows_detaches_without_a_window(monkeypatch):
+    # the constants only exist on Windows; the values match the real API constants. Not
+    # DETACHED_PROCESS (8): through a venv's launcher python.exe it opens a visible console.
     monkeypatch.setattr(server.subprocess, "CREATE_NEW_PROCESS_GROUP", 512, raising=False)
-    monkeypatch.setattr(server.subprocess, "DETACHED_PROCESS", 8, raising=False)
+    monkeypatch.setattr(server.subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
     monkeypatch.setattr(server, "ON_WINDOWS", True)
-    assert server.spawn_flags() == {"creationflags": 512 | 8}
+    assert server.spawn_flags() == {"creationflags": 512 | 0x08000000}
 
 
 class FakeSock:
