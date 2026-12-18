@@ -1301,6 +1301,10 @@ function updateBulk() {
   $('#gallery').classList.toggle('selecting', S.sel.size > 0);
   $('#bulkN').textContent = S.sel.size;
 }
+// Thumbnails come from ComfyUI; while it is offline they fail, and the tile stays plain.
+document.addEventListener('error', e => {
+  if (e.target instanceof HTMLImageElement && e.target.closest('.card .thumb')) e.target.classList.add('broken');
+}, true);
 function renderGallery() {
   const host = $('#gallery'); host.innerHTML = '';
   const total = { all: S.runs.length, images: 0, videos: 0, failed: 0 };
@@ -1310,13 +1314,17 @@ function renderGallery() {
     if (r.status === 'error') total.failed++;
   }
   for (const k of Object.keys(total)) { const el = document.getElementById('fc-' + k); if (el) el.textContent = total[k]; }
-  const shown = S.runs.filter(runMatches).slice(0, 60);
+  const matching = S.runs.filter(runMatches);
+  const shown = matching.slice(0, 60);
+  $('#libCount').textContent = matching.length ? `${matching.length} ${matching.length === 1 ? 'result' : 'results'}` : '';
   const prevShown = new Set(S.gShown.map(r => r.id));   // entrance plays only for newcomers
   S.gShown = shown;
   if (!shown.length) {
     const box = document.createElement('div'); box.className = 'gempty';
-    if (!S.runs.length) box.innerHTML = `${icon('inbox', 'i')}<span>Results appear here. <kbd>${KEY_MOD}</kbd><kbd>↵</kbd> generates.</span>`;
-    else box.innerHTML = `${icon('inbox', 'i')}<span>Nothing matches filter “${esc(S.gFilter)}”${S.gQ ? ` or search “${esc(S.gQ)}”` : ''}.</span><br>
+    if (!S.runs.length) box.innerHTML = `<div class="ge-mark">${icon('wand', 'i')}</div><h3>Start with a <em>sentence</em></h3>
+      <p>Describe a picture in the field below, then press <kbd>${KEY_MOD}</kbd> <kbd>↵</kbd>.<br>Every result lands here with the settings that made it.</p>`;
+    else box.innerHTML = `<div class="ge-mark">${icon('search', 'i')}</div><h3>No matches</h3>
+      <p>Nothing matches filter “${esc(S.gFilter)}”${S.gQ ? ` or search “${esc(S.gQ)}”` : ''}.</p>
       <button type="button" id="gClearFilter">Clear filters</button>`;
     host.append(box);
     $('#gClearFilter')?.addEventListener('click', () => {
