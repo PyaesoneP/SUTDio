@@ -290,10 +290,6 @@ html[data-theme="light"] .brand .lockup-light { display: block; }
 html[data-theme="light"] .brand .lockup-dark { display: none; }
 html[data-theme="dark"] .brand .lockup-light { display: none; }
 html[data-theme="dark"] .brand .lockup-dark { display: block; }
-.brand small {
-  font-size: 11px; color: var(--dim); white-space: nowrap; letter-spacing: .01em;
-  padding-left: 10px; border-left: 1px solid var(--hairline); line-height: 16px;
-}
 .gsearch {
   display: flex; align-items: center; gap: 6px; flex: 0 1 220px; min-width: 110px;
   border: 1px solid transparent; border-radius: var(--r-m); background: var(--track);
@@ -1029,7 +1025,6 @@ html { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transpar
 
 
 /* ---------- narrow windows: side panes become overlays ---------- */
-@media (max-width: 1240px) { .brand small { display: none; } }
 @media (max-width: 1180px) { #vram { display: none; } }
 @media (max-width: 1100px) {
   .app, body.insp-closed .app { grid-template-columns: var(--sb-w) minmax(0, 1fr) 0; }
