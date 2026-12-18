@@ -177,6 +177,13 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None):
     async def index(_):
         return web.FileResponse(HERE / "static/index.html")
 
+    async def revalidate(request, response):
+        # Without a Cache-Control header Chromium guesses a lifetime from Last-Modified and keeps
+        # serving its stored app.js and style.css, so an updated app shows the old UI. no-cache
+        # still stores them but asks first; an unchanged file costs one 304 on localhost.
+        if request.path == "/" or request.path.startswith(("/static/", "/docs/")):
+            response.headers["Cache-Control"] = "no-cache"
+
     async def ws_proxy(request):
         client = web.WebSocketResponse(max_msg_size=0)
         await client.prepare(request)
@@ -254,6 +261,7 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None):
         return web.json_response({"ok": True, "stopped": stopped})
 
     app.on_startup.append(startup)
+    app.on_response_prepare.append(revalidate)
     if ui_url:  # desktop entry point: show the UI without the student typing a URL
         app.on_startup.append(open_ui)
     app.on_cleanup.append(cleanup)

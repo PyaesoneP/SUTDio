@@ -23,7 +23,7 @@ Thin reverse proxy + small API. Binds `127.0.0.1` only.
 | Route | Handler | Notes |
 |---|---|---|
 | `GET /` | `index.html` | the single page |
-| `/static/*` | static files | cached by the browser-safe default; `docs/` is served from the same checkout |
+| `/static/*` | static files | sent with `Cache-Control: no-cache` (as are `/` and `/docs/*`), so the browser revalidates by ETag and an updated UI is never shown from a stale cache; `docs/` is served from the same checkout |
 | `/docs/*` | static files | the vendored prompt guides (and any other docs) shown by the builder's Guide button |
 | `GET /comfy/ws` | websocket proxy | forwards `/ws?clientId=…` with the query string preserved; binary frames (type 1 PNG, type 2 JPEG) stream straight through and drive the live preview |
 | `* /comfy/{tail}` | HTTP proxy | any method and body, streamed in chunks; drops browser-only headers (Host, Origin, Referer, Content-Length, Accept-Encoding…); preserves only Content-Type/Disposition/Cache-Control on the way back; 502 when ComfyUI is down; 499 when the browser goes away mid-stream |

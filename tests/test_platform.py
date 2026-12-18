@@ -3,6 +3,7 @@
 The OS branches are driven by monkeypatching server.ON_WINDOWS, so every test runs on either CI
 runner regardless of the host OS.
 """
+import asyncio
 import pathlib
 import sys
 
@@ -252,3 +253,24 @@ def test_port_state_busy_listener_resets(monkeypatch):
 def test_port_state_busy_non_http_chatter(monkeypatch):
     patch_connect(monkeypatch, sock=FakeSock([b"HELLO NOT HTTP\r\n"]))
     assert server.port_state(8190) == "busy"
+
+
+def test_ui_files_revalidate_but_proxy_headers_pass_through(tmp_path):
+    # the UI must never come from a stale browser cache after an update; ComfyUI's own
+    # responses keep whatever caching ComfyUI chose
+    from aiohttp.test_utils import TestClient, TestServer
+
+    async def check():
+        app = server.make_app("http://127.0.0.1:9", str(tmp_path), tmp_path / "runs.jsonl")
+        async with TestClient(TestServer(app)) as client:
+            for path in ("/", "/static/style.css", "/docs/usage.md"):
+                r = await client.get(path)
+                assert r.status == 200, path
+                assert r.headers.get("Cache-Control") == "no-cache", path
+                tag = r.headers["ETag"]
+                again = await client.get(path, headers={"If-None-Match": tag})
+                assert again.status == 304, path
+            r = await client.post("/api/log", json={})
+            assert "Cache-Control" not in r.headers
+
+    asyncio.run(check())
