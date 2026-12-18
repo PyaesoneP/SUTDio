@@ -1301,6 +1301,10 @@ function updateBulk() {
   $('#gallery').classList.toggle('selecting', S.sel.size > 0);
   $('#bulkN').textContent = S.sel.size;
 }
+// Thumbnails come from ComfyUI; while it is offline they fail, and the tile stays plain.
+document.addEventListener('error', e => {
+  if (e.target instanceof HTMLImageElement && e.target.closest('.card .thumb')) e.target.classList.add('broken');
+}, true);
 function renderGallery() {
   const host = $('#gallery'); host.innerHTML = '';
   const total = { all: S.runs.length, images: 0, videos: 0, failed: 0 };
@@ -1310,7 +1314,9 @@ function renderGallery() {
     if (r.status === 'error') total.failed++;
   }
   for (const k of Object.keys(total)) { const el = document.getElementById('fc-' + k); if (el) el.textContent = total[k]; }
-  const shown = S.runs.filter(runMatches).slice(0, 60);
+  const matching = S.runs.filter(runMatches);
+  const shown = matching.slice(0, 60);
+  $('#libCount').textContent = matching.length ? `${matching.length} ${matching.length === 1 ? 'result' : 'results'}` : '';
   const prevShown = new Set(S.gShown.map(r => r.id));   // entrance plays only for newcomers
   S.gShown = shown;
   if (!shown.length) {
