@@ -121,3 +121,14 @@ test("findExisting finds the old default and the portable build, read only", () 
   assert.deepEqual(found.map((f) => f.kind), ["repo", "portable"]);
   assert.deepEqual(C.findExisting("/home/s", "linux", () => false), []);
 });
+
+test("requirements are installed with the torch build pinned by its tag", async () => {
+  if (process.platform === "darwin") return; // the PyPI build there carries no tag
+  const p = R.paths(tmp());
+  const calls = [];
+  const ctx = { p, hw: { cuda: true, driver: "610.88" }, run: async (cmd, args) => { calls.push(args); return ""; } };
+  await C.steps.requirements(ctx);
+  const args = calls[0];
+  const constraints = fs.readFileSync(args[args.indexOf("--constraint") + 1], "utf8");
+  for (const pkg of R.PINS.torch.packages) assert.ok(constraints.includes(`${pkg}+cu130`), constraints);
+});

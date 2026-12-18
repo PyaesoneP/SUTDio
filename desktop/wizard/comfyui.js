@@ -8,7 +8,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { download } = require("./download");
-const { PINS, uvEnv, tarCmd } = require("./runtime");
+const { PINS, uvEnv, tarCmd, torchBuild, torchSpecs } = require("./runtime");
 
 const COMFY_PORT = 8188;
 const READY_MS = 180000; // the first start compiles and caches a lot; later starts are quick
@@ -55,17 +55,18 @@ async function installArchive(ctx, { repo, commit, sha256, dest, keep = [] }) {
 }
 
 // Version pins for packages ComfyUI lists unpinned, so its requirements never swap the
-// PyTorch build the runtime step chose.
-function constraintsFile(p) {
+// PyTorch build the runtime step chose. The pins carry the build tag (+cu130): a bare
+// torch==2.14.1 would also accept PyPI's CPU-only Windows wheel.
+function constraintsFile(p, hw) {
   const file = path.join(p.cache, "constraints.txt");
   fs.mkdirSync(p.cache, { recursive: true });
-  fs.writeFileSync(file, PINS.torch.packages.join("\n") + "\n");
+  fs.writeFileSync(file, torchSpecs(torchBuild(hw)).join("\n") + "\n");
   return file;
 }
 
 async function pipInstallRequirements(ctx, reqFile) {
   await ctx.run(ctx.p.uv, ["pip", "install", "--python", ctx.p.python,
-                           "-r", reqFile, "--constraint", constraintsFile(ctx.p)],
+                           "-r", reqFile, "--constraint", constraintsFile(ctx.p, ctx.hw)],
                 { env: uvEnv(ctx.p), signal: ctx.signal, onLine: ctx.onLine });
 }
 
