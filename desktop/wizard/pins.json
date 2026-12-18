@@ -1,0 +1,61 @@
+{
+  "uv": {
+    "version": "0.13.17",
+    "assets": {
+      "win32-x64": {
+        "file": "uv-x86_64-pc-windows-msvc.zip",
+        "sha256": "36f0b1614657755db8782842a627bc56f293a6275cfc5d14fa2d62b215646a55"
+      },
+      "win32-arm64": {
+        "file": "uv-aarch64-pc-windows-msvc.zip",
+        "sha256": "7f95115162af9e345304e9b4e3c7a24e0d0e1601220103b4fbffb7c1dd6adfe9"
+      },
+      "darwin-arm64": {
+        "file": "uv-aarch64-apple-darwin.tar.gz",
+        "sha256": "12d7e5283a4107716389940d8b7b9eff3e5e8152edf3cf51b26d3a7b6736b4ab"
+      },
+      "darwin-x64": {
+        "file": "uv-x86_64-apple-darwin.tar.gz",
+        "sha256": "eb37547e938896bcaa35fb0d7e52b41cb5f62cf4e41f5ea5cc676216e8ef25ff"
+      },
+      "linux-x64": {
+        "file": "uv-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "aed32e5d7f83da8d91dc5cd266791282eb2c4d0393ae825d26786d1cf72ac55c"
+      },
+      "linux-arm64": {
+        "file": "uv-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "2eefc2d3869caf3d37b709ac7c06b5edf41fedae286a0c0d98f62ee20f8980b4"
+      }
+    }
+  },
+  "python": "3.12",
+  "pypi": "https://pypi.org/simple",
+  "torch": {
+    "packages": [
+      "torch==2.14.1",
+      "torchvision==0.29.1"
+    ],
+    "cuda": {
+      "index": "https://download.pytorch.org/whl/cu130",
+      "minDriver": "580",
+      "local": "cu130"
+    },
+    "cpu": {
+      "index": "https://download.pytorch.org/whl/cpu",
+      "local": "cpu"
+    }
+  },
+  "comfyui": {
+    "tag": "v0.49.0",
+    "commit": "81ede5430d11d1b4020e8bf0d84fbf990896696e",
+    "sha256": "0ac4575f58f26ae2243329e38cc03bb96fbbbe27e3ad7c8e51a5ba2ead459aba"
+  },
+  "nodes": [
+    {
+      "name": "ComfyUI-GGUF",
+      "repo": "city96/ComfyUI-GGUF",
+      "commit": "6ea2651e7df66d7585f6ffee804b20e92fb38b8a",
+      "sha256": "688126d5c2b8c4ff061f56b23c3c6791ac01dc366e98d41ef1aaef374c36f283"
+    }
+  ]
+}

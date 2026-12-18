@@ -93,9 +93,12 @@ def terminate_pid(pid):
 def comfy_launch(comfy_dir, port):
     """(cmd, cwd) for the Start button; raises LookupError if nothing looks like ComfyUI.
     Windows prefers launch.bat, then the ComfyUI_windows_portable layout (python_embeded +
-    ComfyUI/main.py), then the repo venv. POSIX keeps launch.sh, then the repo venv."""
+    ComfyUI/main.py), then the desktop setup wizard's layout (venv + ComfyUI/main.py), then the
+    repo venv. POSIX keeps launch.sh, then the wizard layout, then the repo venv."""
     flags = ["--disable-pinned-memory", "--fp16-intermediates", "--fast-disk", "--port", str(port)]
     repo = comfy_dir / "repo"
+    wizard_py = venv_python(comfy_dir / "venv")
+    wizard_main = comfy_dir / "ComfyUI" / "main.py"
     if ON_WINDOWS:
         bat = comfy_dir / "launch.bat"
         if bat.exists():
@@ -104,6 +107,8 @@ def comfy_launch(comfy_dir, port):
         pmain = comfy_dir / "ComfyUI" / "main.py"
         if embed.exists() and pmain.exists():
             return [str(embed), "-s", "ComfyUI/main.py", *flags], comfy_dir
+        if wizard_py.exists() and wizard_main.exists():
+            return [str(wizard_py), "main.py", *flags], comfy_dir / "ComfyUI"
         py = venv_python(repo / "venv")
         if py.exists():
             return [str(py), "main.py", *flags], repo
@@ -111,6 +116,8 @@ def comfy_launch(comfy_dir, port):
                           f"together with {pmain}, or {py} (ComfyUI repo venv) matched")
     if (comfy_dir / "launch.sh").exists():
         return ["bash", "launch.sh"], comfy_dir
+    if wizard_py.exists() and wizard_main.exists():
+        return [str(wizard_py), "main.py", *flags], comfy_dir / "ComfyUI"
     py = venv_python(repo / "venv")
     if py.exists():
         return [str(py), "main.py", *flags], repo
@@ -119,9 +126,12 @@ def comfy_launch(comfy_dir, port):
 
 def spawn_flags():
     """Detaches ComfyUI from this server's console so it outlives it. start_new_session is POSIX
-    only (Windows silently ignores it), so Windows gets a detached new process group instead."""
+    only (Windows silently ignores it), so Windows gets a new process group with a console of its
+    own that is never shown. DETACHED_PROCESS (no console at all) is not enough: a venv's
+    python.exe is a launcher, and the real python.exe it starts then opens a visible console
+    window for as long as ComfyUI runs. CREATE_NO_WINDOW gives it a hidden console to inherit."""
     if ON_WINDOWS:
-        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS}
+        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
     return {"start_new_session": True}
 
 

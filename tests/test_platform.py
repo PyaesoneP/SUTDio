@@ -129,6 +129,21 @@ def test_comfy_launch_windows_candidate_order(tmp_path, monkeypatch):
     assert cwd == d / "repo" and cmd[1] == "main.py"
 
 
+@pytest.mark.parametrize("on_windows", [True, False])
+def test_comfy_launch_wizard_layout(tmp_path, monkeypatch, on_windows):
+    # the desktop setup wizard installs venv/ and ComfyUI/ side by side under its app folder
+    monkeypatch.setattr(server, "ON_WINDOWS", on_windows)
+    py = tmp_path / "venv" / ("Scripts/python.exe" if on_windows else "bin/python")
+    touch(py)
+    touch(tmp_path / "ComfyUI" / "main.py")
+    cmd, cwd = server.comfy_launch(tmp_path, 8188)
+    assert cmd[0] == str(py) and cmd[1] == "main.py" and cwd == tmp_path / "ComfyUI"
+    assert "--port" in cmd
+    (tmp_path / "ComfyUI" / "main.py").unlink()                   # a venv alone is not ComfyUI
+    with pytest.raises(LookupError):
+        server.comfy_launch(tmp_path, 8188)
+
+
 def test_comfy_launch_windows_requires_a_real_install(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "ON_WINDOWS", True)
     with pytest.raises(LookupError, match="launch.bat"):
@@ -154,12 +169,13 @@ def test_spawn_flags_posix(monkeypatch):
     assert server.spawn_flags() == {"start_new_session": True}
 
 
-def test_spawn_flags_windows_detaches(monkeypatch):
-    # the constants only exist on Windows; the values match the real API constants
+def test_spawn_flags_windows_detaches_without_a_window(monkeypatch):
+    # the constants only exist on Windows; the values match the real API constants. Not
+    # DETACHED_PROCESS (8): through a venv's launcher python.exe it opens a visible console.
     monkeypatch.setattr(server.subprocess, "CREATE_NEW_PROCESS_GROUP", 512, raising=False)
-    monkeypatch.setattr(server.subprocess, "DETACHED_PROCESS", 8, raising=False)
+    monkeypatch.setattr(server.subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
     monkeypatch.setattr(server, "ON_WINDOWS", True)
-    assert server.spawn_flags() == {"creationflags": 512 | 8}
+    assert server.spawn_flags() == {"creationflags": 512 | 0x08000000}
 
 
 class FakeSock:

@@ -1,0 +1,185 @@
+// Model recommendation and download for the setup wizard (docs/wizard-spec.md phase 2,
+// issue #20). models.json pins every file by URL (an official repo at a fixed revision),
+// SHA256, size and ComfyUI subfolder. The tier from detect.js picks a primary set and at
+// most two alternatives. Downloads go through download.js, so the allowlist, resume and
+// checksum rules apply to every byte. Nothing is fetched until the student picks a model.
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const { download, hashFile } = require("./download");
+const MANIFEST = require("./models.json");
+
+const GIB = 1024 ** 3;
+const DISK_MARGIN = 5 * GIB; // room for the .part file's last chunk, outputs and ComfyUI caches
+// ComfyUI reads this file from its own folder at startup and adds the folders it lists to
+// the model search path. SUTDio owns the file; comfyui.js keeps it across a repin.
+const EXTRA_PATHS = "extra_model_paths.yaml";
+
+function setFiles(id, manifest = MANIFEST) {
+  const m = manifest.models[id];
+  if (!m) throw new Error(`Unknown model: ${id}`);
+  return m.files.map((name) => ({ name, ...manifest.files[name] }));
+}
+
+function setBytes(id, manifest = MANIFEST) {
+  return setFiles(id, manifest).reduce((n, f) => n + f.size, 0);
+}
+
+// Is a manifest file usable already? Either the wizard downloaded it into models/, or it
+// was recognized by hash in a folder of the student's (files[name].path) that still exists.
+function present(f, modelsDir, files = {}) {
+  const known = files[f.name];
+  if (known && known.status === "done" && known.path) {
+    return fs.existsSync(known.path) && fs.statSync(known.path).size === f.size;
+  }
+  const dest = path.join(modelsDir, f.subfolder, f.name);
+  return fs.existsSync(dest) && fs.statSync(dest).size === f.size;
+}
+
+// Bytes still to download for a set, counting files already present and partial downloads.
+function remainingBytes(id, modelsDir, manifest = MANIFEST, files = {}) {
+  let left = 0;
+  for (const f of setFiles(id, manifest)) {
+    if (present(f, modelsDir, files)) continue;
+    const part = path.join(modelsDir, f.subfolder, f.name) + ".part";
+    left += f.size - (fs.existsSync(part) ? Math.min(fs.statSync(part).size, f.size) : 0);
+  }
+  return left;
+}
+
+function describe(id, manifest = MANIFEST) {
+  const m = manifest.models[id];
+  return { id, label: m.label, license: m.license, licenseUrl: m.licenseUrl, note: m.note || "",
+           bytes: setBytes(id, manifest), files: m.files.length };
+}
+
+// What the wizard shows for a tier: the primary pick, up to two alternatives, a warning
+// stated before any download, and whether the drive has room for what is left to fetch.
+// `remaining(id)` gives the bytes still missing for a set; when the student already has
+// part of a set the tier allows, the set with the least left to download becomes the
+// primary pick. `primary` is null when no set fits; setup can still finish without one.
+function recommend(tier, { freeBytes = null, manifest = MANIFEST, remaining = null } = {}) {
+  const t = manifest.tiers[tier] || manifest.tiers.low;
+  const left = (id) => (remaining ? remaining(id) : setBytes(id, manifest));
+  const card = (id) => {
+    const d = describe(id, manifest);
+    const r = left(id);
+    return { ...d, remaining: r, have: d.bytes - r, fits: freeBytes == null || freeBytes >= r + DISK_MARGIN };
+  };
+  let ids = [t.primary, ...(t.alternatives || [])].filter(Boolean).map(card);
+  const started = ids.filter((c) => c.have > 0);
+  if (started.length) {
+    const best = started.reduce((a, b) => (b.remaining < a.remaining ? b : a));
+    ids = [best, ...ids.filter((c) => c !== best)];
+  }
+  return {
+    tier,
+    primary: ids[0] || null,
+    alternatives: ids.slice(1, 3),
+    warning: t.warning || null,
+  };
+}
+
+// Download every missing file of a set into <ComfyUI>/models/<subfolder>. Progress is
+// reported for the current file and for the whole set; state.files records each finished
+// file so a resume skips it without hashing it again.
+async function downloadSet(ctx, id, manifest = MANIFEST) {
+  const files = setFiles(id, manifest);
+  const total = files.reduce((n, f) => n + f.size, 0);
+  const modelsDir = path.join(ctx.p.comfy, "models");
+  const known = (ctx.state && ctx.state.files) || {};
+  let before = 0;
+  for (const f of files) {
+    if (!present(f, modelsDir, known)) {
+      const dest = path.join(modelsDir, f.subfolder, f.name);
+      await download({
+        url: f.url, dest, sha256: f.sha256, size: f.size, signal: ctx.signal, fetchImpl: ctx.fetchImpl,
+        onProgress: ({ done }) => ctx.onProgress && ctx.onProgress({ file: f.name, done, size: f.size,
+                                                                   overall: before + done, total }),
+      });
+      if (ctx.state) ctx.state.files[f.name] = { status: "done", bytes: f.size };
+      if (ctx.save) ctx.save();
+    }
+    before += f.size;
+  }
+  return { model: id, bytes: total };
+}
+
+// ComfyUI's extra_model_paths.yaml, listing the folder of every file recognized in the
+// student's own folders, by ComfyUI subfolder. Double-quoted values are read the same by
+// YAML and JSON.stringify, and ComfyUI splits each value on newlines into several folders.
+function extraPathsYaml(files, manifest = MANIFEST) {
+  const dirs = {};
+  for (const [name, entry] of Object.entries(files)) {
+    const f = manifest.files[name];
+    if (!f || !entry || entry.status !== "done" || !entry.path) continue;
+    // normalize first: path.dirname on Linux and macOS does not split on backslashes
+    const dir = path.posix.dirname(entry.path.replaceAll("\\", "/"));
+    (dirs[f.subfolder] ||= new Set()).add(dir);
+  }
+  const keys = Object.keys(dirs).sort();
+  if (!keys.length) return null;
+  const lines = ["# Written by SUTDio setup: folders where it found your own model files.",
+                 "# They are used in place, never copied. Run setup again to change this.",
+                 "sutdio_own_models:"];
+  for (const k of keys) lines.push(`  ${k}: ${JSON.stringify([...dirs[k]].sort().join("\n"))}`);
+  return lines.join("\n") + "\n";
+}
+
+function writeExtraPaths(comfyDir, files, manifest = MANIFEST) {
+  const file = path.join(comfyDir, EXTRA_PATHS);
+  const text = extraPathsYaml(files, manifest);
+  if (!text) return fs.rmSync(file, { force: true });
+  fs.mkdirSync(comfyDir, { recursive: true });
+  fs.writeFileSync(`${file}.tmp`, text);
+  fs.renameSync(`${file}.tmp`, file);
+}
+
+// "I already have the model files": look through a folder for files the manifest knows.
+// Size narrows the candidates, the SHA256 decides. Matches are used where they are:
+// ComfyUI is pointed at their folders through extra_model_paths.yaml, so nothing is
+// copied or linked and the folder needs no write access. Nothing in it is changed.
+// A renamed file keeps its own name, which ComfyUI will list (entry.as).
+async function adoptFolder(ctx, folder, manifest = MANIFEST, onHashing) {
+  const bySize = new Map();
+  for (const [name, f] of Object.entries(manifest.files)) {
+    if (!bySize.has(f.size)) bySize.set(f.size, []);
+    bySize.get(f.size).push({ name, ...f });
+  }
+  const found = [];
+  const walk = (dir, depth) => {
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory() && depth < 4) walk(full, depth + 1);
+      else if (e.isFile() && /\.(safetensors|gguf)$/i.test(e.name)) {
+        const size = fs.statSync(full).size;
+        if (bySize.has(size)) found.push({ full, candidates: bySize.get(size) });
+      }
+    }
+  };
+  walk(folder, 0);
+  const adopted = [];
+  for (const { full, candidates } of found) {
+    if (onHashing) onHashing(path.basename(full));
+    const sha = await hashFile(full);
+    const hit = candidates.find((c) => c.sha256 === sha);
+    if (!hit) continue;
+    ctx.state.files[hit.name] = { status: "done", bytes: hit.size, path: full, as: path.basename(full) };
+    adopted.push(hit.name);
+  }
+  if (adopted.length) writeExtraPaths(ctx.p.comfy, ctx.state.files, manifest);
+  return adopted;
+}
+
+// The sets whose files are all in place already, e.g. after adopting a folder.
+function completeSets(modelsDir, manifest = MANIFEST, files = {}) {
+  return Object.keys(manifest.models).filter((id) => remainingBytes(id, modelsDir, manifest, files) === 0);
+}
+
+module.exports = {
+  MANIFEST, EXTRA_PATHS, setFiles, setBytes, remainingBytes, recommend, downloadSet,
+  adoptFolder, completeSets, extraPathsYaml, writeExtraPaths,
+};

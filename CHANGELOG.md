@@ -8,13 +8,18 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 
 - **Prompt builder, Something new**: a new edit step for an object that is in none of the pictures. Each card asks where it goes and what it touches, its size compared with something already in the picture, and how it takes the scene's light, with chips for contact shadows and matching grain. A cat-on-a-bench example shows it filled in.
 - **Refine** on image result cards: makes the result Picture 1 in Image to Image and opens the builder on a follow-up draft for one change, so a nearly-right image gets fixed one thing per round instead of being regenerated.
+- **Setup wizard** in the desktop shell (#18 to #22, #55): on a machine with no usable Python, SUTDio opens a setup page instead of an error. It detects the GPU, VRAM, RAM and free disk, installs uv, a private Python 3.12, PyTorch (CUDA 13.0 with NVIDIA driver 580 or newer, CPU otherwise) and ComfyUI v0.49.0 with ComfyUI-GGUF into `%LOCALAPPDATA%\SUTDio`, recommends an official MiniMax H3 weight set for the hardware, downloads it with resume and checksum checks, and makes one test image. No admin rights, nothing on PATH, and downloads only from an allowlist of official sources. Progress survives a closed window or a crash.
+- **Start ComfyUI** also recognizes the wizard's layout (`venv/` next to `ComfyUI/main.py`).
 
 ### Fixed
 
+- **Start ComfyUI** no longer opens a console window on Windows. Through a venv's `python.exe`, ComfyUI showed a terminal for as long as it ran.
 - **Updates show up**: the page, `/static` and `/docs` are served with `Cache-Control: no-cache`. Without it the desktop window kept its stored copy of the old `app.js` and `style.css` after an update and showed the previous UI.
 
 ### Changed
 
+- **Look and feel**: headings use a serif display face (Instrument Serif, OFL, about 20 KB per style), and the results heading shows a count. Results sit on a canvas a step darker than the side panes, as rounded images with the caption underneath instead of boxed cards, and fade out under a frosted composer. The selected sidebar item gets an accent bar, other sidebar icons stay grey, and the empty results page is an open page with a headline in place of a dashed box. Thumbnails that cannot load while ComfyUI is offline show a plain tile instead of a broken-image icon. Result cards now play their entrance animation; it referred to a keyframe that was never defined.
+- **Header**: shows only the SUTDio logo. The "MiniMax H3 · ComfyUI" tagline is gone, since the app is not meant to stay tied to one model.
 - **Prompt builder, What changes**: the chips name physical properties (light direction and colour, shadow direction, grain and sharpness) instead of "lighting and shadows match the original scene". The preview warns when a draft asks for the rest of the picture to stay unchanged alongside a change that touches all of it, such as rain, night or a painting style.
 
 ## [v0.3.0-beta.1]: draft
