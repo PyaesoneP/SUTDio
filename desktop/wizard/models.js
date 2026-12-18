@@ -114,7 +114,8 @@ function extraPathsYaml(files, manifest = MANIFEST) {
   for (const [name, entry] of Object.entries(files)) {
     const f = manifest.files[name];
     if (!f || !entry || entry.status !== "done" || !entry.path) continue;
-    const dir = path.dirname(entry.path).replaceAll("\\", "/");
+    // normalize first: path.dirname on Linux and macOS does not split on backslashes
+    const dir = path.posix.dirname(entry.path.replaceAll("\\", "/"));
     (dirs[f.subfolder] ||= new Set()).add(dir);
   }
   const keys = Object.keys(dirs).sort();
