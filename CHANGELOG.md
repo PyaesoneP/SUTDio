@@ -15,6 +15,8 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 
 ### Changed
 
+- **Look and feel**: headings use a serif display face (Instrument Serif, OFL, about 20 KB per style), and the results heading shows a count. Results sit on a canvas a step darker than the side panes, as rounded images with the caption underneath instead of boxed cards, and fade out under a frosted composer. The selected sidebar item gets an accent bar, other sidebar icons stay grey, and the empty results page is an open page with a headline in place of a dashed box. Thumbnails that cannot load while ComfyUI is offline show a plain tile instead of a broken-image icon. Result cards now play their entrance animation; it referred to a keyframe that was never defined.
+- **Header**: shows only the SUTDio logo. The "MiniMax H3 · ComfyUI" tagline is gone, since the app is not meant to stay tied to one model.
 - **Prompt builder, What changes**: the chips name physical properties (light direction and colour, shadow direction, grain and sharpness) instead of "lighting and shadows match the original scene". The preview warns when a draft asks for the rest of the picture to stay unchanged alongside a change that touches all of it, such as rain, night or a painting style.
 
 ## [v0.3.0-beta.1]: draft
