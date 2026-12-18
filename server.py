@@ -119,9 +119,12 @@ def comfy_launch(comfy_dir, port):
 
 def spawn_flags():
     """Detaches ComfyUI from this server's console so it outlives it. start_new_session is POSIX
-    only (Windows silently ignores it), so Windows gets a detached new process group instead."""
+    only (Windows silently ignores it), so Windows gets a new process group with a console of its
+    own that is never shown. DETACHED_PROCESS (no console at all) is not enough: a venv's
+    python.exe is a launcher, and the real python.exe it starts then opens a visible console
+    window for as long as ComfyUI runs. CREATE_NO_WINDOW gives it a hidden console to inherit."""
     if ON_WINDOWS:
-        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS}
+        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
     return {"start_new_session": True}
 
 

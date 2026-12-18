@@ -9,6 +9,10 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 - **Prompt builder, Something new**: a new edit step for an object that is in none of the pictures. Each card asks where it goes and what it touches, its size compared with something already in the picture, and how it takes the scene's light, with chips for contact shadows and matching grain. A cat-on-a-bench example shows it filled in.
 - **Refine** on image result cards: makes the result Picture 1 in Image to Image and opens the builder on a follow-up draft for one change, so a nearly-right image gets fixed one thing per round instead of being regenerated.
 
+### Fixed
+
+- **Start ComfyUI** no longer opens a console window on Windows. Through a venv's `python.exe`, ComfyUI showed a terminal for as long as it ran.
+
 ### Changed
 
 - **Prompt builder, What changes**: the chips name physical properties (light direction and colour, shadow direction, grain and sharpness) instead of "lighting and shadows match the original scene". The preview warns when a draft asks for the rest of the picture to stay unchanged alongside a change that touches all of it, such as rain, night or a painting style.
