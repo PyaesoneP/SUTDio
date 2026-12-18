@@ -46,3 +46,12 @@ test("falls back to py -3 on windows, python3 elsewhere, with no venv", () => {
   assert.deepEqual(resolveInterpreter("linux", "/home/s", {}, none),
                    { cmd: "python3", pre: [] });
 });
+
+test("the wizard's Python comes after COMFY_PY and before the repo venv", () => {
+  const home = "C:\\Users\\student";
+  const wiz = "C:\\Users\\student\\AppData\\Local\\SUTDio\\venv\\Scripts\\python.exe";
+  const all = (p) => p === wiz || p === WIN_PY(home) || p === "C:\\py\\python.exe";
+  assert.equal(resolveInterpreter("win32", home, {}, all, wiz).cmd, wiz);
+  assert.equal(resolveInterpreter("win32", home, { COMFY_PY: "C:\\py\\python.exe" }, all, wiz).cmd, "C:\\py\\python.exe");
+  assert.equal(resolveInterpreter("win32", home, {}, (p) => p === WIN_PY(home), wiz).cmd, WIN_PY(home)); // deleted venv
+});

@@ -132,3 +132,11 @@ test("requirements are installed with the torch build pinned by its tag", async 
   const constraints = fs.readFileSync(args[args.indexOf("--constraint") + 1], "utf8");
   for (const pkg of R.PINS.torch.packages) assert.ok(constraints.includes(`${pkg}+cu130`), constraints);
 });
+
+test("inspectFolder knows the three layouts Start ComfyUI can launch", () => {
+  const has = (list) => (f) => list.includes(f);
+  assert.equal(C.inspectFolder("D:\\CU", "win32", has(["D:\\CU\\python_embeded\\python.exe", "D:\\CU\\ComfyUI\\main.py"])).kind, "portable");
+  assert.equal(C.inspectFolder("/c", "linux", has(["/c/repo/venv/bin/python", "/c/repo/main.py"])).kind, "repo");
+  assert.equal(C.inspectFolder("/c", "linux", has(["/c/venv/bin/python", "/c/ComfyUI/main.py"])).kind, "sutdio");
+  assert.equal(C.inspectFolder("/c", "linux", has(["/c/venv/bin/python"])), null);
+});

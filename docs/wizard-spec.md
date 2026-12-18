@@ -4,8 +4,11 @@ How a student gets from a fresh machine to a first image with as few clicks as
 possible. One primary button per screen. Advanced paths exist but stay folded
 away. Windows is the primary target, macOS and Linux follow the same flow.
 
-Status: draft for the v1.0 pilot. Implemented by issues #18 to #22 and the
-detection issue filed alongside this spec.
+Status: implemented in `desktop/wizard/` (issues #18 to #22 and #55); see the
+desktop section of `docs/architecture.md`. Known gaps against this spec: only
+MiniMax H3 sets are in the model manifest so far, so the 8 GB and smaller tiers
+get an honest "no model fits yet" message instead of FLUX.2 klein,
+SDXL-Lightning or SD 1.5 (the app has no graph path for those families yet).
 
 ## Design rules
 

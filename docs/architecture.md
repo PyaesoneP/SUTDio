@@ -81,6 +81,32 @@ is newer, shows a notification that opens the release page. It is off by default
 delays startup, and every failure is silent. Icons under `desktop/build/` are generated from
 `assets/` with `npm run icons`. The shell bundles no Python and no model weights.
 
+### Setup wizard (`desktop/wizard/`)
+
+When the shell finds no way to run the server (no `COMFY_PY`, no repo venv, no finished setup)
+it opens `wizard.html` instead of the error page. The plan is `docs/wizard-spec.md`; the code
+is one module per phase, all free of Electron so the tests run under plain Node:
+
+| Module | Job |
+|---|---|
+| `state.js` | `wizard.json` in userData: per-step status, pins, chosen model, last error. Written to a temp file and renamed, so a crash keeps the last good copy. A step left `running` reruns on the next launch. |
+| `detect.js` | `nvidia-smi` (name, VRAM, driver), then CIM on Windows, `system_profiler` on macOS, `lspci` on Linux; RAM from `os.totalmem`, free disk from `statfs`. Maps to one of six tier keys. A CIM `AdapterRAM` at the 4 GB ceiling is shown as "at least 4 GB". |
+| `download.js` | The only downloader. HTTPS to allowlisted hosts only, checked on every redirect hop; resumes `<file>.part` with a Range request; lands the file only after its pinned SHA256 matches. |
+| `runtime.js` + `pins.json` | Pinned uv binary, `uv python install 3.12 --no-bin`, a venv with aiohttp, then PyTorch: the CUDA 13.0 build when the NVIDIA driver is 580 or newer, the CPU build otherwise. uv is told to use only its own Pythons, its own cache and PyPI, and to ignore user config. |
+| `comfyui.js` | ComfyUI and ComfyUI-GGUF from pinned commit archives (a repin keeps `models/`, `output/`, `input/`, `user/`), their requirements with PyTorch held by a constraints file, then a detached headless start that must answer `/system_stats`. |
+| `models.js` + `models.json` | H3 weight sets from `Comfy-Org/MiniMax-H3-Image` at a fixed revision, each file with size and SHA256. The tier picks a primary set and up to two alternatives; when the student already has part of a set, the one with the least left to download comes first. "I already have the model files" hashes a folder and lists the folders of the matches in `ComfyUI/extra_model_paths.yaml`, so ComfyUI reads them in place (no copy, no write access needed). |
+| `smoke.js` | One 512px, 4-step image through the same node chain as `buildOfficialImage` in `app.js` (a test checks the node types match), queued straight to ComfyUI. |
+| `index.js` | The driver the page talks to: runs steps in order, stops at a failure, resumes from the state file, and builds Copy details. |
+
+Everything lands in `%LOCALAPPDATA%\SUTDio` (`~/Library/Application Support/SUTDio` on macOS,
+`~/.local/share/sutdio` on Linux): `uv/`, `python/`, `venv/`, `ComfyUI/`, `cache/` and
+`comfyui.log`. When setup is complete the shell starts the server with `venv`'s Python and
+`--comfy-dir` pointing at that folder; `server.py`'s Start ComfyUI recognizes the
+`venv/` + `ComfyUI/main.py` layout. Under Advanced, an existing ComfyUI (the old `~/comfyui`
+layout or the Windows portable build) can be used as it is: setup checks its Python imports
+aiohttp and then skips every install step. Only the shell's `file://` pages can call the wizard
+over IPC; calls from the served UI are ignored.
+
 ## File layout
 
 | Path | Contents |
@@ -91,7 +117,7 @@ delays startup, and every failure is silent. Icons under `desktop/build/` are ge
 | `static/app.js` | all client logic: state, graph builders, prompt builder, video/guides, results, persistence |
 | `static/style.css` | the two-palette (light / system-dark / dark) design |
 | `static/fonts/` | Instrument Serif (OFL 1.1, licence in `OFL.txt`), subset to Latin-1, for headings only |
-| `desktop/` | Electron shell: `main.js` (spawn, wait/error pages, tray), `scripts/make-icon.mjs`, generated icons |
+| `desktop/` | Electron shell: `main.js` (spawn, wait/error/setup pages, tray), `wizard/` (setup wizard), `scripts/make-icon.mjs`, generated icons |
 | `docs/` | this file, `usage.md`, `runs-log.md`, and the vendored official prompt guides (`prompt-guide-t2i.md`, `prompt-guide-edit.md`; MIT © MiniMax) |
 | `runs.jsonl` | the append-only AI-use record (git-ignored) |
 

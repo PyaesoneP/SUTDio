@@ -48,6 +48,7 @@
   <p class="hint" id="cfg"></p>
   <div class="actions">
     <button id="retry" type="button">Try again</button>
+    <button id="setup" type="button" hidden>Run setup</button>
     <span class="hint">Settings: <code id="config"></code></span>
   </div>
 </main>
@@ -72,8 +73,10 @@
   document.getElementById("detail").textContent = detail;
   document.getElementById("config").textContent = q.get("config") || "";
   document.getElementById("cfg").textContent =
-    "If SUTDio cannot find Python yet, the first-run setup wizard will guide you through it in a coming release.";
+    "Run setup installs a private Python and ComfyUI for SUTDio, with no admin rights.";
   document.getElementById("cfg").hidden = reason !== "no-python";
+  document.getElementById("setup").hidden = reason !== "no-python";
+  document.getElementById("setup").addEventListener("click", () => window.sutdio.openSetup());
   document.getElementById("retry").addEventListener("click", () => window.sutdio.retry());
 </script>
 </body>
