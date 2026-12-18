@@ -90,6 +90,7 @@ delays startup, and every failure is silent. Icons under `desktop/build/` are ge
 | `static/index.html` | the single page: toolbar (pane toggles, search, connection popover), sidebar (modes, library), stage (results grid, floating composer), inspector (settings), prompt-builder sheet, modal, toasts |
 | `static/app.js` | all client logic: state, graph builders, prompt builder, video/guides, results, persistence |
 | `static/style.css` | the two-palette (light / system-dark / dark) design |
+| `static/fonts/` | Instrument Serif (OFL 1.1, licence in `OFL.txt`), subset to Latin-1, for headings only |
 | `desktop/` | Electron shell: `main.js` (spawn, wait/error pages, tray), `scripts/make-icon.mjs`, generated icons |
 | `docs/` | this file, `usage.md`, `runs-log.md`, and the vendored official prompt guides (`prompt-guide-t2i.md`, `prompt-guide-edit.md`; MIT © MiniMax) |
 | `runs.jsonl` | the append-only AI-use record (git-ignored) |

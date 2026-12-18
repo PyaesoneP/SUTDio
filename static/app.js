@@ -1315,8 +1315,10 @@ function renderGallery() {
   S.gShown = shown;
   if (!shown.length) {
     const box = document.createElement('div'); box.className = 'gempty';
-    if (!S.runs.length) box.innerHTML = `${icon('inbox', 'i')}<span>Results appear here. <kbd>${KEY_MOD}</kbd><kbd>↵</kbd> generates.</span>`;
-    else box.innerHTML = `${icon('inbox', 'i')}<span>Nothing matches filter “${esc(S.gFilter)}”${S.gQ ? ` or search “${esc(S.gQ)}”` : ''}.</span><br>
+    if (!S.runs.length) box.innerHTML = `<div class="ge-mark">${icon('wand', 'i')}</div><h3>Start with a <em>sentence</em></h3>
+      <p>Describe a picture in the field below, then press <kbd>${KEY_MOD}</kbd> <kbd>↵</kbd>.<br>Every result lands here with the settings that made it.</p>`;
+    else box.innerHTML = `<div class="ge-mark">${icon('search', 'i')}</div><h3>No matches</h3>
+      <p>Nothing matches filter “${esc(S.gFilter)}”${S.gQ ? ` or search “${esc(S.gQ)}”` : ''}.</p>
       <button type="button" id="gClearFilter">Clear filters</button>`;
     host.append(box);
     $('#gClearFilter')?.addEventListener('click', () => {
