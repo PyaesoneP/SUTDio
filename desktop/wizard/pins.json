@@ -44,5 +44,18 @@
       "index": "https://download.pytorch.org/whl/cpu",
       "local": "cpu"
     }
-  }
+  },
+  "comfyui": {
+    "tag": "v0.49.0",
+    "commit": "81ede5430d11d1b4020e8bf0d84fbf990896696e",
+    "sha256": "0ac4575f58f26ae2243329e38cc03bb96fbbbe27e3ad7c8e51a5ba2ead459aba"
+  },
+  "nodes": [
+    {
+      "name": "ComfyUI-GGUF",
+      "repo": "city96/ComfyUI-GGUF",
+      "commit": "6ea2651e7df66d7585f6ffee804b20e92fb38b8a",
+      "sha256": "688126d5c2b8c4ff061f56b23c3c6791ac01dc366e98d41ef1aaef374c36f283"
+    }
+  ]
 }
