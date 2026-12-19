@@ -471,6 +471,7 @@ body.insp-closed .inspector { visibility: hidden; }
 }
 .cm-count { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #bldBtn { display: inline-flex; align-items: center; gap: 5px; flex: none; margin-left: -6px; }
+#bldBtn[hidden] { display: none; }
 button.send {
   display: inline-grid; place-items: center; flex: none; margin-left: auto; width: 36px; height: 36px; min-height: 0; padding: 0;
   border: none; border-radius: 50%; color: var(--accent-ink);

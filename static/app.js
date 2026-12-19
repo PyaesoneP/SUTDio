@@ -19,6 +19,13 @@ const NODES = ['H3StudioModels', 'H3StudioEdit', 'H3StudioGenerate', 'H3StudioRe
   'SamplerCustomAdvanced', 'VAEDecode'];
 const IMG_CKPT = 'minimax_h3_image_pruned_int8_convrot.safetensors';
 const isFlux2KleinName = name => /(?:^|\/)flux-2-klein-(?:base-)?4b(?:-fp8)?\.safetensors$/i.test(name);
+const isModelFamilyChange = (previousModel, nextModel) => Boolean(previousModel)
+  && isFlux2KleinName(previousModel) !== isFlux2KleinName(nextModel);
+const isH3ModelName = name => /h3|fl2va|minimax/i.test(name);
+const isSupportedImageModelName = name => isH3ModelName(name) || isFlux2KleinName(name);
+const isFlux2VaeName = name => /(?:^|\/)flux2-vae[^/]*\.safetensors$/i.test(name);
+const isH3LoraName = name => /minimax_h3|^h3/i.test(name);
+const isFlux2DefaultSampling = (steps, sampler) => [4, 20].includes(Number(steps)) && sampler === 'euler';
 const officialImage = () => /h3_image/i.test(val('model'));
 const flux2Klein4B = () => isFlux2KleinName(val('model'));
 const flux2Distilled = () => /(?:^|\/)flux-2-klein-4b(?:-fp8)?\.safetensors$/i.test(val('model'));
@@ -27,10 +34,20 @@ function setFlux2Defaults() {
   setVal('sampler', 'euler');
   setVal('scheduler', 'simple');
 }
+function samplingProfileForModelChange(previousModel, nextModel, previousSteps, previousSampler, mode = 't2i') {
+  if (mode === 'video') return null;
+  const wasFlux2 = isFlux2KleinName(previousModel);
+  const isFlux2 = isFlux2KleinName(nextModel);
+  const hadFlux2Defaults = isFlux2DefaultSampling(previousSteps, previousSampler);
+  if (isFlux2 && (!wasFlux2 || hadFlux2Defaults)) return 'flux2';
+  if (!isFlux2 && wasFlux2 && hadFlux2Defaults)
+    return /h3_image/i.test(nextModel) ? 'h3-official' : 'h3-custom';
+  return null;
+}
 
 const S = {
   mode: 't2i', info: {}, online: false, runs: [], byId: {}, ws: null, active: null,
-  loras: [], bld: null, promptSource: 'raw',
+  loras: [], bld: null, promptSource: 'raw', lastModel: null,
   lists: { i2i: [], multi: [], first: [], last: [], refImg: [], refVid: [], refAud: [] },
   guides: [],
   sel: new Set(), gFilter: 'all', gQ: '', gShown: [],
@@ -85,12 +102,14 @@ function fill(id, list, preferred) {
 async function loadInfo() {
   const res = await Promise.all(NODES.map(n => api('object_info/' + n).catch(() => ({}))));
   res.forEach(r => Object.assign(S.info, r));
-  fillModeOptions();
+  fillModeOptions({ applyDefaults: true });
+  S.lastModel = val('model');
 }
-const loraFiles = () => ['None', ...opts('LoraLoaderModelOnly', 'lora_name')];
+const loraFiles = () => ['None', ...opts('LoraLoaderModelOnly', 'lora_name')
+  .filter(n => !flux2Klein4B() || !isH3LoraName(n))];
 const turboLora = () => loraFiles().find(n => /minimax_h3_turbo_v4/i.test(n));
 
-function fillModeOptions() {
+function fillModeOptions({ applyDefaults = false } = {}) {
   const m = S.mode;
   const samplers = opts('KSamplerSelect', 'sampler_name').length ? opts('KSamplerSelect', 'sampler_name') : opts('H3StudioRender', 'sampler_name');
   const schedulers = opts('BasicScheduler', 'scheduler').length ? opts('BasicScheduler', 'scheduler') : opts('H3StudioRender', 'scheduler');
@@ -106,7 +125,7 @@ function fillModeOptions() {
     fill('avae', vaes.filter(n => /minimax_h3_audio_vae/i.test(n)));
     fill('dtype', opts('UNETLoader', 'weight_dtype'), 'default');
   } else {
-    const unet = opts('UNETLoader', 'unet_name').filter(n => /h3|fl2va|minimax|flux-2-klein-(?:base-)?4b/i.test(n));
+    const unet = opts('UNETLoader', 'unet_name').filter(isSupportedImageModelName);
     const gguf = opts('UnetLoaderGGUF', 'unet_name').filter(n => /h3/i.test(n));
     const current = val('model');
     const preferred = unet.includes(IMG_CKPT) ? IMG_CKPT
@@ -117,14 +136,14 @@ function fillModeOptions() {
     fill('te', te, flux2 ? 'qwen_3_4b.safetensors' : undefined);
     const vaes = opts('VAELoader', 'vae_name');
     const off = unet.includes(val('model')) && /h3_image/i.test(val('model'));
-    const vaeList = flux2 ? vaes.filter(n => /^flux2-vae/i.test(n))
+    const vaeList = flux2 ? vaes.filter(isFlux2VaeName)
       : off ? vaes.filter(n => /minimax_h3_image_vae/i.test(n)) : vaes.filter(n => /minimax_h3_video_vae/i.test(n));
     const vaePreferred = flux2 ? 'flux2-vae.safetensors'
       : off ? 'minimax_h3_image_vae_fp16.safetensors' : 'minimax_h3_video_vae_fp16.safetensors';
     fill('vae', vaeList, vaePreferred);
     fill('avae', vaes.filter(n => /minimax_h3_audio_vae/i.test(n)));
-    if (flux2 && +val('steps') === DEFAULTS.img.steps && val('sampler') === DEFAULTS.img.sampler) setFlux2Defaults();
-    if (off && +val('steps') === 50 && val('sampler') === 'er_sde') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
+    if (applyDefaults && flux2 && +val('steps') === DEFAULTS.img.steps && val('sampler') === DEFAULTS.img.sampler) setFlux2Defaults();
+    if (applyDefaults && off && +val('steps') === 50 && val('sampler') === 'er_sde') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
     const aspects = flux2 ? ['1:1', '16:9', '9:16', '4:3', '3:2', '2:3']
       : m === 't2i' ? opts('H3StudioGenerate', 'aspect_ratio') : opts('H3StudioEdit', 'aspect_ratio');
     fill('aspect', aspects, flux2 ? '1:1' : m === 't2i' ? '1:1 square' : 'source image');
@@ -179,10 +198,14 @@ function setMode(m, { keepForm = false } = {}) {
     fillModeOptions();
     setVal('sampler', d.sampler); setVal('scheduler', d.scheduler);
     applySnap(load('form.' + m, null));
-    if (flux2Klein4B() && +val('steps') === d.steps && val('sampler') === d.sampler) setFlux2Defaults();
+    if (m !== 'video' && +val('steps') === d.steps && val('sampler') === d.sampler) {
+      if (flux2Klein4B()) setFlux2Defaults();
+      else if (officialImage()) { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
+    }
   }
   fillModeOptions();
   refresh();
+  S.lastModel = val('model');
 }
 
 /* ───────── visibility, labels, derived values ───────── */
@@ -194,11 +217,12 @@ function refresh() {
   // A restored form can select a model before its compatible loaders are populated.
   if (flux2Klein4B() && S.info.CLIPLoader && S.info.VAELoader) {
     const te = opts('CLIPLoader', 'clip_name').filter(n => /qwen_3_4b/i.test(n));
-    const vae = opts('VAELoader', 'vae_name').filter(n => /^flux2-vae/i.test(n));
+    const vae = opts('VAELoader', 'vae_name').filter(isFlux2VaeName);
     if (!te.includes(val('te')) || !vae.includes(val('vae'))) fillModeOptions();
   }
   const m = S.mode, vm = radio('vmode');
   const flux2Image = m !== 'video' && flux2Klein4B();
+  if (m !== 'video' && trimH3LorasForFlux2()) persistForm();
   const scheduler = $('#scheduler');
   if (scheduler) {
     scheduler.disabled = flux2Image;
@@ -830,6 +854,15 @@ function renderPresets() {
 }
 
 /* ───────── LoRA stack ───────── */
+function trimH3LorasForFlux2() {
+  if (!flux2Klein4B()) return false;
+  const kept = S.loras.filter(l => !isH3LoraName(l.name));
+  if (kept.length === S.loras.length) return false;
+  S.loras = kept;
+  renderLoras();
+  return true;
+}
+
 function renderLoras() {
   const files = loraFiles(), host = $('#loras');
   host.innerHTML = '';
@@ -1567,6 +1600,7 @@ function restore(run) {
   S.lists = JSON.parse(JSON.stringify(r.lists)); S.guides = JSON.parse(JSON.stringify(r.guides || []));
   setVal('seed', run.seed);
   renderLoras(); changed(); persistForm();
+  S.lastModel = val('model');
 }
 function modal(html) { $('#modalBody').innerHTML = html; $('#modal').classList.remove('hidden'); }
 
@@ -1585,7 +1619,10 @@ async function heartbeat() {
     $$('[data-act="start"]').forEach(b => b.classList.add('hidden'));
     $('#offlineNote').classList.add('hidden');
     $('#stopComfy').classList.remove('hidden');
-    if (!was) { await loadInfo(); applySnap(load('form.' + S.mode, null)); renderLoras(); refresh(); pollPending(); }
+    if (!was) {
+      await loadInfo(); applySnap(load('form.' + S.mode, null));
+      S.lastModel = val('model'); renderLoras(); refresh(); pollPending();
+    }
   } catch {
     S.online = false;
     $('#connText').textContent = 'ComfyUI offline'; $('#vram').textContent = '';
@@ -1735,6 +1772,7 @@ function init() {
   const d = DEFAULTS[group(S.mode)];
   setVal('steps', d.steps); setVal('prefix', d.prefix);
   applySnap(load('form.' + S.mode, null));
+  S.lastModel = val('model');
 
   const onFormInput = e => {
     if (e.target.id === 'prompt') S.promptSource = 'raw';
@@ -1753,12 +1791,24 @@ function init() {
   const onFormChange = e => {
     if (e.target.matches('select[data-persist]')) {
       if (e.target.id === 'model') {
+        const previousModel = S.lastModel;
+        const previousSteps = +val('steps'), previousSampler = val('sampler');
         fillModeOptions();
-        if (flux2Klein4B()) setFlux2Defaults();
+        const profile = samplingProfileForModelChange(previousModel, val('model'), previousSteps, previousSampler, S.mode);
+        if (profile === 'flux2') setFlux2Defaults();
+        else if (profile === 'h3-official') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
+        else if (profile === 'h3-custom') {
+          setVal('steps', DEFAULTS.img.steps); setVal('sampler', DEFAULTS.img.sampler); setVal('scheduler', 'simple');
+        }
+        if (isModelFamilyChange(previousModel, val('model'))) {
+          S.loras = [];
+          renderLoras();
+        } else if (S.mode !== 'video') trimH3LorasForFlux2();
       }
       persistForm();
       if (flux2Klein4B() && ['i2i', 'multi'].includes(S.mode)) setMode('t2i', { keepForm: true });
       else refresh();
+      S.lastModel = val('model');
     }
   };
   $$('[data-form]').forEach(r => { r.addEventListener('input', onFormInput); r.addEventListener('change', onFormChange); });
