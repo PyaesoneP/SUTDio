@@ -168,6 +168,15 @@ function snap() {
 }
 function applySnap(s) {
   if (!s) return;
+  if (['i2i', 'multi'].includes(S.mode) && s.v && isFlux2KleinName(s.v.model)) {
+    const v = { ...s.v };
+    delete v.model;
+    delete v.steps;
+    delete v.sampler;
+    delete v.scheduler;
+    s = { ...s, v, loras: [] };
+    save('form.' + S.mode, s);
+  }
   for (const [k, x] of Object.entries(s.v || {})) {
     if (k.startsWith('radio:')) { const r = $(`input[name="${k.slice(6)}"][value="${x}"]`); if (r) r.checked = true; }
     else { const el = document.getElementById(k); if (!el) continue;
@@ -180,7 +189,7 @@ function applySnap(s) {
 const persistForm = () => save('form.' + S.mode, snap());
 const persistAssets = () => save('assets', { lists: S.lists, guides: S.guides });
 
-function setMode(m, { keepForm = false } = {}) {
+function setMode(m, { keepForm = false, preserveModel = false } = {}) {
   if (m !== 'video' && flux2Klein4B() && ['i2i', 'multi'].includes(m)) {
     m = 't2i';
     toast('warn', 'Text to Image only', 'FLUX.2 Klein 4B edit modes are not available yet.');
@@ -205,7 +214,7 @@ function setMode(m, { keepForm = false } = {}) {
   }
   fillModeOptions();
   refresh();
-  S.lastModel = val('model');
+  if (!preserveModel) S.lastModel = val('model');
 }
 
 /* ───────── visibility, labels, derived values ───────── */
@@ -1775,6 +1784,7 @@ function init() {
   S.lastModel = val('model');
 
   const onFormInput = e => {
+    if (e.target.id === 'model') return;
     if (e.target.id === 'prompt') S.promptSource = 'raw';
     if (e.target.closest('#builder')) {   // builder fields write straight to state; only the preview refreshes
       if (e.target.dataset.add) { syncBldField(e.target); return; }
@@ -1789,27 +1799,33 @@ function init() {
     if (e.target.name === 'vmode' || e.target.id === 'refVidAudio') changed(); else refresh();
   };
   const onFormChange = e => {
-    if (e.target.matches('select[data-persist]')) {
-      if (e.target.id === 'model') {
-        const previousModel = S.lastModel;
-        const previousSteps = +val('steps'), previousSampler = val('sampler');
-        fillModeOptions();
-        const profile = samplingProfileForModelChange(previousModel, val('model'), previousSteps, previousSampler, S.mode);
-        if (profile === 'flux2') setFlux2Defaults();
-        else if (profile === 'h3-official') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
-        else if (profile === 'h3-custom') {
-          setVal('steps', DEFAULTS.img.steps); setVal('sampler', DEFAULTS.img.sampler); setVal('scheduler', 'simple');
-        }
-        if (isModelFamilyChange(previousModel, val('model'))) {
-          S.loras = [];
-          renderLoras();
-        } else if (S.mode !== 'video') trimH3LorasForFlux2();
-      }
+    if (!e.target.matches('select[data-persist]')) return;
+    if (e.target.id !== 'model') {
       persistForm();
-      if (flux2Klein4B() && ['i2i', 'multi'].includes(S.mode)) setMode('t2i', { keepForm: true });
-      else refresh();
+      refresh();
       S.lastModel = val('model');
+      return;
     }
+    const previousModel = S.lastModel;
+    const previousSteps = +val('steps'), previousSampler = val('sampler');
+    const bounceToT2i = flux2Klein4B() && ['i2i', 'multi'].includes(S.mode);
+    if (bounceToT2i) setMode('t2i', { keepForm: true, preserveModel: true });
+    fillModeOptions();
+    const profile = bounceToT2i && flux2Klein4B()
+      ? 'flux2'
+      : samplingProfileForModelChange(previousModel, val('model'), previousSteps, previousSampler, S.mode);
+    if (profile === 'flux2') setFlux2Defaults();
+    else if (profile === 'h3-official') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
+    else if (profile === 'h3-custom') {
+      setVal('steps', DEFAULTS.img.steps); setVal('sampler', DEFAULTS.img.sampler); setVal('scheduler', 'simple');
+    }
+    if (isModelFamilyChange(previousModel, val('model'))) {
+      S.loras = [];
+      renderLoras();
+    } else if (S.mode !== 'video') trimH3LorasForFlux2();
+    persistForm();
+    refresh();
+    S.lastModel = val('model');
   };
   $$('[data-form]').forEach(r => { r.addEventListener('input', onFormInput); r.addEventListener('change', onFormChange); });
   $('#tagChips').onclick = e => { const t = e.target.dataset.tag; if (t) insertAtCursor(t); };
