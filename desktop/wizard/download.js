@@ -26,6 +26,12 @@ const ALLOWED = [
 // belong to Hugging Face, so any subdomain of them counts as the owner's own storage.
 // Which repository a file comes from is pinned by the first URL, which must be exact.
 const ALLOWED_SUFFIXES = [".hf.co", ".huggingface.co"];
+// Weight downloads additionally require an approved owner prefix. Adding an owner is a
+// policy change. CDN redirects are checked by host only because their paths do not contain
+// the Hugging Face repository.
+const WEIGHT_REPOS = [
+  "comfy-org/", "minimaxai/", "black-forest-labs/", "bytedance/", "stable-diffusion-v1-5/",
+];
 const MAX_REDIRECTS = 8;
 
 class DownloadError extends Error {
@@ -47,9 +53,24 @@ function allowed(url, hosts = ALLOWED, suffixes = ALLOWED_SUFFIXES) {
   return hosts.includes(host) || suffixes.some((s) => host.endsWith(s));
 }
 
-function assertAllowed(url, hosts) {
+function repoAllowed(url, repos = WEIGHT_REPOS) {
+  if (!Array.isArray(repos)) return false;
+  try {
+    const u = new URL(url);
+    if (u.hostname.toLowerCase() !== "huggingface.co") return false;
+    const pathname = u.pathname.toLowerCase();
+    return repos.some((repo) => pathname.startsWith(`/${String(repo).toLowerCase()}`));
+  } catch {
+    return false;
+  }
+}
+
+function assertAllowed(url, hosts, repos = null) {
   if (!allowed(url, hosts)) {
     throw new DownloadError("host", `Refused to download from ${safeHost(url)}: it is not on the wizard's source list.`);
+  }
+  if (repos && !repoAllowed(url, repos)) {
+    throw new DownloadError("repo", `Refused to download from ${safeHost(url)}: its repository is not approved for weights.`);
   }
 }
 
@@ -72,10 +93,10 @@ async function hashFile(file, onBytes) {
 }
 
 // Follow redirects by hand so every hop is checked against the allowlist.
-async function open(url, headers, signal, hosts, fetchImpl) {
+async function open(url, headers, signal, hosts, fetchImpl, repos = null) {
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    assertAllowed(current, hosts);
+    assertAllowed(current, hosts, hop === 0 ? repos : null);
     const res = await fetchImpl(current, { headers, signal, redirect: "manual" });
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
       current = new URL(res.headers.get("location"), current).toString();
@@ -91,11 +112,11 @@ async function open(url, headers, signal, hosts, fetchImpl) {
 // onProgress({ done, total }) is called as bytes arrive. `signal` cancels; the partial
 // file stays for the next attempt. Returns { path, bytes, resumed }.
 async function download({ url, dest, sha256, size, signal, onProgress,
-                          hosts = ALLOWED, fetchImpl = fetch }) {
+                          hosts = ALLOWED, repos = null, fetchImpl = fetch }) {
   if (!/^[0-9a-f]{64}$/.test(String(sha256 || ""))) {
     throw new DownloadError("manifest", `No valid SHA256 pinned for ${path.basename(dest)}.`);
   }
-  assertAllowed(url, hosts);
+  assertAllowed(url, hosts, repos);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
 
   if (fs.existsSync(dest) && (await hashFile(dest)) === sha256) {
@@ -112,7 +133,7 @@ async function download({ url, dest, sha256, size, signal, onProgress,
   if (!(size && have === size)) {
     const headers = { "user-agent": "SUTDio-setup" };
     if (have > 0) headers.range = `bytes=${have}-`;
-    res = await open(url, headers, signal, hosts, fetchImpl);
+    res = await open(url, headers, signal, hosts, fetchImpl, repos);
     if (res.status === 416) { // the part is already complete, or the server lost track of it
       if (res.body) await res.body.cancel().catch(() => {});
       res = null;
@@ -153,4 +174,4 @@ async function download({ url, dest, sha256, size, signal, onProgress,
   return { path: dest, bytes: fs.statSync(dest).size, resumed };
 }
 
-module.exports = { ALLOWED, ALLOWED_SUFFIXES, allowed, download, hashFile, DownloadError };
+module.exports = { ALLOWED, ALLOWED_SUFFIXES, WEIGHT_REPOS, allowed, repoAllowed, download, hashFile, DownloadError };
