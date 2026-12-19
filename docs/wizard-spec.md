@@ -74,7 +74,7 @@ a download button.
 | --- | --- | --- | --- |
 | 24 GB VRAM | MiniMax H3 (w4a8 transformer, nvfp4 encoder) | H3 int8 set | Full H3 Studio experience |
 | 16 GB VRAM, 32 GB+ RAM | MiniMax H3 small official set | FLUX.2 Klein 4B (candidate, validation pending) | H3 remains the default; FLUX.2 is not recommended yet |
-| 8 GB VRAM, 32 GB+ RAM | H3 slow path (w4a8 + heavy offload) | None validated yet | H3 remains the only implemented recommendation; FLUX.2 8 GB fit is unproven |
+| 8 GB VRAM, 32 GB+ RAM | H3 slow path (w4a8 + heavy offload) | H3 int8 set (existing option, validation required) | H3 remains the only implemented recommendation; FLUX.2 8 GB fit is unproven |
 | 8 GB VRAM, under 32 GB RAM | None yet | None yet | Do not infer a fit from file size |
 | 6 GB VRAM | None yet | SDXL-Lightning or SD 1.5 after exact artifact and graph validation | No current recommendation |
 | 4 GB VRAM or no GPU | None yet | CPU ComfyUI with SD 1.5 after validation | No current recommendation |
