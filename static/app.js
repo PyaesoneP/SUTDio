@@ -1,6 +1,6 @@
-/* H3 Studio: browser side. Builds ComfyUI API graphs for MiniMax H3 (Image Studio nodes for stills,
-   native MiniMax H3 nodes for video), queues them through the /comfy proxy and tracks progress over the
-   websocket. Form state, uploaded inputs and results persist in localStorage. */
+/* SUTDio browser side. Builds ComfyUI API graphs for MiniMax H3 and FLUX.2 Klein image models,
+   native MiniMax H3 nodes for video, queues them through the /comfy proxy and tracks progress over
+   the websocket. Form state, uploaded inputs and results persist in localStorage. */
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -14,9 +14,19 @@ const DEFAULTS = {
   video: { steps: 20, sampler: 'res_multistep', scheduler: 'simple', prefix: 'video/h3studio' },
 };
 const NODES = ['H3StudioModels', 'H3StudioEdit', 'H3StudioGenerate', 'H3StudioRender', 'UNETLoader', 'UnetLoaderGGUF',
-  'CLIPLoader', 'VAELoader', 'KSamplerSelect', 'BasicScheduler', 'LoraLoaderModelOnly', 'MiniMaxH3ReferenceToVideo', 'KSampler'];
+  'CLIPLoader', 'VAELoader', 'KSamplerSelect', 'BasicScheduler', 'LoraLoaderModelOnly', 'MiniMaxH3ReferenceToVideo', 'KSampler',
+  'CFGGuider', 'Flux2Scheduler', 'EmptyFlux2LatentImage', 'CLIPTextEncode', 'ConditioningZeroOut', 'RandomNoise',
+  'SamplerCustomAdvanced', 'VAEDecode'];
 const IMG_CKPT = 'minimax_h3_image_pruned_int8_convrot.safetensors';
+const isFlux2KleinName = name => /(?:^|\/)flux-2-klein-(?:base-)?4b(?:-fp8)?\.safetensors$/i.test(name);
 const officialImage = () => /h3_image/i.test(val('model'));
+const flux2Klein4B = () => isFlux2KleinName(val('model'));
+const flux2Distilled = () => /(?:^|\/)flux-2-klein-4b(?:-fp8)?\.safetensors$/i.test(val('model'));
+function setFlux2Defaults() {
+  setVal('steps', flux2Distilled() ? 4 : 20);
+  setVal('sampler', 'euler');
+  setVal('scheduler', 'simple');
+}
 
 const S = {
   mode: 't2i', info: {}, online: false, runs: [], byId: {}, ws: null, active: null,
@@ -96,19 +106,35 @@ function fillModeOptions() {
     fill('avae', vaes.filter(n => /minimax_h3_audio_vae/i.test(n)));
     fill('dtype', opts('UNETLoader', 'weight_dtype'), 'default');
   } else {
-    const unet = opts('UNETLoader', 'unet_name').filter(n => /h3|fl2va|minimax/i.test(n));
+    const unet = opts('UNETLoader', 'unet_name').filter(n => /h3|fl2va|minimax|flux-2-klein-(?:base-)?4b/i.test(n));
     const gguf = opts('UnetLoaderGGUF', 'unet_name').filter(n => /h3/i.test(n));
-    fill('model', [...unet, ...gguf], unet.includes(IMG_CKPT) ? IMG_CKPT : 'minimax_h3_fl2va_pruned_int8_convrot.safetensors');
-    fill('te', opts('CLIPLoader', 'clip_name').filter(n => /minimax|qwen3vl/i.test(n)));
+    const current = val('model');
+    const preferred = unet.includes(IMG_CKPT) ? IMG_CKPT
+      : unet.includes(current) ? current : unet.find(isFlux2KleinName) || unet[0];
+    fill('model', [...unet, ...gguf], preferred);
+    const flux2 = flux2Klein4B();
+    const te = opts('CLIPLoader', 'clip_name').filter(n => flux2 ? /qwen_3_4b/i.test(n) : /minimax|qwen3vl/i.test(n));
+    fill('te', te, flux2 ? 'qwen_3_4b.safetensors' : undefined);
     const vaes = opts('VAELoader', 'vae_name');
     const off = unet.includes(val('model')) && /h3_image/i.test(val('model'));
-    fill('vae', off ? vaes.filter(n => /minimax_h3_image_vae/i.test(n)) : vaes.filter(n => /minimax_h3_video_vae/i.test(n)),
-      off ? 'minimax_h3_image_vae_fp16.safetensors' : 'minimax_h3_video_vae_fp16.safetensors');
+    const vaeList = flux2 ? vaes.filter(n => /^flux2-vae/i.test(n))
+      : off ? vaes.filter(n => /minimax_h3_image_vae/i.test(n)) : vaes.filter(n => /minimax_h3_video_vae/i.test(n));
+    const vaePreferred = flux2 ? 'flux2-vae.safetensors'
+      : off ? 'minimax_h3_image_vae_fp16.safetensors' : 'minimax_h3_video_vae_fp16.safetensors';
+    fill('vae', vaeList, vaePreferred);
     fill('avae', vaes.filter(n => /minimax_h3_audio_vae/i.test(n)));
+    if (flux2 && +val('steps') === DEFAULTS.img.steps && val('sampler') === DEFAULTS.img.sampler) setFlux2Defaults();
     if (off && +val('steps') === 50 && val('sampler') === 'er_sde') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
-    const aspects = m === 't2i' ? opts('H3StudioGenerate', 'aspect_ratio') : opts('H3StudioEdit', 'aspect_ratio');
-    fill('aspect', aspects, m === 't2i' ? '1:1 square' : 'source image');
+    const aspects = flux2 ? ['1:1', '16:9', '9:16', '4:3', '3:2', '2:3']
+      : m === 't2i' ? opts('H3StudioGenerate', 'aspect_ratio') : opts('H3StudioEdit', 'aspect_ratio');
+    fill('aspect', aspects, flux2 ? '1:1' : m === 't2i' ? '1:1 square' : 'source image');
   }
+  const flux2Image = m !== 'video' && flux2Klein4B();
+  $$('#tabs button').forEach(b => {
+    const unsupported = flux2Image && ['i2i', 'multi'].includes(b.dataset.mode);
+    b.disabled = unsupported;
+    b.title = unsupported ? 'FLUX.2 Klein 4B currently supports Text to Image only.' : '';
+  });
   renderLoras();
 }
 
@@ -136,6 +162,10 @@ const persistForm = () => save('form.' + S.mode, snap());
 const persistAssets = () => save('assets', { lists: S.lists, guides: S.guides });
 
 function setMode(m, { keepForm = false } = {}) {
+  if (m !== 'video' && flux2Klein4B() && ['i2i', 'multi'].includes(m)) {
+    m = 't2i';
+    toast('warn', 'Text to Image only', 'FLUX.2 Klein 4B edit modes are not available yet.');
+  }
   if (!keepForm) persistForm();
   S.mode = m;
   save('mode', m);
@@ -149,6 +179,7 @@ function setMode(m, { keepForm = false } = {}) {
     fillModeOptions();
     setVal('sampler', d.sampler); setVal('scheduler', d.scheduler);
     applySnap(load('form.' + m, null));
+    if (flux2Klein4B() && +val('steps') === d.steps && val('sampler') === d.sampler) setFlux2Defaults();
   }
   fillModeOptions();
   refresh();
@@ -156,7 +187,28 @@ function setMode(m, { keepForm = false } = {}) {
 
 /* ───────── visibility, labels, derived values ───────── */
 function refresh() {
+  if (S.mode !== 'video' && flux2Klein4B() && ['i2i', 'multi'].includes(S.mode)) {
+    setMode('t2i', { keepForm: true });
+    return;
+  }
+  // A restored form can select a model before its compatible loaders are populated.
+  if (flux2Klein4B() && S.info.CLIPLoader && S.info.VAELoader) {
+    const te = opts('CLIPLoader', 'clip_name').filter(n => /qwen_3_4b/i.test(n));
+    const vae = opts('VAELoader', 'vae_name').filter(n => /^flux2-vae/i.test(n));
+    if (!te.includes(val('te')) || !vae.includes(val('vae'))) fillModeOptions();
+  }
   const m = S.mode, vm = radio('vmode');
+  const flux2Image = m !== 'video' && flux2Klein4B();
+  const scheduler = $('#scheduler');
+  if (scheduler) {
+    scheduler.disabled = flux2Image;
+    scheduler.title = flux2Image ? 'FLUX.2 Klein uses Flux2Scheduler.' : '';
+  }
+  const builderButton = $('#bldBtn');
+  if (builderButton) {
+    builderButton.hidden = flux2Image;
+    builderButton.title = flux2Image ? 'Prompt Builder is specific to MiniMax H3.' : '';
+  }
   $$('[data-show]').forEach(el => el.classList.toggle('hidden', !el.dataset.show.split(' ').includes(m)));
   $$('[data-vshow]').forEach(el => { if (m === 'video') el.classList.toggle('hidden', !el.dataset.vshow.split(' ').includes(vm)); });
   $$('[data-custom]').forEach(el => el.classList.toggle('hidden', val('aspect') !== 'custom pixels'));
@@ -177,7 +229,7 @@ function refresh() {
   renderPresets();
   $('#promptCount').textContent = val('prompt').length ? `${val('prompt').length} chars` : '';
   autosize($('#prompt'));
-  renderBuilder();
+  if (flux2Image) closeBuilder(); else renderBuilder();
   syncBandSummaries();
   placeAllSegs();
 }
@@ -431,6 +483,10 @@ function renderBuilder() {
 }
 const bldOpen = () => !$('#builder').classList.contains('hidden');
 function openBuilder() {
+  if (flux2Klein4B()) {
+    toast('warn', 'Raw prompt only', 'Prompt Builder is specific to MiniMax H3.');
+    return;
+  }
   if (!bldVariant()) return;
   renderBuilder();
   $('#builder').classList.remove('hidden');
@@ -759,9 +815,10 @@ function renderPresets() {
     ['Final · native size', () => { setVal('vSize', 'native'); if (val('vAspect') === 'custom') setVal('vAspect', '16:9'); }],
   ] : [
     officialImage() && ['H3-Image official · 6 steps CFG1', () => { S.loras = []; setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }],
-    ['Quality · 50 steps, no LoRA', () => { S.loras = []; setVal('steps', 50); setVal('sampler', 'er_sde'); setVal('scheduler', 'simple'); }],
-    t && ['Turbo · Larry v4 @0.38 · 20 steps', () => { S.loras = [{ name: t, strength: 0.38 }]; setVal('steps', 20); }],
-    t && ['Preview · 1 MP turbo', () => { S.loras = [{ name: t, strength: 0.38 }]; setVal('steps', 20); setVal('mp', 1); }],
+    flux2Klein4B() && [flux2Distilled() ? 'Klein distilled, 4 steps CFG1' : 'Klein base, 20 steps CFG5', () => { S.loras = []; setFlux2Defaults(); }],
+    !flux2Klein4B() && ['Quality · 50 steps, no LoRA', () => { S.loras = []; setVal('steps', 50); setVal('sampler', 'er_sde'); setVal('scheduler', 'simple'); }],
+    !flux2Klein4B() && t && ['Turbo · Larry v4 @0.38 · 20 steps', () => { S.loras = [{ name: t, strength: 0.38 }]; setVal('steps', 20); }],
+    !flux2Klein4B() && t && ['Preview · 1 MP turbo', () => { S.loras = [{ name: t, strength: 0.38 }]; setVal('steps', 20); setVal('mp', 1); }],
     ['Final · 3 MP', () => { setVal('mp', 3); }],
   ];
   $('#presetBtns').innerHTML = '';
@@ -909,6 +966,10 @@ const L = (k, i = 0) => [k, i];
 
 function buildImage(seed) {
   const m = S.mode, g = Graph();
+  if (flux2Klein4B()) {
+    if (m !== 't2i') throw new Error('FLUX.2 Klein 4B currently supports Text to Image only.');
+    return buildFlux2KleinImage(g, seed);
+  }
   if (officialImage()) return buildOfficialImage(g, seed);
   let models = g.add('H3StudioModels', { diffusion_model: val('model'), text_encoder: val('te'), video_vae: val('vae'), turbo_lora: 'None' });
   for (const l of S.loras) if (l.name !== 'None' && +l.strength !== 0)
@@ -953,6 +1014,35 @@ function buildOfficialImage(g, seed) {
   });
   const dec = g.add('VAEDecodeTiled', { samples: L(ks), vae: L(vae), tile_size: 1024, overlap: 64, temporal_size: 64, temporal_overlap: 8 });
   g.add('SaveImage', { images: L(dec), filename_prefix: val('prefix') });
+  return g.p;
+}
+
+/* FLUX.2 Klein 4B official text-to-image path. Distilled uses CFG 1 and four steps;
+   the base variant uses CFG 5 and twenty steps. Editing is unavailable for this profile. */
+function buildFlux2KleinImage(g, seed) {
+  let model = g.add('UNETLoader', { unet_name: val('model'), weight_dtype: 'default' });
+  for (const l of S.loras) if (l.name !== 'None' && +l.strength !== 0)
+    model = g.add('LoraLoaderModelOnly', { model: L(model), lora_name: l.name, strength_model: +l.strength });
+  const clip = g.add('CLIPLoader', { clip_name: val('te'), type: 'flux2', device: 'default' });
+  const vae = g.add('VAELoader', { vae_name: val('vae') });
+  const c = imgCanvas() || [r32(Math.sqrt(+val('mp') * MB)), r32(Math.sqrt(+val('mp') * MB))];
+  const positive = g.add('CLIPTextEncode', { clip: L(clip), text: val('prompt') });
+  const negative = flux2Distilled()
+    ? g.add('ConditioningZeroOut', { conditioning: L(positive) })
+    : g.add('CLIPTextEncode', { clip: L(clip), text: '' });
+  const guider = g.add('CFGGuider', {
+    model: L(model), positive: L(positive), negative: L(negative), cfg: flux2Distilled() ? 1 : 5,
+  });
+  const latent = g.add('EmptyFlux2LatentImage', { width: c[0], height: c[1], batch_size: 1 });
+  const noise = g.add('RandomNoise', { noise_seed: seed });
+  const samplers = opts('KSamplerSelect', 'sampler_name');
+  const sampler = g.add('KSamplerSelect', { sampler_name: samplers.includes(val('sampler')) ? val('sampler') : 'euler' });
+  const sigmas = g.add('Flux2Scheduler', { steps: +val('steps'), width: c[0], height: c[1] });
+  const sampled = g.add('SamplerCustomAdvanced', {
+    noise: L(noise), guider: L(guider), sampler: L(sampler), sigmas: L(sigmas), latent_image: L(latent),
+  });
+  const decoded = g.add('VAEDecode', { samples: L(sampled), vae: L(vae) });
+  g.add('SaveImage', { images: L(decoded), filename_prefix: val('prefix') });
   return g.p;
 }
 
@@ -1017,9 +1107,14 @@ const build = seed => (S.mode === 'video' ? buildVideo(seed) : buildImage(seed))
 function check() {
   const m = S.mode, vm = radio('vmode'), errs = [];
   if (!val('prompt').trim()) errs.push('Write a prompt.');
-  if (!val('model')) errs.push('No MiniMax H3 diffusion model found in ComfyUI.');
+  if (!val('model')) errs.push('No supported diffusion model found in ComfyUI.');
   if (m === 'i2i' && !S.lists.i2i.length) errs.push('Add the source image.');
   if (m === 'multi' && !S.lists.multi.length) errs.push('Add at least Picture 1.');
+  if (m !== 'video' && flux2Klein4B()) {
+    if (m !== 't2i') errs.push('FLUX.2 Klein 4B currently supports Text to Image only.');
+    if (!val('te')) errs.push('No FLUX.2 Klein text encoder found in ComfyUI.');
+    if (!val('vae')) errs.push('No FLUX.2 VAE found in ComfyUI.');
+  }
   if (m !== 'video' && officialImage() && !val('vae')) errs.push('No MiniMax H3 image VAE found.');
   if (m === 'video') {
     if ((vm === 'first' || vm === 'firstlast') && !S.lists.first.length) errs.push('Add the first frame.');
@@ -1655,12 +1750,22 @@ function init() {
     if (e.target.matches('[data-persist]')) persistForm();
     if (e.target.name === 'vmode' || e.target.id === 'refVidAudio') changed(); else refresh();
   };
-  const onFormChange = e => { if (e.target.matches('select[data-persist]')) { persistForm(); refresh(); } };
+  const onFormChange = e => {
+    if (e.target.matches('select[data-persist]')) {
+      if (e.target.id === 'model') {
+        fillModeOptions();
+        if (flux2Klein4B()) setFlux2Defaults();
+      }
+      persistForm();
+      if (flux2Klein4B() && ['i2i', 'multi'].includes(S.mode)) setMode('t2i', { keepForm: true });
+      else refresh();
+    }
+  };
   $$('[data-form]').forEach(r => { r.addEventListener('input', onFormInput); r.addEventListener('change', onFormChange); });
   $('#tagChips').onclick = e => { const t = e.target.dataset.tag; if (t) insertAtCursor(t); };
   $$('.presets [data-mp]').forEach(b => b.onclick = () => { setVal('mp', b.dataset.mp); persistForm(); refresh(); });
   $('#dice').onclick = () => { setVal('seed', randSeed()); persistForm(); };
-  $('#addLora').onclick = () => { S.loras.push({ name: turboLora() || 'None', strength: S.mode === 'video' ? 1 : 0.38 }); renderLoras(); persistForm(); };
+  $('#addLora').onclick = () => { S.loras.push({ name: flux2Klein4B() ? 'None' : turboLora() || 'None', strength: S.mode === 'video' ? 1 : 0.38 }); renderLoras(); persistForm(); };
   $('#addGuideImg').onclick = () => { S.guides.push({ kind: 'image', asset: null, frame: 0 }); changed(); };
   $('#addGuideAud').onclick = () => { S.guides.push({ kind: 'audio', asset: null, frame: 0 }); changed(); };
   $$('[data-addtext]').forEach(btn => btn.onclick = () => { bldState().texts.push({ text: '', where: '' }); saveBld(); renderBuilder(); });
