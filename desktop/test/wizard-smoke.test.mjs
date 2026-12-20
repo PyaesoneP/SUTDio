@@ -12,9 +12,9 @@ const S = require("../wizard/smoke.js");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const byType = (graph, type) => Object.entries(graph).find(([, node]) => node.class_type === type);
 
-test("every model set has a model, text encoder and VAE for the graph", () => {
+test("every set setup offers has a model, text encoder and VAE for the graph", () => {
   const M = require("../wizard/models.json");
-  for (const id of Object.keys(M.models)) {
+  for (const id of Object.keys(M.models).filter((k) => M.models[k].setup !== false)) {
     const r = S.setRoles(id);
     assert.ok(r.unet && r.te && r.vae, id);
     if (M.models[id].graph === "flux2-klein-4b") assert.match(r.unet, /flux-2-klein-4b/);

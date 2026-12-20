@@ -102,9 +102,9 @@ jobs:
         shell: pwsh
         run: |
           node scripts/check-asar.js (Join-Path "${{ steps.install.outputs.installDir }}" "resources\app.asar") `
-            /main.js /preload.js /interpreters.js /update.js /wait.html /error.html /wizard.html `
+            /main.js /preload.js /interpreters.js /update.js /wait.html /error.html /wizard.html /models.html `
             /wizard/index.js /wizard/state.js /wizard/detect.js /wizard/download.js /wizard/runtime.js `
-            /wizard/comfyui.js /wizard/models.js /wizard/smoke.js /wizard/pins.json /wizard/models.json `
+            /wizard/comfyui.js /wizard/models.js /wizard/smoke.js /wizard/library.js /wizard/pins.json /wizard/models.json `
             /package.json /build/icon.ico /build/tray-icon.png
       - name: The installed app boots and serves the UI
         shell: pwsh

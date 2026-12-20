@@ -21,6 +21,7 @@ files:
   - wait.html
   - error.html
   - wizard.html
+  - models.html
   - wizard/*.js
   - wizard/*.json
   - package.json

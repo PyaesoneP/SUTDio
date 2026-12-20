@@ -59,15 +59,24 @@ The result replaces the prompt box so you can read and change it first; **Undo**
 
 **For edits**, add your pictures first: the language model looks at them, then writes what changes and what stays. Say which picture you mean when there are several ("put the cat from the second picture next to the mug"). In our blind test of eight roughly typed edits, the expanded instructions did what was asked far more often than the short ones, which left a kite in place and forgot a bar in a chart. Read the result before you generate, because it can still miss, or change something you did not mention: in one test it also cleared away two books.
 
-Expand needs `qwen3.5_9b_w4a8_gptq.safetensors` (7.3 GB) from [Comfy-Org/Qwen3.5](https://huggingface.co/Comfy-Org/Qwen3.5) in ComfyUI's `models/text_encoders` folder. The setup wizard does not install it yet. It runs before the image model and does not need more VRAM than H3 does: on a 12 GB card it took 2 to 11 seconds, slowest when the text model was not loaded yet, and peaked at about 9 GB.
+Expand needs `qwen3.5_9b_w4a8_gptq.safetensors` (7.3 GB) from [Comfy-Org/Qwen3.5](https://huggingface.co/Comfy-Org/Qwen3.5) in ComfyUI's `models/text_encoders` folder. The desktop app can [download it for you](#downloading-and-deleting-models) as **Expand text model**. It runs before the image model and does not need more VRAM than H3 does: on a 12 GB card it took 2 to 11 seconds, slowest when the text model was not loaded yet, and peaked at about 9 GB.
 
 To use another Qwen3.5 9B file, pick it under **Models & LoRAs ▸ Expand model**. The choice applies to every mode. **Automatic** uses the official file above when it is there, and the selected text encoder with MOSS-Image. The menu lists `.safetensors` files whose names start with `qwen3.5_9b`; GGUF files do not work.
+
+## Downloading and deleting models
+
+In the desktop app, open **Models** in the sidebar. It is also under **Models & LoRAs** in the inspector and in the tray menu, and the start screen offers **Download a model** when you have none. The window lists the models SUTDio knows, with their size and what is already on this computer.
+
+- **Download** fetches only the files you are missing, from the official sources, and checks each one. You can pause, close the window or quit; the next download carries on where it stopped. New models appear in the app's menus without a restart.
+- **Delete** shows which files go and how much space that frees, then asks. Files that another installed model uses are kept. It waits for the queue to be empty. If a file is in use, stop ComfyUI from the connection menu and try again.
+
+SUTDio only deletes files it can download again. Your own copies, links to other folders, and different files with the same name are left alone, and other model files in the folder are not listed. Use **Open folder** for those. In a plain browser **Models** is not there, because only the desktop app can change files on your computer.
 
 ## MOSS-Image
 
 MOSS-Image is the strongest of the three at words and layout: posters, notices and infographics. Pick it in the model menu in the prompt box. Still proofread the result, because it does make spelling mistakes.
 
-The setup wizard does not install it yet. Download these files from [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image) into ComfyUI's `models` folder:
+The desktop app can [download it for you](#downloading-and-deleting-models). To do it by hand, put these files from [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image) in ComfyUI's `models` folder:
 
 | File | Folder | For |
 |---|---|---|

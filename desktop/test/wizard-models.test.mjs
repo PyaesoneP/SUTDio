@@ -26,7 +26,7 @@ test("every manifest file is pinned, checksummed and from an official repo", () 
     assert.ok(f.url.endsWith("/" + name));
     assert.match(f.sha256, /^[0-9a-f]{64}$/);
     assert.ok(Number.isInteger(f.size) && f.size > 0);
-    assert.ok(["diffusion_models", "text_encoders", "vae", "checkpoints", "loras"].includes(f.subfolder));
+    assert.ok(["diffusion_models", "text_encoders", "vae", "checkpoints", "loras", "geometry_estimation"].includes(f.subfolder));
   }
 });
 
@@ -34,8 +34,8 @@ test("every set names known files and says what it needs", () => {
   for (const m of Object.values(M.MANIFEST.models)) {
     for (const f of m.files) assert.ok(M.MANIFEST.files[f], f);
     assert.ok(m.licenseUrl.startsWith("https://"));
-    assert.ok(m.needs.length);
-    for (const n of m.needs) {
+    assert.ok(m.setup === false || m.needs.length);
+    for (const n of m.needs || []) {
       assert.ok(n.vram > 0 && n.ram >= 0);
       if (n.caution) assert.ok(M.MANIFEST.cautions[n.caution], n.caution);
     }
