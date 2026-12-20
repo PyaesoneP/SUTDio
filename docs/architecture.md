@@ -48,9 +48,17 @@ The whole UI in one file. Key pieces:
     and `EmptyFlux2LatentImage` →
     `VAEDecode` → `SaveImage`. Distilled defaults are four steps and CFG 1; base
     defaults are twenty steps and CFG 5. Editing remains H3-only for this profile.
-    Renamed adopted checkpoints are outside this filename-based profile.
-    The wizard manifest marks the set `candidate` and leaves it out of tier recommendations
-    until target-hardware validation.
+    The recommended FLUX.2 size is 1024x1024 (1 MP, 1:1): entering the profile from
+    H3 sets `mp` to 1. The wizard manifest marks the set `candidate` and leaves it
+    out of tier recommendations until target-hardware validation.
+  - **Model profile selector**: the Models section has an explicit profile
+    (Auto, MiniMax H3, FLUX.2 Klein 4B distilled, FLUX.2 Klein 4B base). Auto
+    keeps the filename-based detection above; an explicit profile lifts the
+    filename filters, so a renamed adopted checkpoint, its text encoder and its
+    VAE all show under whatever name they were saved as, and the graph follows
+    the profile, not the filename. The prompt is never touched by a model or
+    profile change, so it carries over in Text to Image; each mode keeps its
+    own saved draft.
   - **Video** is always the native node chain: `UNETLoader`/`UnetLoaderGGUF` → LoRA chain → optional `MiniMaxH3SigmaShift` → `CLIPLoader` → `VAELoader` (video + `VAEDecodeAudio`) → `MiniMaxH3ImageToVideo` (text / first / first+last) or `MiniMaxH3ReferenceToVideo` (images, videos with optional soundtrack, audio) → `MiniMaxH3AddGuide` chain per guide → `SamplerCustomAdvanced` (`RandomNoise` → `BasicGuider` → `KSamplerSelect` → `BasicScheduler`) → `VAEDecode` (+ `VAEDecodeAudio`) → `CreateVideo` → `SaveVideo`.
 - **Validation**: runs through `check()` before queuing; prompt/model/mode-specific errors are surfaced and, for prompt-level failures, filtered from the API-error view (`formatNodeErrors`).
 - **Queue & lifecycle**: `post('prompt', {prompt, client_id})` to ComfyUI; each batch index gets its own seed and graph. The websocket (`/comfy/ws?clientId=`) drives `status`, `execution_start`, `executing` (node name → progress), `progress`, `executed` (outputs merged into the run), `execution_success` / `execution_error` / `execution_interrupted`. A 3 s backstop polls `/history/{prompt_id}` when the socket is down, and binary WS frames render a floating live preview.
