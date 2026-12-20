@@ -1,6 +1,6 @@
 # `runs.jsonl`: the run record
 
-H3 Studio appends one JSON object per line to a log file on every finished or failed run. This is the **AI-use declaration**: a machine-readable record of what was generated, with which inputs, under which settings, and the exact API graph that was sent to ComfyUI.
+SUTDio appends one JSON object per line to a log file on every finished or failed run. This is the **AI-use declaration**: a machine-readable record of what was generated, with which inputs, under which settings, and the exact API graph that was sent to ComfyUI.
 
 The server adds the `logged` timestamp and owns the file (`--log`, default `./runs.jsonl`, created with parent directories). The UI posts the record fire-and-forget; a failed POST is silent, so the file is the durable record. It is **git-ignored**: it contains prompts and outputs, so point it at a project directory and keep it out of version control (`./run.sh --log ~/your-project/runs.jsonl`).
 
