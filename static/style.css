@@ -475,7 +475,7 @@ body.insp-closed .inspector { visibility: hidden; }
   width: auto; margin: 0; border-radius: 999px; padding-left: 12px; font-size: 12px; font-weight: 600;
   text-overflow: ellipsis;
 }
-#bldBtn { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+#bldBtn, #expandBtn:not(.hidden) { display: inline-flex; align-items: center; gap: 5px; flex: none; }
 button.send {
   display: inline-grid; place-items: center; flex: none; margin-left: auto; width: 36px; height: 36px; min-height: 0; padding: 0;
   border: none; border-radius: 50%; color: var(--accent-ink);
