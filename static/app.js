@@ -60,6 +60,14 @@ const officialImage = () => /h3_image/i.test(val('model'));
 // must not leak into video loader or LoRA handling.
 const flux2Klein4B = () => S.mode !== 'video' && isFlux2Profile(modelProfile());
 const flux2Distilled = () => modelProfile() === 'flux2-distilled';
+// BFL documents up to four reference pictures for Klein; H3 takes as many as the slots allow.
+const FLUX2_MAX_PICTURES = 4;
+const pictureLimit = key => {
+  const max = +$(`[data-list="${key}"]`).dataset.max;
+  return key === 'multi' && flux2Klein4B() ? Math.min(max, FLUX2_MAX_PICTURES) : max;
+};
+// H3 reads <Picture N> tags. BFL's guides refer to pictures as "image 1", "image 2".
+const pictureRef = n => flux2Klein4B() ? `image ${n}` : `<Picture ${n}>`;
 function setFlux2Defaults() {
   setVal('steps', flux2Distilled() ? 4 : 20);
   setVal('sampler', 'euler');
@@ -197,16 +205,11 @@ function fillModeOptions({ applyDefaults = false } = {}) {
     // user chose the size while in this profile (S.mpChosen, persisted in snap()).
     if (applyDefaults && flux2 && !S.mpChosen && +val('mp') === 3) setVal('mp', 1);
     if (applyDefaults && off && +val('steps') === 50 && val('sampler') === 'er_sde') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
-    const aspects = flux2 ? ['1:1', '16:9', '9:16', '4:3', '3:2', '2:3']
+    const ratios = ['1:1', '16:9', '9:16', '4:3', '3:2', '2:3'];
+    const aspects = flux2 ? (m === 't2i' ? ratios : ['source image', ...ratios])
       : m === 't2i' ? opts('H3StudioGenerate', 'aspect_ratio') : opts('H3StudioEdit', 'aspect_ratio');
-    fill('aspect', aspects, flux2 ? '1:1' : m === 't2i' ? '1:1 square' : 'source image');
+    fill('aspect', aspects, m !== 't2i' ? 'source image' : flux2 ? '1:1' : '1:1 square');
   }
-  const flux2Image = m !== 'video' && flux2Klein4B();
-  $$('#tabs button').forEach(b => {
-    const unsupported = flux2Image && ['i2i', 'multi'].includes(b.dataset.mode);
-    b.disabled = unsupported;
-    b.title = unsupported ? 'FLUX.2 Klein 4B currently supports Text to Image only.' : '';
-  });
   renderLoras();
 }
 
@@ -223,17 +226,6 @@ function snap() {
 }
 function applySnap(s) {
   if (!s) return;
-  if (['i2i', 'multi'].includes(S.mode) && s.v
-      && (isFlux2KleinName(s.v.model) || isFlux2Profile(s.v.profile))) {
-    const v = { ...s.v };
-    delete v.model;
-    delete v.profile;
-    delete v.steps;
-    delete v.sampler;
-    delete v.scheduler;
-    s = { ...s, v, loras: [] };
-    save('form.' + S.mode, s);
-  }
   for (const [k, x] of Object.entries(s.v || {})) {
     if (k.startsWith('radio:')) { const r = $(`input[name="${k.slice(6)}"][value="${x}"]`); if (r) r.checked = true; }
     else { const el = document.getElementById(k); if (!el) continue;
@@ -248,47 +240,43 @@ function applySnap(s) {
 const persistForm = () => save('form.' + S.mode, snap());
 const persistAssets = () => save('assets', { lists: S.lists, guides: S.guides });
 
-function setMode(m, { keepForm = false, preserveModel = false } = {}) {
-  if (m !== 'video' && flux2Klein4B() && ['i2i', 'multi'].includes(m)) {
-    m = 't2i';
-    toast('warn', 'Text to Image only', 'FLUX.2 Klein 4B edit modes are not available yet.');
-  }
-  if (!keepForm) persistForm();
+function setMode(m) {
+  persistForm();
   S.mode = m;
   save('mode', m);
   document.body.classList.remove('sb-open');
   $$('#tabs button').forEach(b => { const on = b.dataset.mode === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   S.sel.clear(); updateBulk();
-  if (!keepForm) {
-    const d = DEFAULTS[group(m)];
-    const prevProfile = S.lastProfile;
-    S.loras = [];
-    setVal('steps', d.steps); setVal('prefix', d.prefix);
-    fillModeOptions();
-    setVal('sampler', d.sampler); setVal('scheduler', d.scheduler);
-    applySnap(load('form.' + m, null));
-    if (m !== 'video' && +val('steps') === d.steps && val('sampler') === d.sampler) {
-      if (flux2Klein4B()) { S.prevH3Mp = +val('mp'); S.mpChosen = false; setFlux2Defaults(); }
-      else if (officialImage()) { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
-    } else if (m !== 'video' && flux2Klein4B() && isFlux2DefaultSampling(+val('steps'), val('sampler'))
-               && !S.mpChosen && +val('mp') === 3) {
-      // A saved FLUX.2 session still carrying the H3 3 MP default: FLUX.2 starts at 1 MP.
-      setVal('mp', 1);
-    } else if (m !== 'video' && isFlux2Profile(prevProfile) && !flux2Klein4B()) {
-      setVal('mp', S.prevH3Mp ?? 3);
+  const d = DEFAULTS[group(m)];
+  const prevProfile = S.lastProfile;
+  S.loras = [];
+  setVal('steps', d.steps); setVal('prefix', d.prefix);
+  fillModeOptions();
+  setVal('sampler', d.sampler); setVal('scheduler', d.scheduler);
+  const saved = load('form.' + m, null);
+  applySnap(saved);
+  // First FLUX.2 visit to an edit tab: keep the source picture's shape, not the last tab's ratio.
+  if (!saved && ['i2i', 'multi'].includes(m) && flux2Klein4B()) setVal('aspect', 'source image');
+  if (m !== 'video' && +val('steps') === d.steps && val('sampler') === d.sampler) {
+    if (flux2Klein4B()) {
+      if (!isFlux2Profile(prevProfile)) { S.prevH3Mp = +val('mp'); S.mpChosen = false; }
+      setFlux2Defaults();
     }
+    else if (officialImage()) { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
+  } else if (m !== 'video' && flux2Klein4B() && isFlux2DefaultSampling(+val('steps'), val('sampler'))
+             && !S.mpChosen && +val('mp') === 3) {
+    // A saved FLUX.2 session still carrying the H3 3 MP default: FLUX.2 starts at 1 MP.
+    setVal('mp', 1);
+  } else if (m !== 'video' && !saved && isFlux2Profile(prevProfile) && !flux2Klein4B()) {
+    setVal('mp', S.prevH3Mp ?? 3);
   }
   fillModeOptions();
   refresh();
-  if (!preserveModel) syncLastModel();
+  syncLastModel();
 }
 
 /* ───────── visibility, labels, derived values ───────── */
 function refresh() {
-  if (S.mode !== 'video' && flux2Klein4B() && ['i2i', 'multi'].includes(S.mode)) {
-    setMode('t2i', { keepForm: true });
-    return;
-  }
   // The profile selector is for image models only; video is H3-only.
   const profileEl = $('#profile');
   if (profileEl && profileEl.closest('label')) profileEl.closest('label').classList.toggle('hidden', S.mode === 'video');
@@ -312,6 +300,12 @@ function refresh() {
   const m = S.mode, vm = radio('vmode');
   const flux2Image = m !== 'video' && flux2Klein4B();
   if (m !== 'video' && trimH3LorasForFlux2()) persistForm();
+  // Picture labels and the slot limit depend on the model family.
+  const slots = $('#slots-multi'), family = flux2Image ? 'flux2' : 'h3';
+  if (slots.dataset.family !== family) {
+    slots.dataset.family = family;
+    renderList('i2i'); renderList('multi');
+  }
   const scheduler = $('#scheduler');
   if (scheduler) {
     scheduler.disabled = flux2Image;
@@ -328,8 +322,10 @@ function refresh() {
   $('#promptLabel').textContent = m === 't2i' || m === 'video' ? 'Prompt' : 'Instruction';
   $('#promptHint').textContent = {
     t2i: 'Used as-is: no hidden preservation wording.',
-    i2i: 'Describe the change; say what must stay. "<Picture 1>." is prepended automatically if missing.',
-    multi: 'Assign each picture a role, e.g. "Keep the room from <Picture 1>, use the light of <Picture 2>."',
+    i2i: flux2Image ? 'Say what changes and what it becomes, e.g. "Replace the mug with a glass of water."'
+      : 'Describe the change; say what must stay. "<Picture 1>." is prepended automatically if missing.',
+    multi: flux2Image ? `Give each picture a role, e.g. "Put the mug from image 2 on the table in image 1." Up to ${FLUX2_MAX_PICTURES} pictures.`
+      : 'Assign each picture a role, e.g. "Keep the room from <Picture 1>, use the light of <Picture 2>."',
     video: { t2v: 'Describe picture and sound. Timelines like "[0s-2s] …" work; H3 also generates audio.',
              first: 'The first frame is fixed; describe the motion, camera and sound that follow.',
              firstlast: 'Describe how the shot gets from the first frame to the last.',
@@ -355,8 +351,8 @@ function autosize(ta) {
 
 function tagsForMode() {
   const m = S.mode;
-  if (m === 'i2i') return ['<Picture 1>'];
-  if (m === 'multi') return S.lists.multi.map((_, i) => `<Picture ${i + 1}>`);
+  if (m === 'i2i') return [pictureRef(1)];
+  if (m === 'multi') return S.lists.multi.map((_, i) => pictureRef(i + 1));
   if (m === 'video' && radio('vmode') === 'ref') {
     const t = S.lists.refImg.map((_, i) => `<Picture ${i + 1}>`);
     let a = 0;
@@ -1014,9 +1010,9 @@ function dropEl(kind, multiple, onFiles) {
   return d;
 }
 async function addFiles(key, files, asset) {
-  const host = $(`[data-list="${key}"]`), max = +host.dataset.max, list = S.lists[key];
+  const max = pictureLimit(key), list = S.lists[key];
   try {
-    const items = asset ? [asset] : await Promise.all(files.slice(0, max - list.length).map(upload));
+    const items = asset ? [await measure(asset)] : await Promise.all(files.slice(0, max - list.length).map(upload));
     if (max === 1) list.splice(0, list.length);
     list.push(...items.slice(0, max - list.length));
   } catch (e) { showErr('Upload failed: ' + e.message); }
@@ -1024,10 +1020,10 @@ async function addFiles(key, files, asset) {
 }
 function renderList(key) {
   const host = $(`[data-list="${key}"]`), list = S.lists[key];
-  const max = +host.dataset.max, kind = host.dataset.kind, tagName = host.dataset.tag;
+  const max = pictureLimit(key), kind = host.dataset.kind, tagName = host.dataset.tag;
   host.innerHTML = '';
   list.forEach((a, i) => {
-    let tag = tagName ? `<${tagName} ${i + 1}>` : '';
+    let tag = !tagName ? '' : ['i2i', 'multi'].includes(key) ? pictureRef(i + 1) : `<${tagName} ${i + 1}>`;
     if (key === 'refAud') tag = `<Audio ${(val('refVidAudio') ? S.lists.refVid.length : 0) + i + 1}>`;
     const el = slotEl(a, tag, () => { list.splice(i, 1); changed(); });
     if (max > 1) {
@@ -1089,10 +1085,7 @@ const L = (k, i = 0) => [k, i];
 
 function buildImage(seed) {
   const m = S.mode, g = Graph();
-  if (flux2Klein4B()) {
-    if (m !== 't2i') throw new Error('FLUX.2 Klein 4B currently supports Text to Image only.');
-    return buildFlux2KleinImage(g, seed);
-  }
+  if (flux2Klein4B()) return buildFlux2KleinImage(g, seed);
   if (officialImage()) return buildOfficialImage(g, seed);
   let models = g.add('H3StudioModels', { diffusion_model: val('model'), text_encoder: val('te'), video_vae: val('vae'), turbo_lora: 'None' });
   for (const l of S.loras) if (l.name !== 'None' && +l.strength !== 0)
@@ -1140,8 +1133,10 @@ function buildOfficialImage(g, seed) {
   return g.p;
 }
 
-/* FLUX.2 Klein 4B official text-to-image path. Distilled uses CFG 1 and four steps;
-   the base variant uses CFG 5 and twenty steps. Editing is unavailable for this profile. */
+/* FLUX.2 Klein 4B, following ComfyUI's official text-to-image and image-edit templates.
+   Distilled uses CFG 1 and four steps; the base variant uses CFG 5 and twenty steps.
+   Edits attach each picture to both conditionings as a reference latent, in order, so
+   "image 1" in the prompt is the first picture. */
 function buildFlux2KleinImage(g, seed) {
   let model = g.add('UNETLoader', { unet_name: val('model'), weight_dtype: 'default' });
   for (const l of S.loras) if (l.name !== 'None' && +l.strength !== 0)
@@ -1149,10 +1144,21 @@ function buildFlux2KleinImage(g, seed) {
   const clip = g.add('CLIPLoader', { clip_name: val('te'), type: 'flux2', device: 'default' });
   const vae = g.add('VAELoader', { vae_name: val('vae') });
   const c = imgCanvas() || [r32(Math.sqrt(+val('mp') * MB)), r32(Math.sqrt(+val('mp') * MB))];
-  const positive = g.add('CLIPTextEncode', { clip: L(clip), text: val('prompt') });
-  const negative = flux2Distilled()
+  let positive = g.add('CLIPTextEncode', { clip: L(clip), text: val('prompt') });
+  let negative = flux2Distilled()
     ? g.add('ConditioningZeroOut', { conditioning: L(positive) })
     : g.add('CLIPTextEncode', { clip: L(clip), text: '' });
+  const pics = S.mode === 't2i' ? [] : S.mode === 'i2i' ? S.lists.i2i : S.lists.multi;
+  for (const a of pics) {
+    // 1 MP per reference, as in the templates. Steps of 32 match imgCanvas(), so a 1 MP edit
+    // that keeps the source shape lines up with its reference pixel for pixel.
+    const scaled = g.add('ImageScaleToTotalPixels', {
+      image: L(g.add('LoadImage', { image: loaderName(a) })), upscale_method: 'lanczos', megapixels: 1, resolution_steps: 32,
+    });
+    const ref = g.add('VAEEncode', { pixels: L(scaled), vae: L(vae) });
+    positive = g.add('ReferenceLatent', { conditioning: L(positive), latent: L(ref) });
+    negative = g.add('ReferenceLatent', { conditioning: L(negative), latent: L(ref) });
+  }
   const guider = g.add('CFGGuider', {
     model: L(model), positive: L(positive), negative: L(negative), cfg: flux2Distilled() ? 1 : 5,
   });
@@ -1236,7 +1242,8 @@ function check() {
   if (m === 'i2i' && !S.lists.i2i.length) errs.push('Add the source image.');
   if (m === 'multi' && !S.lists.multi.length) errs.push('Add at least Picture 1.');
   if (m !== 'video' && flux2Klein4B()) {
-    if (m !== 't2i') errs.push('FLUX.2 Klein 4B currently supports Text to Image only.');
+    if (m === 'multi' && S.lists.multi.length > FLUX2_MAX_PICTURES)
+      errs.push(`FLUX.2 Klein 4B takes up to ${FLUX2_MAX_PICTURES} pictures. Remove ${S.lists.multi.length - FLUX2_MAX_PICTURES} to continue.`);
     if (/\.gguf$/i.test(val('model'))) errs.push('FLUX.2 Klein 4B uses UNETLoader, not GGUF checkpoints.');
     if (!val('te')) errs.push('No FLUX.2 Klein text encoder found in ComfyUI.');
     if (!val('vae')) errs.push('No FLUX.2 VAE found in ComfyUI.');
@@ -1601,7 +1608,7 @@ function cardEl(run, shown) {
   };
   if (first?.kind === 'image') {
     const asset = { filename: first.filename, subfolder: first.subfolder, type: first.type, kind: 'image' };
-    act('wand', 'Refine: fix one thing in this result with the Prompt Builder', () => refineResult(asset));
+    act('wand', 'Refine: fix one thing in this result', () => refineResult(asset));
     act('send', 'Use as Picture 1 in Image to Image', () => sendTo('i2i', asset));
     act('plus', 'Add to Multi-image pictures', () => sendTo('multi', asset));
     act('film', 'Use as first frame', () => sendTo('first', asset));
@@ -1658,9 +1665,11 @@ function lbClose() {
 }
 function sendTo(key, asset) {
   return measure(asset).then(a => {
-    if (key === 'multi') S.lists.multi.length < 9 && S.lists.multi.push(a); else S.lists[key] = [a];
     const target = { i2i: 'i2i', multi: 'multi', first: 'video', last: 'video' }[key];
-    if (S.mode !== target) setMode(target);
+    if (S.mode !== target) setMode(target);   // first, because the picture limit depends on that tab's model
+    if (key !== 'multi') S.lists[key] = [a];
+    else if (S.lists.multi.length < pictureLimit('multi')) S.lists.multi.push(a);
+    else toast('warn', 'Picture slots are full', `This model takes up to ${pictureLimit('multi')} pictures. Remove one first.`);
     if (key === 'first' && radio('vmode') !== 'firstlast') $('input[name=vmode][value=first]').checked = true;
     if (key === 'last') $('input[name=vmode][value=firstlast]').checked = true;
     changed(); persistForm();
@@ -1671,7 +1680,13 @@ function sendTo(key, asset) {
 const BLD_REFINE = { refine: true, subs: [{ what: '', rel: 'partial', detail: '' }], adds: [],
   target: 'is the same image with one change: ',
   changes: 'everything outside the edited area stays as it is; the camera angle and framing remain the same', texts: [] };
+/* The model Image to Image will open with: each tab remembers its own. */
+function editTabUsesFlux2() {
+  const v = S.mode === 'i2i' ? null : load('form.i2i', null)?.v;
+  return v ? isFlux2Profile(v.profile && v.profile !== 'auto' ? v.profile : profileForName(v.model)) : flux2Klein4B();
+}
 async function refineResult(asset) {
+  if (editTabUsesFlux2()) { await sendTo('i2i', asset); $('#prompt').focus(); return; }   // the builder writes H3 prompts
   const cur = S.bld.i2i, typed = x => String(x || '').trim();
   const has = cur && (typed(cur.target) || typed(cur.changes) || (cur.subs || []).some(s => typed(s.what) || typed(s.detail))
     || (cur.adds || []).some(a => typed(a.what)) || (cur.texts || []).some(t => typed(t.text)));
@@ -1872,8 +1887,8 @@ function init() {
   syncLastModel();
 
   const onFormInput = e => {
-    // Selects fire input before change. Refreshing here would switch modes before
-    // onFormChange has compared the old model with the new one.
+    // Selects fire input before change. Leave both to onFormChange, which compares the
+    // old model with the new one before anything is saved or refreshed.
     if (e.target.id === 'model' || e.target.id === 'profile') return;
     if (e.target.id === 'prompt') S.promptSource = 'raw';
     if (e.target.closest('#builder')) {   // builder fields write straight to state; only the preview refreshes
@@ -1899,8 +1914,8 @@ function init() {
       return;
     }
     // Model and profile changes share one path. The prompt field is never touched
-    // here, so the current prompt carries over across models and profiles in t2i;
-    // each mode keeps its own saved draft, and a bounced edit draft stays put.
+    // here, so the current prompt and pictures carry over across models and profiles;
+    // each mode keeps its own saved draft.
     const previousModel = S.lastModel;
     const previousProfile = S.lastProfile ?? profileForName(previousModel);
     const previousSteps = +val('steps'), previousSampler = val('sampler');
@@ -1915,24 +1930,18 @@ function init() {
         else toast('warn', `${PROFILE_LABELS[explicitProfile()]} not found`, 'If you renamed the checkpoint, choose its file under Models & LoRAs.');
       }
     }
-    const bounceToT2i = flux2Klein4B() && ['i2i', 'multi'].includes(S.mode);
-    if (bounceToT2i) {
-      toast('warn', 'Text to Image only', 'FLUX.2 Klein 4B edit modes are not available yet.');
-      setMode('t2i', { keepForm: true, preserveModel: true });
-    }
     fillModeOptions();
     const nextProfile = modelProfile();
-    const sampling = bounceToT2i && flux2Klein4B()
-      ? 'flux2'
-      : samplingProfileForProfiles(previousProfile, nextProfile, previousSteps, previousSampler, S.mode, val('model'));
+    const sampling = samplingProfileForProfiles(previousProfile, nextProfile, previousSteps, previousSampler, S.mode, val('model'));
     const enteringFlux2 = !isFlux2Profile(previousProfile) && isFlux2Profile(nextProfile);
     if (sampling === 'flux2') {
       setFlux2Defaults();
-      // Entering FLUX.2 starts from its recommended 1024x1024, not the H3 size.
+      // Entering FLUX.2 starts from its recommended 1 MP, not the H3 size.
       // Remember the H3 size so leaving FLUX.2 restores it. The entry size is a
       // profile default, not a user choice, so a later 3 MP is only stale if
       // the user never picked a size in this profile.
-      if (enteringFlux2) { S.prevH3Mp = +val('mp'); S.mpChosen = false; setVal('mp', 1); setVal('aspect', '1:1'); }
+      if (enteringFlux2) { S.prevH3Mp = +val('mp'); S.mpChosen = false; setVal('mp', 1);
+        setVal('aspect', S.mode === 't2i' ? '1:1' : 'source image'); }
     }
     else if (sampling === 'h3-official') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
     else if (sampling === 'h3-custom') {
@@ -2089,8 +2098,10 @@ function init() {
     if (!assets.length) return toast('warn', 'Nothing to send', 'Select runs that produced images.');
     if (assets.length === 1) { sendTo('i2i', assets[0]); return; }
     if (S.mode !== 'multi') setMode('multi');
-    for (const a of assets) { if (S.lists.multi.length >= 9) break; measure(a).then(m => { S.lists.multi.push(m); changed(); }); }
-    toast('ok', `Sent ${assets.length} images to Multi-image`, 'Each becomes a Picture card (max 9).');
+    const max = pictureLimit('multi'), sent = assets.slice(0, Math.max(0, max - S.lists.multi.length));
+    if (!sent.length) return toast('warn', 'Picture slots are full', `This model takes up to ${max} pictures. Remove one first.`);
+    Promise.all(sent.map(measure)).then(list => { S.lists.multi.push(...list); changed(); });
+    toast('ok', `Sent ${sent.length} of ${assets.length} images to Multi-image`, `Each becomes a Picture card (max ${max}).`);
   };
   $('#themeBtn').onclick = cycleTheme;
   $('#err').onclick = e => { if (e.target.closest('.err-x')) showErr(''); };

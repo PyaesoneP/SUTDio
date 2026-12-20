@@ -105,7 +105,7 @@
         "te": "qwen_3_4b.safetensors",
         "vae": "flux2-vae.safetensors"
       },
-      "note": "Smaller download, text to image only. Image editing and video still need a MiniMax H3 set."
+      "note": "Smaller download, for text to image and image editing. Video still needs a MiniMax H3 set."
     }
   },
   "tiers": {

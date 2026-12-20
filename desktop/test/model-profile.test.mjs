@@ -192,7 +192,7 @@ test("a FLUX.2 profile does not leak into video mode", () => {
 const fillSource = app.slice(app.indexOf("function fill("), app.indexOf("async function loadInfo"));
 const fillModeSource = app.slice(app.indexOf("function fillModeOptions"), app.indexOf("/* ───────── form snapshots"));
 
-function makeFillHarness(values) {
+function makeFillHarness(values, mode = "t2i") {
   const elements = {};
   for (const id of ["sampler", "scheduler", "model", "te", "vae", "avae", "aspect", "steps", "mp"])
     elements[id] = { value: values[id] ?? "", innerHTML: "", tagName: "SELECT" };
@@ -206,7 +206,7 @@ function makeFillHarness(values) {
     "H3StudioGenerate:aspect_ratio": ["1:1 square"],
   };
   const sandbox = {
-    S: { mode: "t2i", loras: [], lastProfile: "h3", mpChosen: !!values.mpChosen },
+    S: { mode, loras: [], lastProfile: "h3", mpChosen: !!values.mpChosen },
     DEFAULTS: { img: { steps: 50, sampler: "er_sde", scheduler: "simple", prefix: "test" },
                 video: { steps: 20, sampler: "res_multistep", scheduler: "simple", prefix: "test" } },
     val: (id) => values[id],
@@ -262,14 +262,28 @@ test("explicit FLUX.2 profile clears stale H3 encoder and VAE and excludes GGUF"
   assert.ok(!elements.model.innerHTML.includes(".gguf"));
 });
 
-test("restoring a saved FLUX.2 profile into an edit mode strips profile and sampling state", () => {
-  const { api, S, values, forms } = makeHarness();
-  forms["form.i2i"] = { v: { model: RENAMED, profile: "flux2-distilled", steps: 4, sampler: "euler", scheduler: "simple" }, loras: [] };
-  values.model = H3;
-  values.steps = 50;
-  S.mode = "i2i";
-  api.applySnap(forms["form.i2i"]);
-  assert.equal(forms["form.i2i"].v.profile, undefined);
-  assert.equal(forms["form.i2i"].v.steps, undefined);
-  assert.equal(values.steps, 50);
+test("edit tabs offer the source picture's shape first under FLUX.2", () => {
+  const values = { model: FLUX, profile: "auto", te: "qwen_3_4b.safetensors", vae: "flux2-vae.safetensors",
+                   steps: 4, sampler: "euler", scheduler: "simple", mp: 1, aspect: "" };
+  const edit = makeFillHarness(values, "i2i");
+  edit.api.fillModeOptions();
+  assert.equal(edit.elements.aspect.value, "source image");
+  assert.match(edit.elements.aspect.innerHTML, /source image.*16:9/);
+
+  const text = makeFillHarness(values, "t2i");
+  text.api.fillModeOptions();
+  assert.equal(text.elements.aspect.value, "1:1");
+  assert.doesNotMatch(text.elements.aspect.innerHTML, /source image/);
+});
+
+test("picture labels and limits follow the model", () => {
+  const make = (model, mode = "multi") => new Function("val", "S", "$", `${helperSource}\nreturn { pictureRef, pictureLimit };`)(
+    (id) => ({ model, profile: "auto" })[id], { mode }, (selector) => ({ dataset: { max: selector.includes("multi") ? "9" : "1" } }));
+  const flux = make(FLUX), h3 = make(H3);
+  assert.equal(flux.pictureRef(2), "image 2");
+  assert.equal(flux.pictureLimit("multi"), 4);
+  assert.equal(flux.pictureLimit("i2i"), 1);
+  assert.equal(h3.pictureRef(2), "<Picture 2>");
+  assert.equal(h3.pictureLimit("multi"), 9);
+  assert.equal(make(FLUX, "video").pictureRef(1), "<Picture 1>"); // video is always H3
 });

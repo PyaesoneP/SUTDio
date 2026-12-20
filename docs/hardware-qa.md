@@ -52,6 +52,25 @@ sampled about every 200 ms and is the total for the card.
 - The app graph came from the real `buildFlux2KleinImage` in `static/app.js`, queued directly
   to ComfyUI. The browser UI was not clicked through.
 
+### Editing, through the browser UI
+
+Same machine and ComfyUI settings. Pictures were generated for the test. Times are the app's
+own run times, which are taken after the model is loaded.
+
+| Run | Output | Time |
+| --- | --- | --- |
+| Image to Image, recolour a mug | 1248x832 | 4.8 s |
+| Multi-image, 2 pictures, place a lamp on a table | 1248x832 | 7.6 s |
+| Multi-image, 4 pictures | 1248x832 | 15.6 s |
+
+- Peak VRAM for the whole session was 11,746 MiB, sampled every 200 ms.
+- The recolour left the rest of the picture in place: no pixel shift, and an average
+  difference of 3.7 out of 255 across the right half.
+- A 2527x2999 upload also worked and kept its shape (928x1120).
+- The four-picture run followed the recolour but put the lamp inside the mug. Its prompt only
+  said "on the table"; the two-picture prompt named a spot and was placed correctly.
+- Not tested: the base variant, LoRAs with edits, and editing photos of people.
+
 Limits of this evidence:
 
 - ComfyUI loads weights dynamically and fills most of the card, so these peaks are not

@@ -34,11 +34,22 @@ The toolbar also has the search field, the theme switch (system → light → da
 | Mode | Use for |
 |---|---|
 | Text to Image | New images from a prompt. |
-| Image to Image | One-source editing: upload exactly one Picture 1. `<Picture 1>` is auto-prepended to the prompt. |
-| Multi-image | Up to 9 Pictures (Picture 1 is the source); extra references are referenced as `<Picture 2>`…. The builder supports one card per Picture. |
+| Image to Image | One-source editing: upload exactly one Picture 1. With MiniMax H3, `<Picture 1>` is auto-prepended to the prompt. |
+| Multi-image | Up to 9 Pictures with MiniMax H3, up to 4 with FLUX.2 Klein (Picture 1 is the source). H3 refers to extra pictures as `<Picture 2>`…; FLUX.2 calls them `image 2`…. The builder supports one card per Picture. |
 | Video | Text → video, first/first+last frame, or reference-guided video (see below). |
 
-Each mode has separate persisted form state (`localStorage`, prefix `h3studio.`).
+Each mode has separate persisted form state (`localStorage`, prefix `h3studio.`), including its model, so Text to Image can stay on one model while Image to Image uses another.
+
+### Editing with FLUX.2 Klein
+
+Write the change as an instruction: what changes, and what it becomes. The pictures already carry the visual detail, so there is no need to describe them again.
+
+- One picture: "Change the mug's colour from red to deep cobalt blue."
+- Several pictures: give each one a role and say where things go. "Place the lamp from image 2 on the right side of the table in image 1, next to the books."
+
+Be exact about position. In testing, "on the table" alone put a lamp inside a mug. The result follows the shape of image 1 unless you pick another aspect ratio. The prompt builder writes H3 prompts, so it is hidden here, and **Refine** on a result card opens the picture in Image to Image with the cursor in the prompt box.
+
+Black Forest Labs' own advice is in its [prompt reference](https://docs.bfl.ai/guides/prompting_unified_reference) (see FLUX.2 [klein]) and [FLUX.2 image editing](https://docs.bfl.ai/flux_2/flux2_image_editing) pages.
 
 ## Prompt builder
 

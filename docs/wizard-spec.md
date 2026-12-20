@@ -73,7 +73,7 @@ a download button.
 | Hardware | Primary | Alternative | Why |
 | --- | --- | --- | --- |
 | 24 GB VRAM | MiniMax H3 (w4a8 transformer, nvfp4 encoder) | H3 int8 set | Full H3 Studio experience |
-| 16 GB VRAM, 32 GB+ RAM | MiniMax H3 small official set | FLUX.2 Klein 4B (text to image only) | H3 remains the default; FLUX.2 is a smaller download, validated on a 12 GB card |
+| 16 GB VRAM, 32 GB+ RAM | MiniMax H3 small official set | FLUX.2 Klein 4B (images only, no video) | H3 remains the default; FLUX.2 is a smaller download, validated on a 12 GB card |
 | 8 GB VRAM, 32 GB+ RAM | H3 slow path (w4a8 + heavy offload) | H3 int8 set (existing option, validation required) | H3 remains the only implemented recommendation; FLUX.2 passed on a 12 GB card, but its 8 GB fit is unproven |
 | 8 GB VRAM, under 32 GB RAM | None yet | None yet | Do not infer a fit from file size |
 | 6 GB VRAM | None yet | SDXL-Lightning or SD 1.5 after exact artifact and graph validation | No current recommendation |
@@ -136,7 +136,7 @@ repository outside the approved owner list.
 The FLUX.2 entry is `validated` and listed as a 16 GB alternative. Recommendation logic
 filters any set whose manifest status is `candidate`, so a new family stays hidden until
 a hardware run is recorded in `docs/hardware-qa.md`. This integration supports
-text to image only. In the app, a renamed checkpoint needs an explicit model profile.
+text to image and image editing, not video. In the app, a renamed checkpoint needs an explicit model profile.
 
 The lineup is deliberately gated-free: no model in the default set requires a
 Hugging Face login or a click-through agreement, because a login wall breaks
