@@ -37,7 +37,7 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 - **Header**: shows only the SUTDio logo. The "MiniMax H3 · ComfyUI" tagline is gone, since the app is not meant to stay tied to one model.
 - **Prompt builder, What changes**: the chips name physical properties (light direction and colour, shadow direction, grain and sharpness) instead of "lighting and shadows match the original scene". The preview warns when a draft asks for the rest of the picture to stay unchanged alongside a change that touches all of it, such as rain, night or a painting style.
 
-## [v0.3.0-beta.1]: draft
+## [v0.3.0-beta.1]: 2026-12-16
 
 Status: **draft pre-release**. Milestone 3 (desktop shell and installer) has merged to `main`; this tag cuts that state. Publish only when the pilot is happy, per the release rules.
 
@@ -56,7 +56,7 @@ SUTDio as a Windows desktop app: a native window, the tray, and an installer.
 - The shell keeps its own browser profile, so the persisted gallery and settings are separate from a plain browser's at the same address.
 - The installer CI now installs silently, checks the packaged files inside the asar and launches the app against a real Python on a Windows runner. Tray behavior, notifications and the first-run SmartScreen prompt still need a once-over on pilot hardware (milestone 5).
 
-## [v0.2.0-beta.2]: draft
+## [v0.2.0-beta.2]: 2026-12-13
 
 Status: **draft pre-release**. Published once #47 and #48 are merged; the tag is created from `main` at that point.
 

@@ -58,8 +58,8 @@ ComfyUI the app runs. A set marked `"setup": false` is offered here but not by t
 - `port`: the port for the server and the window. `--port` on the command line wins over it.
 - `updateCheck`: when `true`, the shell asks GitHub Releases once per launch (after the
   window is up) whether a newer version exists, and offers it as a notification. Off by
-  default; it never blocks startup and stays silent on any failure. Nothing else in the app
-  makes an outbound call beyond ComfyUI.
+  default; it never blocks startup and stays silent on any failure. The only other
+  outbound calls are downloads a student starts in the setup wizard or the Models window.
 - The desktop run log lives at `%APPDATA%\SUTDio\runs.jsonl`, in app data rather than the
   install folder, so it survives upgrades and an uninstall that keeps the student's records.
   Browser runs keep logging to the repo folder.
