@@ -51,6 +51,16 @@ Be exact about position. In testing, "on the table" alone put a lamp inside a mu
 
 Black Forest Labs' own advice is in its [prompt reference](https://docs.bfl.ai/guides/prompting_unified_reference) (see FLUX.2 [klein]) and [FLUX.2 image editing](https://docs.bfl.ai/flux_2/flux2_image_editing) pages.
 
+## Expand
+
+**Expand**, next to Prompt Builder, turns a short idea into a detailed prompt with a language model on your own computer. It works in Text to Image with MiniMax H3 and MOSS-Image, and in Image to Image and Multi-image with MiniMax H3. Both were trained on long descriptions, so it helps most with one-line prompts: in our tests a one-line chart prompt gave a table of gibberish with H3, and the expanded one a correct bar chart.
+
+The result replaces the prompt box so you can read and change it first; **Undo** brings the short one back. It fills in details you did not give, so check that you agree with them. Put words that should appear in the picture in double quotes; SUTDio warns you if any went missing.
+
+**For edits**, add your pictures first: the language model looks at them, then writes what changes and what stays. Say which picture you mean when there are several ("put the cat from the second picture next to the mug"). In our blind test of eight roughly typed edits, the expanded instructions did what was asked far more often than the short ones, which left a kite in place and forgot a bar in a chart. Read the result before you generate, because it can still miss, or change something you did not mention: in one test it also cleared away two books.
+
+Expand needs `qwen3.5_9b_w4a8_gptq.safetensors` (7.3 GB) from [Comfy-Org/Qwen3.5](https://huggingface.co/Comfy-Org/Qwen3.5) in ComfyUI's `models/text_encoders` folder. The setup wizard does not install it yet. It runs before the image model and does not need more VRAM than H3 does: on a 12 GB card it took 2 to 11 seconds, slowest when the text model was not loaded yet, and peaked at about 9 GB.
+
 ## MOSS-Image
 
 MOSS-Image is the strongest of the three at words and layout: posters, notices and infographics. Pick it in the model menu in the prompt box. Still proofread the result, because it does make spelling mistakes.
@@ -68,7 +78,7 @@ The setup wizard does not install it yet. Download these files from [Comfy-Org/M
 
 Generate names the missing file if a feature needs one you do not have. SUTDio loads the two LoRAs by itself; do not add them to the LoRA stack.
 
-**Expand**, next to Prompt Builder, turns a short idea into a detailed prompt with MOSS-Image's own text encoder. MOSS-Image was trained on long captions, so this helps most with one-line prompts. The result replaces the prompt box so you can read and change it first; **Undo** brings the short one back. Words in double quotes should survive, and SUTDio warns you if any went missing.
+**Expand** works here too, with the text encoder MOSS-Image already uses. See [Expand](#expand).
 
 **Layout** (inspector, Text to Image) says where things go. Drag on the preview to draw a box, drag a box to move it, drag its corner to resize it, or type the position. Give a text box its exact words and how they look; describe what goes in an object or person box. The prompt box still describes the whole picture. Without boxes the prompt is used as written.
 
