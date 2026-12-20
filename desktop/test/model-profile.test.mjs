@@ -135,6 +135,78 @@ test("switching H3 to FLUX.2 by filename also carries the prompt and sets 1 MP",
   assert.equal(forms["form.t2i"].v.prompt, "A mug on a desk");
 });
 
+test("leaving FLUX.2 restores the H3 megapixel size remembered on entry", () => {
+  const { api, values } = makeHarness();
+  values.mp = 2;
+  values.model = FLUX;
+  api.onFormChange(changeEvent("model"));
+  assert.equal(values.mp, 1);
+  values.model = H3;
+  api.onFormChange(changeEvent("model"));
+  assert.equal(values.steps, 6);
+  assert.equal(values.mp, 2);
+});
+
+test("a FLUX.2 profile does not leak into video mode", () => {
+  const values = { model: RENAMED, profile: "flux2-distilled" };
+  const helpers = new Function("val", "S", `${helperSource}\nreturn { flux2Klein4B };`)((id) => values[id], { mode: "video" });
+  assert.equal(helpers.flux2Klein4B(), false);
+  const imageHelpers = new Function("val", "S", `${helperSource}\nreturn { flux2Klein4B };`)((id) => values[id], { mode: "t2i" });
+  assert.equal(imageHelpers.flux2Klein4B(), true);
+});
+
+const fillSource = app.slice(app.indexOf("function fill("), app.indexOf("async function loadInfo"));
+const fillModeSource = app.slice(app.indexOf("function fillModeOptions"), app.indexOf("/* ───────── form snapshots"));
+
+function makeFillHarness(values) {
+  const elements = {};
+  for (const id of ["sampler", "scheduler", "model", "te", "vae", "avae", "aspect", "steps", "mp"])
+    elements[id] = { value: values[id] ?? "", innerHTML: "", tagName: "SELECT" };
+  const lists = {
+    "UNETLoader:unet_name": [H3, FLUX, RENAMED],
+    "UnetLoaderGGUF:unet_name": ["some_h3_checkpoint.gguf"],
+    "CLIPLoader:clip_name": ["qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "qwen_3_4b.safetensors"],
+    "VAELoader:vae_name": ["minimax_h3_image_vae_fp16.safetensors", "flux2-vae.safetensors"],
+    "KSamplerSelect:sampler_name": ["er_sde", "euler"],
+    "BasicScheduler:scheduler": ["simple"],
+    "H3StudioGenerate:aspect_ratio": ["1:1 square"],
+  };
+  const sandbox = {
+    S: { mode: "t2i", loras: [], lastProfile: "h3" },
+    DEFAULTS: { img: { steps: 50, sampler: "er_sde", scheduler: "simple", prefix: "test" },
+                video: { steps: 20, sampler: "res_multistep", scheduler: "simple", prefix: "test" } },
+    val: (id) => values[id],
+    setVal: (id, value) => { values[id] = value; elements[id].value = value; },
+    esc: (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])),
+    group: (mode) => mode === "video" ? "video" : "img",
+    opts: (node, input) => lists[`${node}:${input}`] ?? [],
+    renderLoras: () => {},
+    $$: () => [],
+    document: { getElementById: (id) => elements[id] },
+  };
+  const factory = new Function("sandbox", `with (sandbox) {
+    ${helperSource}
+    ${fillSource}
+    ${fillModeSource}
+    return { fillModeOptions };
+  }`);
+  return { api: factory(sandbox), values, elements };
+}
+
+test("explicit FLUX.2 profile clears stale H3 encoder and VAE and excludes GGUF", () => {
+  const values = { model: RENAMED, profile: "flux2-distilled", te: "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+                   vae: "minimax_h3_image_vae_fp16.safetensors", steps: 50, sampler: "er_sde",
+                   scheduler: "simple", mp: 3, aspect: "1:1 square" };
+  const { api, elements } = makeFillHarness(values);
+  api.fillModeOptions({ applyDefaults: true });
+  assert.equal(elements.te.value, "qwen_3_4b.safetensors");
+  assert.equal(elements.vae.value, "flux2-vae.safetensors");
+  assert.equal(values.steps, 4);
+  assert.equal(values.mp, 1);
+  assert.ok(elements.model.innerHTML.includes(RENAMED));
+  assert.ok(!elements.model.innerHTML.includes(".gguf"));
+});
+
 test("restoring a saved FLUX.2 profile into an edit mode strips profile and sampling state", () => {
   const { api, S, values, forms } = makeHarness();
   forms["form.i2i"] = { v: { model: RENAMED, profile: "flux2-distilled", steps: 4, sampler: "euler", scheduler: "simple" }, loras: [] };

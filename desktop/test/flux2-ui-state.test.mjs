@@ -10,7 +10,7 @@ const app = fs.readFileSync(path.join(HERE, "..", "..", "static", "app.js"), "ut
 const css = fs.readFileSync(path.join(HERE, "..", "..", "static", "style.css"), "utf8");
 const helperSource = app.slice(app.indexOf("const isFlux2KleinName"), app.indexOf("const S = {"));
 const helpers = new Function(`${helperSource}\nreturn {
-  isSupportedImageModelName, isFlux2VaeName, isH3LoraName, isModelFamilyChange, samplingProfileForModelChange,
+  isSupportedImageModelName, isFlux2VaeName, isH3LoraName, isH3TextEncoderName, isFlux2TextEncoderName,
 };`)();
 const trimSource = app.slice(app.indexOf("function trimH3LorasForFlux2"), app.indexOf("function renderLoras"));
 
@@ -36,19 +36,11 @@ test("model and VAE filters accept official paths and reject lookalikes", () => 
   assert.equal(helpers.isFlux2VaeName("other/vae.safetensors"), false);
 });
 
-test("model transitions restore defaults only when FLUX.2 defaults are unchanged", () => {
-  const h3 = "minimax_h3_image_pruned_int8_convrot.safetensors";
-  const flux = "flux-2-klein-4b-fp8.safetensors";
-  assert.equal(helpers.isModelFamilyChange(h3, flux), true);
-  assert.equal(helpers.isModelFamilyChange(flux, h3), true);
-  assert.equal(helpers.isModelFamilyChange(flux, "flux-2-klein-base-4b.safetensors"), false);
-  assert.equal(helpers.isModelFamilyChange(null, flux), false);
-  assert.equal(helpers.samplingProfileForModelChange(h3, flux, 50, "er_sde", "t2i"), "flux2");
-  assert.equal(helpers.samplingProfileForModelChange(flux, h3, 4, "euler", "t2i"), "h3-official");
-  assert.equal(helpers.samplingProfileForModelChange(flux, "minimax_h3_custom.safetensors", 20, "euler", "t2i"), "h3-custom");
-  assert.equal(helpers.samplingProfileForModelChange(flux, h3, 8, "euler", "t2i"), null);
-  assert.equal(helpers.samplingProfileForModelChange(flux, h3, 4, "euler", "video"), null);
-  assert.equal(helpers.samplingProfileForModelChange(flux, "flux-2-klein-base-4b.safetensors", 4, "euler", "t2i"), "flux2");
+test("loader family detectors distinguish H3 from FLUX.2 encoders and VAEs", () => {
+  assert.equal(helpers.isH3TextEncoderName("qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"), true);
+  assert.equal(helpers.isH3TextEncoderName("qwen_3_4b.safetensors"), false);
+  assert.equal(helpers.isFlux2TextEncoderName("qwen_3_4b.safetensors"), true);
+  assert.equal(helpers.isFlux2TextEncoderName("renamed_encoder.safetensors"), false);
 });
 
 test("FLUX.2 trims H3 LoRAs and preserves other entries", () => {
