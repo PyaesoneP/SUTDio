@@ -311,11 +311,6 @@ function refresh() {
     scheduler.disabled = flux2Image;
     scheduler.title = flux2Image ? 'FLUX.2 Klein uses Flux2Scheduler.' : '';
   }
-  const builderButton = $('#bldBtn');
-  if (builderButton) {
-    builderButton.hidden = flux2Image;
-    builderButton.title = flux2Image ? 'Prompt Builder is specific to MiniMax H3.' : '';
-  }
   $$('[data-show]').forEach(el => el.classList.toggle('hidden', !el.dataset.show.split(' ').includes(m)));
   $$('[data-vshow]').forEach(el => { if (m === 'video') el.classList.toggle('hidden', !el.dataset.vshow.split(' ').includes(vm)); });
   $$('[data-custom]').forEach(el => el.classList.toggle('hidden', val('aspect') !== 'custom pixels'));
@@ -338,7 +333,7 @@ function refresh() {
   renderPresets();
   $('#promptCount').textContent = val('prompt').length ? `${val('prompt').length} chars` : '';
   autosize($('#prompt'));
-  if (flux2Image) closeBuilder(); else renderBuilder();
+  renderBuilder();
   syncBandSummaries();
   placeAllSegs();
 }
@@ -374,7 +369,9 @@ function insertAtCursor(text) {
 }
 
 /* ───────── prompt builder ─────────
-   Assembles the fields above into one detailed English paragraph following the official
+   One set of steps and one draft per mode, with a writer per model family (writeH3Prompt,
+   writeFlux2Prompt). Elements marked data-family in the sheet show for that family only.
+   The H3 writer assembles the fields above into one detailed English paragraph following the official
    h3-image-prompt-writing guides (docs/prompt-guide-*.md): T2I writes purpose → subject →
    layout → quoted lettering → light/material → exclusions; editing follows the reference protocol
    <Picture N> definitions → "The target image …" → per-subject relationships → changed details. */
@@ -392,12 +389,17 @@ const BLD_REL_HINT = {
   full: '', partial: 'its shape, position and scale remain while its colour changes',
   transfer: 'body colour transferred to <Subject 1>', weak: 'style reference for the new background, with freely adapted forms',
 };
+const FLUX2_REL_HINT = {
+  full: '', partial: 'from red to deep cobalt blue',
+  transfer: 'green glaze, applied to the mug in image 1', weak: 'the style of the new background',
+};
 const BLD_REL_TIP = {
   full: 'It appears in the result exactly as it is.',
   partial: 'Some of it stays and some changes. Say which below. For a person, keep the face and change the rest.',
   transfer: 'The result takes one exact property from it, such as its colour or material.',
   weak: 'The result only takes inspiration from it, such as a style or mood.',
 };
+const FLUX2_DET_LABEL = { partial: 'What changes, and what it becomes', transfer: 'Which property, and where it goes', weak: 'What it inspires' };
 const BLD_DET_LABEL = { partial: 'What stays and what changes', transfer: 'Which property, and where it goes', weak: 'What it inspires' };
 /* one-click phrases for the free-text steps; clicking again removes the phrase */
 const BLD_SUGG = {
@@ -425,6 +427,8 @@ const BLD_QUICK = [   // appended to a partial-preservation detail; edits to loc
   'body proportions and apparent age remain',
   'clothing changes', 'pose, gaze and expression change', 'the background remains unchanged',
 ];
+const FLUX2_QUICK = ['keep the same shape, position and scale', 'keep the material and texture',
+  'keep the face, hairstyle and skin tone exactly the same', 'keep the pose and expression'];
 /* "Something new" cards: an object that is in none of the pictures. Placement, size against
    something already in the frame, and how it takes the scene's light are what make an
    insertion look photographed rather than pasted on. */
@@ -438,7 +442,7 @@ const BLD_ADD_BLEND = ['lit by the light sources already in the scene, from the 
   'soft contact shadows where it touches surfaces', 'colours muted to match the scene',
   'the same grain, noise and sharpness as the rest of the photo'];
 const bldAddBlank = () => ({ what: '', where: '', size: '', blend: '' });
-const BLD_TEXT_FIELDS = { 'b-subject': 'subject', 'b-layout': 'layout', 'b-light': 'light', 'b-exclude': 'exclude', 'b-target': 'target', 'b-changes': 'changes' };
+const BLD_TEXT_FIELDS = { 'b-subject': 'subject', 'b-layout': 'layout', 'b-light': 'light', 'b-exclude': 'exclude', 'b-target': 'target', 'b-instruction': 'instruction', 'b-changes': 'changes' };
 const BLD_EXAMPLES = {
   t2i: [
     { label: 'Potter · photograph', type: 'photo', ratio: '', noText: true, texts: [], exclude: 'lettering or additional people',
@@ -473,9 +477,41 @@ const BLD_EXAMPLES = {
       texts: [] },
   ],
 };
+/* FLUX.2 examples. `pictures` is how many the edit needs; Image to Image only offers the single-picture ones. */
+const FLUX2_EXAMPLES = {
+  t2i: [
+    { label: 'Florist · photograph', type: 'photo', ratio: '3:2', texts: [],
+      subject: 'a florist in a dark green apron ties a bouquet of white tulips with brown string at a wooden counter, looking down at the knot',
+      layout: 'a medium shot from the front, with the hands and the bouquet in sharp focus and buckets of flowers softly blurred behind',
+      light: 'soft morning light enters from a large window on the left, glowing through the petals and leaving gentle shadows across the counter' },
+    { label: 'Open day · poster', type: 'poster', ratio: '2:3',
+      subject: 'a bold flat-colour design for a school open day, with a large orange paper crane above a pale blue background',
+      layout: 'the crane fills the upper two thirds, with generous empty space around it',
+      texts: [{ text: 'OPEN DAY', where: 'across the bottom in large dark blue sans-serif capitals' }],
+      light: 'even, shadow-free light with crisp paper edges' },
+  ],
+  edit: [
+    { label: 'Mug · colour change', pictures: 1, subs: [{ what: 'mug', rel: 'partial', detail: 'from red to deep cobalt blue' }],
+      changes: 'everything outside the edited area stays as it is' },
+    { label: 'Street · change of season', pictures: 1, instruction: 'Change the season to winter, with fresh snow on the roofs and pavement and pale overcast light',
+      changes: 'the buildings, the camera angle and the framing remain the same' },
+    { label: 'Cat on a bench · adding something new', pictures: 1, subs: [{ what: 'wooden bench', rel: 'full', detail: '' }],
+      adds: [{ what: 'a small orange tabby cat', where: 'sitting on the left end of the bench, tail curled around its paws', size: 'about as tall as the bench backrest',
+        blend: 'lit by the light sources already in the scene, from the same direction, soft contact shadows where it touches surfaces' }] },
+    { label: 'Lamp into a room · two pictures', pictures: 2, instruction: 'Place the lamp from image 2 on the right side of the table in image 1, next to the books',
+      subs: [{ what: 'mug, books and wall', rel: 'full', detail: '' }, { what: '', rel: 'full', detail: '' }] },
+    { label: 'Photo in another style · two pictures', pictures: 2, instruction: 'Change image 1 to match the style of image 2',
+      changes: 'the people, objects and framing of image 1 stay where they are' },
+  ],
+};
+const bldExamples = () => {
+  const kind = bldVariant();
+  if (!flux2Klein4B()) return BLD_EXAMPLES[kind] || [];
+  return (FLUX2_EXAMPLES[kind] || []).filter(x => S.mode !== 'i2i' || x.pictures === 1);
+};
 const bldBlank = kind => kind === 't2i'
   ? { type: 'photo', subject: '', layout: '', light: '', exclude: '', noText: false, texts: [], ratio: '' }
-  : { subs: [], adds: [], target: '', changes: '', texts: [] };
+  : { subs: [], adds: [], target: '', instruction: '', changes: '', texts: [] };
 const bldVariant = () => S.mode === 't2i' ? 't2i' : IMG_MODES.includes(S.mode) ? 'edit' : null;
 const bldState = () => S.bld[S.mode] || (S.bld[S.mode] = bldBlank(bldVariant()));
 const saveBld = () => save('builder', S.bld);
@@ -484,27 +520,28 @@ const bLower = s => /^A[n]? |^The /.test(s) ? s.charAt(0).toLowerCase() + s.slic
 const bDot = s => /[.!?]$/.test(s.trim()) ? s.trim() : s.trim() + '.';
 const bSent = s => { s = bDot(s); return s.charAt(0).toUpperCase() + s.slice(1); };
 
-function bldTextSentences(list) {
+function bldTextSentences(list, asEdit = false) {
   const out = [];
   for (const t of list || []) {
     const lines = String(t.text || '').split('\n').map(s => s.trim()).filter(Boolean);
     if (!lines.length) continue;
     const where = String(t.where || '').trim() || 'in the image';
-    out.push(lines.length === 1 ? `The text ${bq(lines[0])} appears ${where}.`
-      : `The text appears ${where}, arranged on ${lines.length} lines: ${lines.map(bq).join(', then ')}.`);
+    out.push(lines.length === 1 ? (asEdit ? `Add the text ${bq(lines[0])} ${bDot(where)}` : `The text ${bq(lines[0])} appears ${where}.`)
+      : `${asEdit ? 'Add text' : 'The text appears'} ${where}, arranged on ${lines.length} lines: ${lines.map(bq).join(', then ')}.`);
   }
   return out;
 }
 /* later mentions of "a cat" read "the cat"; a name or "the …" is repeated as written */
 const bAddRef = w => /^(a|an)\s+/i.test(w) ? 'the ' + w.replace(/^(a|an)\s+/i, '') : w;
-function bldAddSentences(adds) {
+function bldAddSentences(adds, asEdit = false) {
   const out = [];
   for (const a of adds || []) {
     const w = String(a.what || '').trim().replace(/[.,;]+$/, '');
     if (!w) continue;
     const where = String(a.where || '').trim().replace(/[.,;]+$/, ''), size = String(a.size || '').trim().replace(/[.,;]+$/, '');
     const ref = bAddRef(w), blend = String(a.blend || '').trim();
-    out.push(bSent(where ? `${w} is added, ${where}` : `${w} is added to the scene`));
+    if (asEdit) out.push(bDot(`Add ${w}${where ? `, ${where}` : ' to the scene'}`));
+    else out.push(bSent(where ? `${w} is added, ${where}` : `${w} is added to the scene`));
     if (size) out.push(bSent(`${ref} appears at true scale for the scene, ${size}`));
     if (blend) out.push(bSent(`${ref} takes the scene’s own light: ${blend}`));
   }
@@ -520,9 +557,10 @@ const BLD_GLOBAL = [
   [/\b(?:as an? (?:painting|watercolou?r|sketch|cartoon|illustration|anime)|in the style of|restyled|colour grade|color grade)\b/i, 'a change of style'],
 ];
 function bldConflict(b) {
-  const keep = [b.changes, b.target].map(x => String(x || '')).join(' ');
+  const main = flux2Klein4B() ? b.instruction : b.target;
+  const keep = [b.changes, main].map(x => String(x || '')).join(' ');
   if (!BLD_KEEP_ALL.test(keep)) return null;
-  const said = [b.target, b.changes, ...(b.adds || []).flatMap(a => [a.where, a.blend])]
+  const said = [main, b.changes, ...(b.adds || []).flatMap(a => [a.where, a.blend])]
     .map(x => String(x || '')).join(' ').replace(/\b(?:no|without|not)\s+\w+/gi, ' ');
   for (const [re, kind] of BLD_GLOBAL) {
     const m = said.match(re);
@@ -530,8 +568,9 @@ function bldConflict(b) {
   }
   return null;
 }
-function assemblePrompt() {
-  const b = bldState(), parts = [];
+/* H3: finished-state paragraphs in the order of the vendored guides. */
+function writeH3Prompt(b) {
+  const parts = [];
   if (bldVariant() === 't2i') {
     const t = BLD_TYPES.find(x => x[0] === b.type) || BLD_TYPES[0], subj = (b.subject || '').trim();
     if (subj) parts.push(bSent(b.type === 'free' ? subj : t[2] + bLower(subj)));
@@ -566,11 +605,54 @@ function assemblePrompt() {
   return parts.join(' ');
 }
 
+/* FLUX.2 Klein: subject first, light last, style as a closing tag; edits are instructions.
+   See docs/prompt-notes-flux2.md. Drafts are shared with H3, so fields may hold H3 tags. */
+const FLUX2_STYLE = { photo: 'naturalistic photograph', cinematic: 'cinematic film still', illustration: 'illustration',
+  painting: 'painting', product: 'professional product photograph' };
+function writeFlux2Prompt(b) {
+  const parts = [], trim = x => String(x || '').trim(), bare = x => trim(x).replace(/[.,;]+$/, '');
+  if (bldVariant() === 't2i') {
+    const t = BLD_TYPES.find(x => x[0] === b.type) || BLD_TYPES[0], subj = trim(b.subject), style = FLUX2_STYLE[b.type];
+    if (subj) parts.push(bSent(style || b.type === 'free' ? subj : t[2] + bLower(subj)));
+    if (trim(b.layout)) parts.push(bSent(b.layout));
+    parts.push(...bldTextSentences(b.texts));
+    if (trim(b.light)) parts.push(bSent(b.light));
+    if (style && parts.length) parts.push(`Style: ${style}.`);
+    return parts.join(' ');
+  }
+  const pics = S.lists[S.mode] || [], subs = b.subs || [];
+  // "the red cup in image 1", or the words as typed when they already name a picture
+  const noun = i => {
+    const w = plain(bare(subs[i]?.what), false).replace(/^(the|a|an)\s+/i, '');
+    return !w ? `image ${i + 1}` : /\bimage \d/i.test(w) ? `the ${w}` : `the ${w} in image ${i + 1}`;
+  };
+  function plain(text, subjects = true) {
+    return String(text || '').replace(/<Picture (\d+)>/gi, 'image $1')
+      .replace(/<Subject (\d+)>/gi, (_, n) => subjects ? noun(n - 1) : `image ${n}`);
+  }
+  const named = subs.map((s, i) => ({ ...s, i })).filter(s => trim(s.what) && (!pics.length || s.i < pics.length));
+  if (trim(b.instruction)) parts.push(bSent(plain(b.instruction)));
+  for (const s of named) {
+    const d = bare(plain(s.detail));
+    if (s.rel === 'partial' && d) parts.push(bSent(`Change ${noun(s.i)}${/^(from|to|into|so|by)\b/i.test(d) ? ' ' : ': '}${d}`));
+    if (s.rel === 'transfer') parts.push(bSent(`From ${noun(s.i)}, take ${d ? `the exact ${d.replace(/^(the|its|a|an)\s+/i, '')}` : 'only the property the edit asks for'}`));
+    if (s.rel === 'weak') parts.push(bSent(`Use ${noun(s.i)} as loose inspiration for ${d.replace(/^for\s+/i, '') || 'the overall style and mood'}`));
+  }
+  parts.push(...bldAddSentences((b.adds || []).map(a => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, plain(v)]))), true));
+  parts.push(...bldTextSentences((b.texts || []).map(t => ({ ...t, where: plain(t.where) })), true));
+  if (trim(b.changes)) parts.push(bSent(plain(b.changes)));
+  for (const s of named) if (s.rel === 'full') parts.push(`Keep ${noun(s.i)} exactly the same.`);
+  return parts.join(' ');
+}
+const assemblePrompt = () => (flux2Klein4B() ? writeFlux2Prompt : writeH3Prompt)(bldState());
+
 function renderBuilder() {
   const host = $('#builder'), v = bldVariant();
   if (!host) return;
   if (!v) { closeBuilder(); return; }
-  $$('#bldBody [data-bld]').forEach(el => el.classList.toggle('hidden', el.dataset.bld !== v));
+  const flux2 = flux2Klein4B(), family = flux2 ? 'flux2' : 'h3';
+  $$('#bldBody [data-bld], #bldBody [data-family]').forEach(el => el.classList.toggle('hidden',
+    (!!el.dataset.bld && el.dataset.bld !== v) || (!!el.dataset.family && el.dataset.family !== family)));
   const b = bldState();
   for (const [id, key] of Object.entries(BLD_TEXT_FIELDS)) {
     const el = document.getElementById(id), v = b[key] ?? '';
@@ -579,12 +661,14 @@ function renderBuilder() {
   setVal('b-noText', !!b.noText); setVal('b-syncRatio', S.bld.syncRatio !== false);
   if (v === 't2i') {
     renderBChips('bType', BLD_TYPES.map(t => [t[0], t[1]]), b.type, x => { b.type = x; saveBld(); renderBuilder(); });
-    renderBChips('bRatio', BLD_RATIOS.map(r => [r, r]), b.ratio || '',
+    // FLUX.2 offers fewer canvas shapes, so only show the ones Use Prompt can set.
+    const shapes = flux2 ? BLD_RATIOS.filter(r => [...$('#aspect').options].some(o => o.value === r)) : BLD_RATIOS;
+    renderBChips('bRatio', shapes.map(r => [r, r]), b.ratio || '',
       x => { b.ratio = b.ratio === x ? '' : x; saveBld(); renderBuilder(); });
     const t = BLD_TYPES.find(x => x[0] === b.type) || BLD_TYPES[0];
-    $('#bOpenPreview').textContent = t[2] ? `The prompt starts “${t[2].trim()} …”` : 'The prompt starts with your Subject, word for word.';
-    $('#bTextsT2i').classList.toggle('hidden', !!b.noText);
-    $('[data-bld="t2i"] [data-addtext]').classList.toggle('hidden', !!b.noText);
+    $('#bOpenPreview').textContent = flux2 && FLUX2_STYLE[t[0]] ? `The prompt ends with “Style: ${FLUX2_STYLE[t[0]]}.”` : t[2] ? `The prompt starts “${t[2].trim()} …”` : 'The prompt starts with your Subject, word for word.';
+    $('#bTextsT2i').classList.toggle('hidden', !flux2 && !!b.noText);
+    $('[data-bld="t2i"] [data-addtext]').classList.toggle('hidden', !flux2 && !!b.noText);
   } else { $('#bRefineHint').classList.toggle('hidden', !b.refine); renderBSubs(b); renderBAdds(b); }
   renderBTexts(b);
   renderBExample();
@@ -592,15 +676,11 @@ function renderBuilder() {
 }
 const bldOpen = () => !$('#builder').classList.contains('hidden');
 function openBuilder() {
-  if (flux2Klein4B()) {
-    toast('warn', 'Raw prompt only', 'Prompt Builder is specific to MiniMax H3.');
-    return;
-  }
   if (!bldVariant()) return;
   renderBuilder();
   $('#builder').classList.remove('hidden');
   $('#bldBtn').setAttribute('aria-expanded', 'true');
-  ($('#bldBody .bstep:not(.hidden) textarea') || $('#bUse')).focus();
+  ($$('#bldBody .bstep:not(.hidden) textarea').find(el => el.offsetParent) || $('#bUse')).focus();
 }
 function closeBuilder() {
   if (!bldOpen()) return;
@@ -619,7 +699,7 @@ function renderBChips(hostId, pairs, cur, onPick) {
   });
 }
 function renderBExample() {
-  const sel = $('#bExample'), list = BLD_EXAMPLES[bldVariant()] || [];
+  const sel = $('#bExample'), list = bldExamples();
   sel.innerHTML = '<option value="">Examples…</option>'
     + list.map((x, i) => `<option value="${i}">${esc(x.label || 'Example ' + (i + 1))}</option>`).join('');
   const host = $('#bExList'); host.innerHTML = '';
@@ -655,7 +735,8 @@ function syncSnipChips() {
   });
 }
 function renderBSubs(b) {
-  const host = $('#bSubjects'), pics = S.lists[S.mode] || [];
+  const host = $('#bSubjects'), pics = S.lists[S.mode] || [], flux2 = flux2Klein4B();
+  const hints = flux2 ? FLUX2_REL_HINT : BLD_REL_HINT, labels = flux2 ? FLUX2_DET_LABEL : BLD_DET_LABEL;
   while (b.subs.length < pics.length) b.subs.push({ what: '', rel: 'full', detail: '' });
   host.innerHTML = '';
   if (!pics.length) {
@@ -669,27 +750,27 @@ function renderBSubs(b) {
     const card = document.createElement('div'); card.className = 'bcard';
     card.innerHTML = `<div class="bcardhead">
         ${pic.kind === 'image' ? `<img class="bthumb" src="${viewUrl(pic)}" alt="">` : ''}
-        <span class="tag">&lt;Picture ${i + 1}&gt;</span>
+        <span class="tag">${esc(pictureRef(i + 1))}</span>
         <span class="muted small bpicname" title="${esc(pic.filename)}">${esc(pic.filename)}</span></div>
       <label>What it shows
         <input class="bwhat" type="text" placeholder="the red cup on the left" value="${esc(s.what)}"
-          title="You can name several pictures, e.g. “The woman in <Picture 1> and the close-up in <Picture 2>”"></label>
+          title="You can name several pictures, e.g. “The woman in ${esc(pictureRef(1))} and the close-up in ${esc(pictureRef(2))}”"></label>
       <p class="bhint">What happens to it</p>
       <div class="seg brel">${Object.entries(BLD_RELS).map(([k, l]) =>
         `<label><input type="radio" name="brel${i}" value="${k}" ${s.rel === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
       <p class="bhint brelhint"></p>
       <label class="bdet"><span class="bdetlbl"></span>
-        <input type="text" placeholder="${esc(BLD_REL_HINT[s.rel])}" value="${esc(s.detail)}"></label>
+        <input type="text" placeholder="${esc(hints[s.rel])}" value="${esc(s.detail)}"></label>
       <div class="presets bquick"></div>`;
     const what = $('.bwhat', card), det = $('.bdet input', card), quick = $('.bquick', card);
     const syncDetail = () => {
       $('.bdet', card).classList.toggle('hidden', s.rel === 'full');
-      $('.bdetlbl', card).textContent = BLD_DET_LABEL[s.rel] || '';
+      $('.bdetlbl', card).textContent = labels[s.rel] || '';
       $('.brelhint', card).textContent = BLD_REL_TIP[s.rel];
       quick.classList.toggle('hidden', s.rel !== 'partial');
     };
     syncDetail();
-    BLD_QUICK.forEach(snip => {
+    (flux2 ? FLUX2_QUICK : BLD_QUICK).forEach(snip => {
       const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = snip; btn.dataset.snip = snip;
       btn.onclick = () => { s.detail = det.value = toggleSnip(det.value, snip, ', '); saveBld(); updateBldOut(); };
       quick.append(btn);
@@ -697,7 +778,7 @@ function renderBSubs(b) {
     what.oninput = () => { s.what = what.value; saveBld(); updateBldOut(); };
     det.oninput = () => { s.detail = det.value; saveBld(); updateBldOut(); };
     $$('input[type=radio]', card).forEach(r => r.onchange = () => {
-      s.rel = r.value; det.placeholder = BLD_REL_HINT[s.rel]; syncDetail(); saveBld(); updateBldOut();
+      s.rel = r.value; det.placeholder = hints[s.rel]; syncDetail(); saveBld(); updateBldOut();
     });
     host.append(card);
   });
@@ -710,7 +791,7 @@ function renderBAdds(b) {
     card.innerHTML = `<div class="bcardhead"><b class="small">New ${i + 1}</b>
         <button type="button" class="ghost baddx" title="Remove" aria-label="Remove">${icon('x')}</button></div>`
       + BLD_ADD_FIELDS.map(([k, label, ph]) =>
-        `<label>${label}<input type="text" data-add="${k}" placeholder="${esc(ph)}" value="${esc(a[k] || '')}"></label>`).join('')
+        `<label>${label}<input type="text" data-add="${k}" placeholder="${esc(flux2Klein4B() ? ph.replace('<Subject 1>', 'the bench in image 1') : ph)}" value="${esc(a[k] || '')}"></label>`).join('')
       + '<div class="presets bquick baddchips"></div>';
     const blend = $('[data-add="blend"]', card), chips = $('.baddchips', card);
     BLD_ADD_BLEND.forEach(snip => {
@@ -751,8 +832,10 @@ function updateBldOut() {
   $('#bUse').disabled = $('#bAppend').disabled = !txt;
   syncSnipChips();
   const est = Math.round(txt.length / 4);
-  $('#bCount').textContent = txt ? `≈ ${est} of 4096 tokens` : '';
-  $('#bCount').classList.toggle('warn', est > 3500);
+  const flux2 = flux2Klein4B(), words = txt.split(/\s+/).filter(Boolean).length;
+  $('#bCount').textContent = !txt ? '' : !flux2 ? `≈ ${est} of 4096 tokens`
+    : `${words} word${words === 1 ? '' : 's'}${bldVariant() === 't2i' ? ' · 30 to 80 suits most images' : ''}`;
+  $('#bCount').classList.toggle('warn', !flux2 && est > 3500);
   const bud = $('#bBudget');
   if (bud) {
     $('#bBudgetFill').style.width = Math.min(100, est / 4096 * 100) + '%';
@@ -770,12 +853,12 @@ function updateBldOut() {
 }
 /* per-step completion: number chip turns into a green check as each step gets filled; returns the flags */
 function markBSteps(b) {
-  const v = bldVariant();
+  const v = bldVariant(), flux2 = flux2Klein4B();
   const any = xs => xs.some(x => (x || '').trim());
   const filled = v === 't2i'
-    ? [b.type, any([b.subject]), any([b.layout]), !!b.noText || (b.texts || []).some(t => (t.text || '').trim()), any([b.light]),
-       any([b.exclude]) || !!b.ratio]
-    : [(b.subs || []).some(s => (s.what || '').trim()), any([b.target]), (b.adds || []).some(a => (a.what || '').trim()), any([b.changes]), (b.texts || []).some(t => (t.text || '').trim())];
+    ? [b.type, any([b.subject]), any([b.layout]), (!flux2 && !!b.noText) || (b.texts || []).some(t => (t.text || '').trim()), any([b.light]),
+       (!flux2 && any([b.exclude])) || !!b.ratio]
+    : [(b.subs || []).some(s => (s.what || '').trim()), any([flux2 ? b.instruction : b.target]), (b.adds || []).some(a => (a.what || '').trim()), any([b.changes]), (b.texts || []).some(t => (t.text || '').trim())];
   $$('#bldBody [data-step]').forEach(el =>
     el.classList.toggle('done', !el.classList.contains('hidden') && !!filled[+el.dataset.step - 1]));
   return filled;
@@ -787,7 +870,7 @@ function renderBTokChips() {
   const row = $('#bTokRow');
   const pics = (S.lists[S.mode] || []).length;
   const tags = bldVariant() === 'edit' && pics
-    ? [...Array.from({ length: pics }, (_, i) => `<Picture ${i + 1}>`), ...Array.from({ length: pics }, (_, i) => `<Subject ${i + 1}>`)]
+    ? [...Array.from({ length: pics }, (_, i) => pictureRef(i + 1)), ...(flux2Klein4B() ? [] : Array.from({ length: pics }, (_, i) => `<Subject ${i + 1}>`))]
     : [];
   $('#bTokWrap').classList.toggle('hidden', !tags.length);
   if (row.dataset.tags === tags.join(',')) return;   // no rebuild while typing: keeps focus safe
@@ -800,7 +883,7 @@ function renderBTokChips() {
   });
 }
 function insertTag(t) {
-  const el = bLastField && document.contains(bLastField) ? bLastField : $('#b-target');
+  const el = bLastField && document.contains(bLastField) && bLastField.offsetParent ? bLastField : $(flux2Klein4B() ? '#b-instruction' : '#b-target');
   if (!el) return;
   const i0 = el.selectionStart ?? el.value.length, i1 = el.selectionEnd ?? i0;
   el.value = el.value.slice(0, i0) + t + el.value.slice(i1);
@@ -842,7 +925,7 @@ function applyBld(append) {
   toast('ok', append ? 'Builder draft appended' : 'Prompt replaced', `${txt.length} characters · from the builder steps`);
 }
 async function bldExample(idx) {
-  const set = BLD_EXAMPLES[bldVariant()] || [], ex = set[+idx];
+  const ex = idx === '' ? null : bldExamples()[+idx];
   $('#bExample').value = '';
   if (!ex) return;
   if (assemblePrompt().trim()
@@ -851,12 +934,15 @@ async function bldExample(idx) {
   saveBld(); renderBuilder();
 }
 async function bldGuide() {
-  const kind = bldVariant() === 't2i' ? 't2i' : 'edit';
+  const kind = bldVariant() === 't2i' ? 't2i' : 'edit', flux2 = flux2Klein4B();
+  const file = flux2 ? 'prompt-notes-flux2.md' : `prompt-guide-${kind}.md`;
+  const title = flux2 ? 'FLUX.2 writing notes, based on Black Forest Labs’ public advice'
+    : `Official MiniMax H3-Image ${kind === 't2i' ? 'text-to-image' : 'image-edit'} prompt writing guide`;
   try {
-    const r = await fetch(`/docs/prompt-guide-${kind}.md`);
+    const r = await fetch('/docs/' + file);
     if (!r.ok) throw new Error();
-    modal(`<b>Official MiniMax H3-Image ${kind === 't2i' ? 'text-to-image' : 'image-edit'} prompt writing guide</b><pre>${esc(await r.text())}</pre>`);
-  } catch { showErr('Guide file missing: docs/prompt-guide-' + kind + '.md'); }
+    modal(`<b>${title}</b><pre>${esc(await r.text())}</pre>`);
+  } catch { showErr('Guide file missing: docs/' + file); }
 }
 
 function imgCanvas() {
@@ -1678,17 +1764,11 @@ function sendTo(key, asset) {
 /* "Refine": a follow-up edit on a result with one goal. Fixing one thing per round on the
    output beats regenerating from scratch with a longer prompt. */
 const BLD_REFINE = { refine: true, subs: [{ what: '', rel: 'partial', detail: '' }], adds: [],
-  target: 'is the same image with one change: ',
+  target: 'is the same image with one change: ', instruction: '',
   changes: 'everything outside the edited area stays as it is; the camera angle and framing remain the same', texts: [] };
-/* The model Image to Image will open with: each tab remembers its own. */
-function editTabUsesFlux2() {
-  const v = S.mode === 'i2i' ? null : load('form.i2i', null)?.v;
-  return v ? isFlux2Profile(v.profile && v.profile !== 'auto' ? v.profile : profileForName(v.model)) : flux2Klein4B();
-}
 async function refineResult(asset) {
-  if (editTabUsesFlux2()) { await sendTo('i2i', asset); $('#prompt').focus(); return; }   // the builder writes H3 prompts
   const cur = S.bld.i2i, typed = x => String(x || '').trim();
-  const has = cur && (typed(cur.target) || typed(cur.changes) || (cur.subs || []).some(s => typed(s.what) || typed(s.detail))
+  const has = cur && (typed(cur.target) || typed(cur.instruction) || typed(cur.changes) || (cur.subs || []).some(s => typed(s.what) || typed(s.detail))
     || (cur.adds || []).some(a => typed(a.what)) || (cur.texts || []).some(t => typed(t.text)));
   if (has && !cur.refine && !await confirmDialog('Replace your Image to Image builder draft?',
     'Refining starts a fresh draft for one change to this result. The prompt box is not touched.', { okLabel: 'Refine', danger: false })) return;

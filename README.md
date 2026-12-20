@@ -75,7 +75,7 @@ The same window without a browser: on Windows, `SUTDio.exe` starts the server, w
 
 The image modes follow the official MiniMax H3-Image checkpoint (`h3_image` in the model filename) with a dedicated core-node graph path (tiled VAE decode); other checkpoints use the H3 Studio custom nodes (`H3StudioModels` / `H3StudioGenerate` / `H3StudioEdit` / `H3StudioRender`). Option lists (models, LoRAs, samplers, schedulers, aspect ratios) are read live from ComfyUI `/object_info`.
 
-FLUX.2 Klein 4B (FP8 distilled) is supported for Text to Image, Image to Image and Multi-image (up to four pictures), and the setup wizard offers it as an alternative on 16 GB cards. MiniMax H3 stays the default. The prompt builder still writes H3 prompts only, so it is hidden under FLUX.2. If you renamed the checkpoint, pick its model in the prompt box.
+FLUX.2 Klein 4B (FP8 distilled) is supported for Text to Image, Image to Image and Multi-image (up to four pictures), and the setup wizard offers it as an alternative on 16 GB cards. MiniMax H3 stays the default. The prompt builder writes prompts in the style of whichever model is selected. If you renamed the checkpoint, pick its model in the prompt box.
 
 ## Features
 
@@ -110,6 +110,7 @@ Video with references: pictures, videos and audio go into the composer, and dura
 - [`docs/architecture.md`](docs/architecture.md): how it works: aiohttp proxy, client-side graph builders, run lifecycle, files
 - [`docs/runs-log.md`](docs/runs-log.md): the `runs.jsonl` AI-use record schema
 - [`desktop/README.md`](desktop/README.md): the Windows desktop shell: running from a checkout, `config.json`, building the installer
+- [`docs/prompt-notes-flux2.md`](docs/prompt-notes-flux2.md): our notes on writing FLUX.2 Klein prompts, with links to Black Forest Labs' own pages
 - [`docs/prompt-guide-t2i.md`](docs/prompt-guide-t2i.md) · [`docs/prompt-guide-edit.md`](docs/prompt-guide-edit.md): vendored official MiniMax H3-Image prompt-writing guides (MIT © MiniMax), also readable via the builder's Guide button
 
 ## Status & notes

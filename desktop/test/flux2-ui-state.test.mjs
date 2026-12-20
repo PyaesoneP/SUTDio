@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const app = fs.readFileSync(path.join(HERE, "..", "..", "static", "app.js"), "utf8");
-const css = fs.readFileSync(path.join(HERE, "..", "..", "static", "style.css"), "utf8");
 const helperSource = app.slice(app.indexOf("const isFlux2KleinName"), app.indexOf("const S = {"));
 const helpers = new Function(`${helperSource}\nreturn {
   isSupportedImageModelName, isFlux2VaeName, isH3LoraName, isH3TextEncoderName, isFlux2TextEncoderName,
@@ -22,10 +21,6 @@ function trim(loras, flux2 = true) {
   const changed = run(S, () => flux2, () => { renders++; }, helpers.isH3LoraName);
   return { S, changed, renders };
 }
-
-test("prompt builder has a CSS rule that overrides inline flex when hidden", () => {
-  assert.match(css, /#bldBtn\[hidden\]\s*{\s*display:\s*none;/);
-});
 
 test("model and VAE filters accept official paths and reject lookalikes", () => {
   assert.equal(helpers.isSupportedImageModelName("flux-2-klein-4b-fp8.safetensors"), true);

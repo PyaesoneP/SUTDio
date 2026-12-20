@@ -12,6 +12,7 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 - **FLUX.2 Klein 4B**: pinned FP8 distilled files and a text-to-image graph, offered by the setup wizard as an alternative on 16 GB cards. H3 defaults and lower-tier no-fit messages are unchanged.
 - **Model profile selector**: choose MiniMax H3 or FLUX.2 Klein 4B distilled/base explicitly, instead of relying on checkpoint filenames. A renamed adopted checkpoint now works, and entering FLUX.2 starts at its recommended 1024x1024. The prompt and pictures carry over when the model or profile changes.
 - **FLUX.2 image editing**: Image to Image and Multi-image now work with FLUX.2 Klein 4B, using ComfyUI's official edit graph. Multi-image takes up to four pictures, labelled "image 1" to "image 4" as Black Forest Labs documents. Results keep the source picture's shape by default.
+- **Prompt builder for FLUX.2**: the same steps and draft now write a prompt in the selected model's own style. FLUX.2 gets subject-first prose and direct edit instructions, its own examples, and writing notes based on Black Forest Labs' advice. Refine works with it too.
 - **FLUX.2 hardware evidence**: the pinned distilled set was downloaded and SHA256-verified on the 12 GB reference machine, and passes on its GPU: 9 s for the first 512px image and 2.0 to 2.4 s per 1024px image once loaded. Fit on 8 GB cards is not tested. See `docs/hardware-qa.md`.
 - **Start ComfyUI** also recognizes the wizard's layout (`venv/` next to `ComfyUI/main.py`).
 
