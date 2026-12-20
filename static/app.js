@@ -19,25 +19,45 @@ const NODES = ['H3StudioModels', 'H3StudioEdit', 'H3StudioGenerate', 'H3StudioRe
   'SamplerCustomAdvanced', 'VAEDecode'];
 const IMG_CKPT = 'minimax_h3_image_pruned_int8_convrot.safetensors';
 const isFlux2KleinName = name => /(?:^|\/)flux-2-klein-(?:base-)?4b(?:-fp8)?\.safetensors$/i.test(name);
-const isModelFamilyChange = (previousModel, nextModel) => Boolean(previousModel)
-  && isFlux2KleinName(previousModel) !== isFlux2KleinName(nextModel);
+const isFlux2BaseName = name => /(?:^|\/)flux-2-klein-base-4b(?:-fp8)?\.safetensors$/i.test(name);
+const isFlux2DistilledName = name => /(?:^|\/)flux-2-klein-4b(?:-fp8)?\.safetensors$/i.test(name);
+// Explicit profile the user picked in the Models section, or null for Auto. An explicit
+// profile is what makes a renamed adopted checkpoint usable: the filename no longer
+// has to say which model family the file belongs to.
+const explicitProfile = () => {
+  const p = val('profile');
+  return ['h3', 'flux2-distilled', 'flux2-base'].includes(p) ? p : null;
+};
+const profileForName = name => isFlux2BaseName(name) ? 'flux2-base'
+  : isFlux2DistilledName(name) ? 'flux2-distilled'
+  : isH3ModelName(name) ? 'h3' : null;
+const modelProfile = () => explicitProfile() || profileForName(val('model'));
+const syncLastModel = () => { S.lastModel = val('model'); S.lastProfile = modelProfile(); };
+const isFlux2Profile = p => p === 'flux2-distilled' || p === 'flux2-base';
+const isProfileFamilyChange = (previousProfile, nextProfile) =>
+  Boolean(previousProfile) && isFlux2Profile(previousProfile) !== isFlux2Profile(nextProfile);
 const isH3ModelName = name => /h3|fl2va|minimax/i.test(name);
 const isSupportedImageModelName = name => isH3ModelName(name) || isFlux2KleinName(name);
 const isFlux2VaeName = name => /(?:^|\/)flux2-vae[^/]*\.safetensors$/i.test(name);
+const isH3VaeName = name => /minimax_h3/i.test(name);
+const isH3TextEncoderName = name => /minimax|qwen3vl/i.test(name);
+const isFlux2TextEncoderName = name => /(?:^|\/)qwen_3_4b[^/]*\.safetensors$/i.test(name);
 const isH3LoraName = name => /minimax_h3|^h3/i.test(name);
 const isFlux2DefaultSampling = (steps, sampler) => [4, 20].includes(Number(steps)) && sampler === 'euler';
 const officialImage = () => /h3_image/i.test(val('model'));
-const flux2Klein4B = () => isFlux2KleinName(val('model'));
-const flux2Distilled = () => /(?:^|\/)flux-2-klein-4b(?:-fp8)?\.safetensors$/i.test(val('model'));
+// Video always builds an H3 graph, so a FLUX.2 profile picked in an image mode
+// must not leak into video loader or LoRA handling.
+const flux2Klein4B = () => S.mode !== 'video' && isFlux2Profile(modelProfile());
+const flux2Distilled = () => modelProfile() === 'flux2-distilled';
 function setFlux2Defaults() {
   setVal('steps', flux2Distilled() ? 4 : 20);
   setVal('sampler', 'euler');
   setVal('scheduler', 'simple');
 }
-function samplingProfileForModelChange(previousModel, nextModel, previousSteps, previousSampler, mode = 't2i') {
-  if (mode === 'video') return null;
-  const wasFlux2 = isFlux2KleinName(previousModel);
-  const isFlux2 = isFlux2KleinName(nextModel);
+function samplingProfileForProfiles(previousProfile, nextProfile, previousSteps, previousSampler, mode = 't2i', nextModel = '') {
+  if (mode === 'video' || !nextProfile) return null;
+  const wasFlux2 = isFlux2Profile(previousProfile);
+  const isFlux2 = isFlux2Profile(nextProfile);
   const hadFlux2Defaults = isFlux2DefaultSampling(previousSteps, previousSampler);
   if (isFlux2 && (!wasFlux2 || hadFlux2Defaults)) return 'flux2';
   if (!isFlux2 && wasFlux2 && hadFlux2Defaults)
@@ -47,7 +67,8 @@ function samplingProfileForModelChange(previousModel, nextModel, previousSteps, 
 
 const S = {
   mode: 't2i', info: {}, online: false, runs: [], byId: {}, ws: null, active: null,
-  loras: [], bld: null, promptSource: 'raw', lastModel: null,
+  loras: [], bld: null, promptSource: 'raw', lastModel: null, lastProfile: null,
+  mpChosen: false, prevH3Mp: null,
   lists: { i2i: [], multi: [], first: [], last: [], refImg: [], refVid: [], refAud: [] },
   guides: [],
   sel: new Set(), gFilter: 'all', gQ: '', gShown: [],
@@ -103,7 +124,7 @@ async function loadInfo() {
   const res = await Promise.all(NODES.map(n => api('object_info/' + n).catch(() => ({}))));
   res.forEach(r => Object.assign(S.info, r));
   fillModeOptions({ applyDefaults: true });
-  S.lastModel = val('model');
+  syncLastModel();
 }
 const loraFiles = () => ['None', ...opts('LoraLoaderModelOnly', 'lora_name')
   .filter(n => !flux2Klein4B() || !isH3LoraName(n))];
@@ -125,24 +146,45 @@ function fillModeOptions({ applyDefaults = false } = {}) {
     fill('avae', vaes.filter(n => /minimax_h3_audio_vae/i.test(n)));
     fill('dtype', opts('UNETLoader', 'weight_dtype'), 'default');
   } else {
-    const unet = opts('UNETLoader', 'unet_name').filter(isSupportedImageModelName);
-    const gguf = opts('UnetLoaderGGUF', 'unet_name').filter(n => /h3/i.test(n));
+    // An explicit profile lifts the filename filters so a renamed adopted checkpoint,
+    // its text encoder and its VAE all show up under whatever name they were saved as.
+    // Auto keeps the filename-based lists, which also keep lookalikes out.
+    const explicit = explicitProfile();
+    const flux2 = flux2Klein4B();
+    const unet = explicit ? opts('UNETLoader', 'unet_name')
+      : opts('UNETLoader', 'unet_name').filter(isSupportedImageModelName);
+    // FLUX.2 builds with UNETLoader only, so GGUF checkpoints never belong in its list.
+    const gguf = flux2 ? [] : explicit ? opts('UnetLoaderGGUF', 'unet_name')
+      : opts('UnetLoaderGGUF', 'unet_name').filter(n => /h3/i.test(n));
     const current = val('model');
-    const preferred = unet.includes(IMG_CKPT) ? IMG_CKPT
+    const preferred = explicit ? current
+      : unet.includes(IMG_CKPT) ? IMG_CKPT
       : unet.includes(current) ? current : unet.find(isFlux2KleinName) || unet[0];
     fill('model', [...unet, ...gguf], preferred);
-    const flux2 = flux2Klein4B();
-    const te = opts('CLIPLoader', 'clip_name').filter(n => flux2 ? /qwen_3_4b/i.test(n) : /minimax|qwen3vl/i.test(n));
+    // A loader left over from the other family is not a valid default for this
+    // profile, even when the unfiltered explicit list still contains it. Clear it
+    // so the official-name default below (or the first option) is picked instead.
+    if (flux2 && isH3TextEncoderName(val('te'))) setVal('te', '');
+    if (!flux2 && isFlux2TextEncoderName(val('te'))) setVal('te', '');
+    if (flux2 && isH3VaeName(val('vae'))) setVal('vae', '');
+    if (!flux2 && isFlux2VaeName(val('vae'))) setVal('vae', '');
+    const allTe = opts('CLIPLoader', 'clip_name');
+    const te = explicit ? allTe
+      : allTe.filter(n => flux2 ? /qwen_3_4b/i.test(n) : /minimax|qwen3vl/i.test(n));
     fill('te', te, flux2 ? 'qwen_3_4b.safetensors' : undefined);
     const vaes = opts('VAELoader', 'vae_name');
     const off = unet.includes(val('model')) && /h3_image/i.test(val('model'));
-    const vaeList = flux2 ? vaes.filter(isFlux2VaeName)
+    const vaeList = explicit ? vaes
+      : flux2 ? vaes.filter(isFlux2VaeName)
       : off ? vaes.filter(n => /minimax_h3_image_vae/i.test(n)) : vaes.filter(n => /minimax_h3_video_vae/i.test(n));
     const vaePreferred = flux2 ? 'flux2-vae.safetensors'
       : off ? 'minimax_h3_image_vae_fp16.safetensors' : 'minimax_h3_video_vae_fp16.safetensors';
     fill('vae', vaeList, vaePreferred);
     fill('avae', vaes.filter(n => /minimax_h3_audio_vae/i.test(n)));
     if (applyDefaults && flux2 && +val('steps') === DEFAULTS.img.steps && val('sampler') === DEFAULTS.img.sampler) setFlux2Defaults();
+    // A restored H3 size (the 3 MP default) is stale under FLUX.2, unless the
+    // user chose the size while in this profile (S.mpChosen, persisted in snap()).
+    if (applyDefaults && flux2 && !S.mpChosen && +val('mp') === 3) setVal('mp', 1);
     if (applyDefaults && off && +val('steps') === 50 && val('sampler') === 'er_sde') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
     const aspects = flux2 ? ['1:1', '16:9', '9:16', '4:3', '3:2', '2:3']
       : m === 't2i' ? opts('H3StudioGenerate', 'aspect_ratio') : opts('H3StudioEdit', 'aspect_ratio');
@@ -164,13 +206,17 @@ function snap() {
     if (el.type === 'radio') { if (el.checked) v['radio:' + el.name] = el.value; }
     else v[el.id] = el.type === 'checkbox' ? el.checked : el.value;
   });
-  return { v, loras: S.loras.map(l => ({ ...l })) };
+  // mpChosen and prevH3Mp travel with the form so a FLUX.2 size the user picked
+  // survives a reload, and leaving FLUX.2 restores the H3 size from a prior session.
+  return { v, loras: S.loras.map(l => ({ ...l })), mpChosen: S.mpChosen, prevH3Mp: S.prevH3Mp ?? null };
 }
 function applySnap(s) {
   if (!s) return;
-  if (['i2i', 'multi'].includes(S.mode) && s.v && isFlux2KleinName(s.v.model)) {
+  if (['i2i', 'multi'].includes(S.mode) && s.v
+      && (isFlux2KleinName(s.v.model) || isFlux2Profile(s.v.profile))) {
     const v = { ...s.v };
     delete v.model;
+    delete v.profile;
     delete v.steps;
     delete v.sampler;
     delete v.scheduler;
@@ -184,6 +230,8 @@ function applySnap(s) {
       setVal(k, x); }
   }
   if (s.loras) S.loras = s.loras.map(l => ({ ...l }));
+  if (s.mpChosen !== undefined) S.mpChosen = !!s.mpChosen;
+  if ('prevH3Mp' in s) S.prevH3Mp = s.prevH3Mp ?? null;
   placeAllSegs();   // code-driven radio/segment changes produce no events
 }
 const persistForm = () => save('form.' + S.mode, snap());
@@ -202,19 +250,26 @@ function setMode(m, { keepForm = false, preserveModel = false } = {}) {
   S.sel.clear(); updateBulk();
   if (!keepForm) {
     const d = DEFAULTS[group(m)];
+    const prevProfile = S.lastProfile;
     S.loras = [];
     setVal('steps', d.steps); setVal('prefix', d.prefix);
     fillModeOptions();
     setVal('sampler', d.sampler); setVal('scheduler', d.scheduler);
     applySnap(load('form.' + m, null));
     if (m !== 'video' && +val('steps') === d.steps && val('sampler') === d.sampler) {
-      if (flux2Klein4B()) setFlux2Defaults();
+      if (flux2Klein4B()) { S.prevH3Mp = +val('mp'); S.mpChosen = false; setFlux2Defaults(); }
       else if (officialImage()) { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
+    } else if (m !== 'video' && flux2Klein4B() && isFlux2DefaultSampling(+val('steps'), val('sampler'))
+               && !S.mpChosen && +val('mp') === 3) {
+      // A saved FLUX.2 session still carrying the H3 3 MP default: FLUX.2 starts at 1 MP.
+      setVal('mp', 1);
+    } else if (m !== 'video' && isFlux2Profile(prevProfile) && !flux2Klein4B()) {
+      setVal('mp', S.prevH3Mp ?? 3);
     }
   }
   fillModeOptions();
   refresh();
-  if (!preserveModel) S.lastModel = val('model');
+  if (!preserveModel) syncLastModel();
 }
 
 /* ───────── visibility, labels, derived values ───────── */
@@ -223,11 +278,20 @@ function refresh() {
     setMode('t2i', { keepForm: true });
     return;
   }
-  // A restored form can select a model before its compatible loaders are populated.
+  // The profile selector is for image models only; video is H3-only.
+  const profileEl = $('#profile');
+  if (profileEl && profileEl.closest('label')) profileEl.closest('label').classList.toggle('hidden', S.mode === 'video');
+  // A restored form can select a model before its compatible loaders are populated,
+  // or leave an H3 encoder or VAE selected under a FLUX.2 profile. Refill so
+  // fillModeOptions can clear the stale family and pick the FLUX.2 defaults.
   if (flux2Klein4B() && S.info.CLIPLoader && S.info.VAELoader) {
-    const te = opts('CLIPLoader', 'clip_name').filter(n => /qwen_3_4b/i.test(n));
-    const vae = opts('VAELoader', 'vae_name').filter(isFlux2VaeName);
-    if (!te.includes(val('te')) || !vae.includes(val('vae'))) fillModeOptions();
+    const allTe = opts('CLIPLoader', 'clip_name'), allVae = opts('VAELoader', 'vae_name');
+    const staleFamily = isH3TextEncoderName(val('te')) || isH3VaeName(val('vae'));
+    const outsideLists = explicitProfile()
+      ? !allTe.includes(val('te')) || !allVae.includes(val('vae'))
+      : !allTe.filter(n => /qwen_3_4b/i.test(n)).includes(val('te'))
+        || !allVae.filter(isFlux2VaeName).includes(val('vae'));
+    if (staleFamily || outsideLists) fillModeOptions();
   }
   const m = S.mode, vm = radio('vmode');
   const flux2Image = m !== 'video' && flux2Klein4B();
@@ -857,7 +921,8 @@ function renderPresets() {
   $('#presetBtns').innerHTML = '';
   P.filter(Boolean).forEach(([label, fn]) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-    b.onclick = () => { fn(); renderLoras(); persistForm(); refresh(); };
+    b.onclick = () => { const before = val('mp'); fn(); if (val('mp') !== before) S.mpChosen = true;
+      renderLoras(); persistForm(); refresh(); };
     $('#presetBtns').append(b);
   });
 }
@@ -1154,6 +1219,7 @@ function check() {
   if (m === 'multi' && !S.lists.multi.length) errs.push('Add at least Picture 1.');
   if (m !== 'video' && flux2Klein4B()) {
     if (m !== 't2i') errs.push('FLUX.2 Klein 4B currently supports Text to Image only.');
+    if (/\.gguf$/i.test(val('model'))) errs.push('FLUX.2 Klein 4B uses UNETLoader, not GGUF checkpoints.');
     if (!val('te')) errs.push('No FLUX.2 Klein text encoder found in ComfyUI.');
     if (!val('vae')) errs.push('No FLUX.2 VAE found in ComfyUI.');
   }
@@ -1613,7 +1679,7 @@ function restore(run) {
   S.lists = JSON.parse(JSON.stringify(r.lists)); S.guides = JSON.parse(JSON.stringify(r.guides || []));
   setVal('seed', run.seed);
   renderLoras(); changed(); persistForm();
-  S.lastModel = val('model');
+  syncLastModel();
 }
 function modal(html) { $('#modalBody').innerHTML = html; $('#modal').classList.remove('hidden'); }
 
@@ -1634,7 +1700,7 @@ async function heartbeat() {
     $('#stopComfy').classList.remove('hidden');
     if (!was) {
       await loadInfo(); applySnap(load('form.' + S.mode, null));
-      S.lastModel = val('model'); renderLoras(); refresh(); pollPending();
+      syncLastModel(); renderLoras(); refresh(); pollPending();
     }
   } catch {
     S.online = false;
@@ -1785,7 +1851,7 @@ function init() {
   const d = DEFAULTS[group(S.mode)];
   setVal('steps', d.steps); setVal('prefix', d.prefix);
   applySnap(load('form.' + S.mode, null));
-  S.lastModel = val('model');
+  syncLastModel();
 
   const onFormInput = e => {
     if (e.target.id === 'model') return;
@@ -1799,45 +1865,62 @@ function init() {
       updateBldOut(); return;
     }
     if (e.target.id === 'vWidth' || e.target.id === 'vHeight') setVal('vAspect', 'custom');
+    if (e.target.id === 'mp') S.mpChosen = true;
     if (e.target.matches('[data-persist]')) persistForm();
     if (e.target.name === 'vmode' || e.target.id === 'refVidAudio') changed(); else refresh();
   };
   const onFormChange = e => {
     if (!e.target.matches('select[data-persist]')) return;
-    if (e.target.id !== 'model') {
+    if (e.target.id !== 'model' && e.target.id !== 'profile') {
       persistForm();
       refresh();
-      S.lastModel = val('model');
+      syncLastModel();
+      S.lastProfile = modelProfile();
       return;
     }
+    // Model and profile changes share one path. The prompt field is never touched
+    // here, so the current prompt carries over across models and profiles in t2i;
+    // each mode keeps its own saved draft, and a bounced edit draft stays put.
     const previousModel = S.lastModel;
+    const previousProfile = S.lastProfile ?? profileForName(previousModel);
     const previousSteps = +val('steps'), previousSampler = val('sampler');
     const bounceToT2i = flux2Klein4B() && ['i2i', 'multi'].includes(S.mode);
-    // Keep the current prompt in t2i. The edit draft remains in its own saved form.
     if (bounceToT2i) {
       toast('warn', 'Text to Image only', 'FLUX.2 Klein 4B edit modes are not available yet.');
       setMode('t2i', { keepForm: true, preserveModel: true });
     }
     fillModeOptions();
-    const profile = bounceToT2i && flux2Klein4B()
+    const nextProfile = modelProfile();
+    const sampling = bounceToT2i && flux2Klein4B()
       ? 'flux2'
-      : samplingProfileForModelChange(previousModel, val('model'), previousSteps, previousSampler, S.mode);
-    if (profile === 'flux2') setFlux2Defaults();
-    else if (profile === 'h3-official') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
-    else if (profile === 'h3-custom') {
+      : samplingProfileForProfiles(previousProfile, nextProfile, previousSteps, previousSampler, S.mode, val('model'));
+    const enteringFlux2 = !isFlux2Profile(previousProfile) && isFlux2Profile(nextProfile);
+    if (sampling === 'flux2') {
+      setFlux2Defaults();
+      // Entering FLUX.2 starts from its recommended 1024x1024, not the H3 size.
+      // Remember the H3 size so leaving FLUX.2 restores it. The entry size is a
+      // profile default, not a user choice, so a later 3 MP is only stale if
+      // the user never picked a size in this profile.
+      if (enteringFlux2) { S.prevH3Mp = +val('mp'); S.mpChosen = false; setVal('mp', 1); setVal('aspect', '1:1'); }
+    }
+    else if (sampling === 'h3-official') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
+    else if (sampling === 'h3-custom') {
       setVal('steps', DEFAULTS.img.steps); setVal('sampler', DEFAULTS.img.sampler); setVal('scheduler', 'simple');
     }
-    if (isModelFamilyChange(previousModel, val('model'))) {
+    if (isProfileFamilyChange(previousProfile, nextProfile) && !isFlux2Profile(nextProfile))
+      setVal('mp', S.prevH3Mp ?? 3);
+    if (isProfileFamilyChange(previousProfile, nextProfile) || enteringFlux2) {
       S.loras = [];
       renderLoras();
     } else if (S.mode !== 'video') trimH3LorasForFlux2();
     persistForm();
     refresh();
-    S.lastModel = val('model');
+    syncLastModel();
+    S.lastProfile = nextProfile;
   };
   $$('[data-form]').forEach(r => { r.addEventListener('input', onFormInput); r.addEventListener('change', onFormChange); });
   $('#tagChips').onclick = e => { const t = e.target.dataset.tag; if (t) insertAtCursor(t); };
-  $$('.presets [data-mp]').forEach(b => b.onclick = () => { setVal('mp', b.dataset.mp); persistForm(); refresh(); });
+  $$('.presets [data-mp]').forEach(b => b.onclick = () => { setVal('mp', b.dataset.mp); S.mpChosen = true; persistForm(); refresh(); });
   $('#dice').onclick = () => { setVal('seed', randSeed()); persistForm(); };
   $('#addLora').onclick = () => { S.loras.push({ name: flux2Klein4B() ? 'None' : turboLora() || 'None', strength: S.mode === 'video' ? 1 : 0.38 }); renderLoras(); persistForm(); };
   $('#addGuideImg').onclick = () => { S.guides.push({ kind: 'image', asset: null, frame: 0 }); changed(); };
