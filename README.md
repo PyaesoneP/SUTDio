@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/PyaesoneP/SUTDio/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/status-v0.3.0--beta.1%20pre--release-orange" alt="Status: v0.3.0-beta.1 pre-release" /></a>
+  <a href="https://github.com/PyaesoneP/SUTDio/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/status-v0.4.0--beta.1%20pre--release-orange" alt="Status: v0.4.0-beta.1 pre-release" /></a>
   <img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+" />
   <img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-lightgrey" alt="Platform: Linux / macOS / Windows" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-lightgrey" alt="License: Apache 2.0" /></a>
@@ -79,7 +79,7 @@ Both entry points exec ComfyUI's own venv Python (which already has `aiohttp`), 
 - **Models.** Open **Models** in the sidebar to download or delete models. See [Downloading and deleting models](docs/usage.md#downloading-and-deleting-models).
 - **Tray.** Closing the window hides it so renders finish in the background. **Quit SUTDio** in the tray stops the server it started.
 
-CI builds the installer from the release tag (`SUTDio-Setup-<version>.exe`). It installs per user and is unsigned for the pilot, so expect a SmartScreen warning the first time. The published v0.3.0-beta.1 installer is older than the setup wizard, the Models window, FLUX.2 and MOSS-Image. Until the next release, run those from a checkout.
+CI builds the installer from the release tag (`SUTDio-Setup-<version>.exe`). It installs per user and is unsigned for the pilot, so expect a SmartScreen warning the first time.
 
 Building and settings: [`desktop/README.md`](desktop/README.md). Step-by-step help for students: the [install guide](https://pyaesonep.github.io/SUTDio/install.html) and [known issues](https://pyaesonep.github.io/SUTDio/known-issues.html).
 
@@ -136,4 +136,4 @@ Video with references: pictures, videos and audio go into the composer, and dura
 
 ## Status & notes
 
-Pre-release. The latest published version is v0.3.0-beta.1; [`CHANGELOG.md`](CHANGELOG.md) lists what has been added since. Video has had much less testing than the image modes. `runs.jsonl` is git-ignored on purpose: it contains prompts, inputs and outputs. SUTDio is open-source under the [Apache License 2.0](LICENSE), except the vendored official guides (`docs/prompt-guide-t2i.md` and `docs/prompt-guide-edit.md`), which remain MIT © MiniMax.
+Pre-release. The current version is v0.4.0-beta.1; see [`CHANGELOG.md`](CHANGELOG.md). Video has had much less testing than the image modes. `runs.jsonl` is git-ignored on purpose: it contains prompts, inputs and outputs. SUTDio is open-source under the [Apache License 2.0](LICENSE), except the vendored official guides (`docs/prompt-guide-t2i.md` and `docs/prompt-guide-edit.md`), which remain MIT © MiniMax.
