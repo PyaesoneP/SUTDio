@@ -127,7 +127,7 @@ const S = {
   mode: 't2i', info: {}, online: false, runs: [], byId: {}, ws: null, active: null,
   loras: [], bld: null, promptSource: 'raw', lastModel: null, lastProfile: null,
   mpChosen: false, prevH3Mp: null,
-  layout: [], layoutSel: -1, beforeExpand: null, mossTask: null,
+  layout: [], layoutSel: -1, expanded: null, mossTask: null,
   lists: { i2i: [], multi: [], control: [], regions: [], first: [], last: [], refImg: [], refVid: [], refAud: [] },
   guides: [],
   sel: new Set(), gFilter: 'all', gQ: '', gShown: [],
@@ -274,7 +274,7 @@ function applySnap(s) {
       setVal(k, x); }
   }
   if (s.loras) S.loras = s.loras.map(l => ({ ...l }));
-  S.layout = (s.layout || []).map(b => ({ ...b })); S.layoutSel = -1;
+  S.layout = (s.layout || []).map(b => ({ ...b })); S.layoutSel = -1; renderLayout();
   if (s.mpChosen !== undefined) S.mpChosen = !!s.mpChosen;
   if ('prevH3Mp' in s) S.prevH3Mp = s.prevH3Mp ?? null;
   placeAllSegs();   // code-driven radio/segment changes produce no events
@@ -1283,11 +1283,13 @@ function followPicture(key) {
   if (val('aspect') !== 'custom pixels') setVal('aspect', 'source image');
   persistForm();
 }
+// Undo is offered only while the box still holds the expanded text, whatever else may have replaced it.
+const canUndoExpand = () => !!S.expanded && val('prompt') === S.expanded.after;
 function syncMossPanels() {
   if (!mossImage() || S.mode !== 't2i') return;
   $('#ctlHint').textContent = CTL_HINT[val('ctlKind')];
   $('#ctlTuning').classList.toggle('hidden', !mossControl());
-  $('#undoExpand').classList.toggle('hidden', S.beforeExpand === null);
+  $('#undoExpand').classList.toggle('hidden', !canUndoExpand());
   syncLayoutStage();
 }
 
@@ -1440,7 +1442,7 @@ async function expandPrompt() {
     if (!text) throw new Error('ComfyUI returned no text');
     if (val('prompt') !== before || !mossImage() || S.mode !== 't2i')
       return toast('warn', 'Prompt left as it is', 'You changed it or moved to another tab while it was being expanded.');
-    setVal('prompt', text); S.beforeExpand = before; S.promptSource = 'expanded';
+    setVal('prompt', text); S.expanded = { before, after: val('prompt') }; S.promptSource = 'expanded';
     persistForm(); refresh();
     const lost = missingWords(before, text);
     if (lost.length) toast('warn', 'Check the wording', `Missing from the expanded prompt: ${lost.map(w => `"${w}"`).join(', ')}`);
@@ -1450,7 +1452,7 @@ async function expandPrompt() {
 }
 function initMossPanels() {
   $('#expandBtn').onclick = expandPrompt;
-  $('#undoExpand').onclick = () => { setVal('prompt', S.beforeExpand); S.beforeExpand = null; S.promptSource = 'raw'; persistForm(); refresh(); };
+  $('#undoExpand').onclick = () => { setVal('prompt', S.expanded.before); S.expanded = null; S.promptSource = 'raw'; persistForm(); refresh(); };
   $('#layAdd').onclick = () => addBox();
   $('#layAddText').onclick = () => addBox({ kind: 'text', h: 15 });
   $('#layStage').addEventListener('pointerdown', layoutPointer);
@@ -2187,7 +2189,7 @@ function restore(run) {
   S.lists = { control: [], regions: [], ...JSON.parse(JSON.stringify(r.lists)) }; S.guides = JSON.parse(JSON.stringify(r.guides || []));
   S.mossTask = mossTask();   // the run's own settings stand
   setVal('seed', run.seed);
-  renderLoras(); changed(); renderLayout(); persistForm();
+  renderLoras(); changed(); persistForm();
   syncLastModel();
 }
 function modal(html) { $('#modalBody').innerHTML = html; $('#modal').classList.remove('hidden'); }
@@ -2366,7 +2368,7 @@ function init() {
     // Selects fire input before change. Leave both to onFormChange, which compares the
     // old model with the new one before anything is saved or refreshed.
     if (e.target.id === 'model' || e.target.id === 'profile') return;
-    if (e.target.id === 'prompt') { S.promptSource = 'raw'; S.beforeExpand = null; }
+    if (e.target.id === 'prompt') S.promptSource = 'raw';
     if (e.target.closest('#builder')) {   // builder fields write straight to state; only the preview refreshes
       if (e.target.dataset.add) { syncBldField(e.target); return; }
       const key = BLD_TEXT_FIELDS[e.target.id];
@@ -2588,7 +2590,7 @@ function init() {
   $('#modal').onclick = e => { if (e.target.id === 'modal') hideModal(); };
 
   S.mossTask = mossTask();
-  renderLoras(); changed(); renderLayout(); renderGallery(); placeAllSegs();
+  renderLoras(); changed(); renderGallery(); placeAllSegs();
   connectWS(); heartbeat();
   setInterval(heartbeat, 5000);
   setInterval(setRunbar, 120);   // status strip ticker: elapsed/eta refresh between progress messages

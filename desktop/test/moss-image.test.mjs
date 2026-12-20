@@ -157,3 +157,22 @@ test("CFG follows the task when a picture comes or goes, but custom sampling is 
   a.v.steps = 40;
   assert.equal(step([pic("a.png")]), 6);
 });
+
+test("a saved form brings its layout cards with it, not just the boxes on the stage", () => {
+  const S = { layout: [{ kind: "text" }], layoutSel: 0 }, drawn = [];
+  const scope = { S, setVal() {}, placeAllSegs() {}, document: { getElementById: () => null }, renderLayout: () => drawn.push(S.layout.length) };
+  const apply = new Function(...Object.keys(scope), between("function applySnap", "const persistForm") + "return applySnap;")(...Object.values(scope));
+  apply({ v: {}, layout: [{ kind: "text" }, { kind: "object" }] });
+  apply({ v: {} }); // saved before layouts existed
+  assert.deepEqual(drawn, [2, 0]);
+});
+
+test("Undo is offered only while the prompt box still holds the expanded text", () => {
+  const S = { expanded: null }, v = { prompt: "short" };
+  const can = new Function("S", "val", between("const canUndoExpand", "function syncMossPanels") + "return canUndoExpand;")(S, (k) => v[k]);
+  assert.equal(can(), false);
+  S.expanded = { before: "short", after: "long" }; v.prompt = "long";
+  assert.equal(can(), true);
+  v.prompt = "a builder prompt written under another model";
+  assert.equal(can(), false);
+});

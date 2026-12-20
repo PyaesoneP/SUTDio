@@ -48,7 +48,7 @@ function makeHarness(mode) {
     renderLoras: () => {},
     trimForeignLoras: () => false,
     updateBulk: () => {},
-    placeAllSegs: () => {},
+    placeAllSegs: () => {}, renderLayout: () => {},
     toast: (...args) => { toasts.push(args); },
     document: { body: { classList: { remove: () => {} } }, getElementById: (id) => elements[id] },
     $$: () => [],

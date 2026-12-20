@@ -91,7 +91,7 @@ function makeHarness(installed = [H3, FLUX, RENAMED]) {
     renderLoras: () => {},
     trimForeignLoras: () => false,
     updateBulk: () => {},
-    placeAllSegs: () => {},
+    placeAllSegs: () => {}, renderLayout: () => {},
     toast: (...args) => { toasts.push(args); },
     refresh: () => {},
     document: { body: { classList: { remove: () => {} } }, getElementById: (id) => elements[id] },
