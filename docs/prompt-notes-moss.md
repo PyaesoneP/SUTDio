@@ -37,7 +37,8 @@ workflows. The prompt builder follows these notes when MOSS-Image is selected.
 
 - The picture gives the shape. Everything else (who, where, materials, light, style) comes from the prompt.
 - **Depth** keeps the pose and arrangement. **Outline** keeps only the silhouette, and only works when
-  open sky or an empty backdrop is behind the subject. Indoors it came out blank in our test.
+  open sky is behind the subject. Without sky it came out blank in our tests. Large lettering in the
+  picture can show up in the result too, so pick a picture without any.
 - "Follow until" at 0.6 fixes the arrangement and lets the last steps draw freely. Raise it when the
   shape drifts.
 

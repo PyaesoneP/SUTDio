@@ -1266,7 +1266,7 @@ function changed() {
 const CTL_LABEL = { outline: 'outline', depth: 'depth', map: 'depth map' };
 const CTL_HINT = {
   depth: 'Keeps the pose, the arrangement and how far away things are. The prompt decides everything else.',
-  outline: 'Keeps only the silhouette. It needs open sky or an empty backdrop behind the subject; indoors the outline comes out blank, so use depth.',
+  outline: 'Keeps only the silhouette. It only works when open sky is behind the subject; otherwise the outline is blank, so use depth.',
   map: 'Use this when the file is already a depth map: near is white, far is black.',
   idea: 'The image model never sees it. Expand reads it and describes it in your prompt.',
 };

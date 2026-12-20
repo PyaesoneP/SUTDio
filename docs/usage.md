@@ -72,7 +72,7 @@ Generate names the missing file if a feature needs one you do not have. SUTDio l
 
 **Layout** (inspector, Text to Image) says where things go. Drag on the preview to draw a box, drag a box to move it, drag its corner to resize it, or type the position. Give a text box its exact words and how they look; describe what goes in an object or person box. The prompt box still describes the whole picture. Without boxes the prompt is used as written.
 
-**Follow a Picture** (inspector, Text to Image) keeps the depth and pose of a picture while the prompt decides everything else. It can also take only the outline (which needs open sky or an empty backdrop behind the subject), use a depth map you already have, or follow a map of flat colour regions. Lower **Follow until** to let the last steps draw more freely. **A description, for Expand only** shows the picture to Expand and not to the image model.
+**Follow a Picture** (inspector, Text to Image) keeps the depth and pose of a picture while the prompt decides everything else. It can also take only the outline (which only works when open sky is behind the subject), use a depth map you already have, or follow a map of flat colour regions. Lower **Follow until** to let the last steps draw more freely. **A description, for Expand only** shows the picture to Expand and not to the image model.
 
 **Editing** works like FLUX.2: say what changes, then what stays. Changing a colour or material works best. In our tests, replacing an object with a very different one left parts of the old one behind, and with several pictures the placement was only roughly right.
 
