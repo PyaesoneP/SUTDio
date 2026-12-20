@@ -995,8 +995,9 @@ function updateCanvas() {
     return;
   }
   const c = imgCanvas();
-  $('#canvasOut').textContent = c ? `≈ ${c[0]} × ${c[1]} px · ${(c[0] * c[1] / MB).toFixed(2)} MP (rounded to 32 px)`
-    : 'Size follows Picture 1 once it is added.';
+  $('#canvasOut').textContent = (c ? `≈ ${c[0]} × ${c[1]} px · ${(c[0] * c[1] / MB).toFixed(2)} MP (rounded to 32 px)`
+    : 'Size follows Picture 1 once it is added.')
+    + (officialImage() && +val('mp') < 16 ? ' H3 draws the finest detail at 16 MP, but takes longer.' : '');
   $$('.presets [data-mp]').forEach(b => b.classList.toggle('on', +b.dataset.mp === +val('mp')));
 }
 function frameCount(sec) {
@@ -1011,6 +1012,10 @@ function updateDuration() {
 }
 
 /* ───────── sampling presets ───────── */
+function imageSize(mp) {   // custom pixels ignore megapixels, so go back to a ratio
+  setVal('mp', mp);
+  if (val('aspect') === 'custom pixels') setVal('aspect', S.mode === 't2i' ? (flux2Klein4B() ? '1:1' : '1:1 square') : 'source image');
+}
 function renderPresets() {
   const t = turboLora();
   const P = S.mode === 'video' ? [
@@ -1024,7 +1029,8 @@ function renderPresets() {
     !flux2Klein4B() && ['Quality · 50 steps, no LoRA', () => { S.loras = []; setVal('steps', 50); setVal('sampler', 'er_sde'); setVal('scheduler', 'simple'); }],
     !flux2Klein4B() && t && ['Turbo · Larry v4 @0.38 · 20 steps', () => { S.loras = [{ name: t, strength: 0.38 }]; setVal('steps', 20); }],
     !flux2Klein4B() && t && ['Preview · 1 MP turbo', () => { S.loras = [{ name: t, strength: 0.38 }]; setVal('steps', 20); setVal('mp', 1); }],
-    ['Final · 3 MP', () => { setVal('mp', 3); }],
+    officialImage() && ['Draft · 4 MP', () => imageSize(4)],
+    officialImage() ? ['Final · 16 MP, slower', () => imageSize(16)] : ['Final · 3 MP', () => imageSize(3)],
   ];
   $('#presetBtns').innerHTML = '';
   P.filter(Boolean).forEach(([label, fn]) => {

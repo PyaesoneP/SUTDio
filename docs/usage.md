@@ -91,7 +91,7 @@ Builder examples are official-style briefs (potter photograph, sales dashboard f
 
 ## Canvas
 
-Image modes: aspect ratio (or `source image`, which follows Picture 1's geometry) + megapixels → width/height computed as `sqrt(area·ratio)`, rounded to 32 px. Aspect ratios come live from ComfyUI's node info. Custom width/height inputs are also available.
+Image modes: aspect ratio (or `source image`, which follows Picture 1's geometry) + megapixels → width/height computed as `sqrt(area·ratio)`, rounded to 32 px. Aspect ratios come live from ComfyUI's node info. Custom width/height inputs are also available. With MiniMax H3 Image, the sampling presets include **Draft · 4 MP** and **Final · 16 MP**: small numerals and busy scenes came out cleaner at 16 MP, at two to five times the run time. Changing the size also changes the composition, even with the same seed.
 
 Video modes: aspect (or `match first frame`, or `custom pixels`) with an area cap (768×1344) and a size preset (0.2 / 0.4 / 0.6 / 0.8 / native MP), then rounded to 32 px. Width/height inputs are also available.
 
