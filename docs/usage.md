@@ -82,6 +82,7 @@ The steps and your draft stay the same when you switch models, but the prompt is
 
 - New images start with the subject and end with the style ("Style: naturalistic photograph."). FLUX.2 has no negative prompts, so "Must not appear" and "No text in the image" are hidden and left out of the prompt; your H3 entries are kept for when you switch back. Only shapes FLUX.2 offers are listed.
 - Edits are instructions. Step 2 is **The edit** ("Place the lamp from image 2 on the table in image 1") and is stored separately from H3's **Result** sentence. A **Keep, but change** card becomes "Change the mug in image 1 from red to blue." Pictures are called `image 1`, and any H3 tags in the draft are converted.
+- The preview warns when the prompt names a picture you have not added, such as `image 2` with one picture loaded.
 - The preview counts words instead of tokens, and the guide button opens our [FLUX.2 writing notes](prompt-notes-flux2.md).
 
 Actions: **Use Prompt** replaces the prompt box (Ctrl/Cmd+Enter does the same while typing in the sheet), **Add to Prompt** adds after what is there, and both close the sheet. **Close** (or Escape) keeps your draft for next time. Under the preview: **Copy**, **Clear**, an **Examples…** menu (asks before replacing a draft), and **Official writing guide** (opens the vendored guide). With an empty draft, the examples are listed in the Preview column instead. Runs produced from the builder are logged with `prompt_source: "builder"`; typing raw into the prompt box logs `prompt_source: "raw"`.

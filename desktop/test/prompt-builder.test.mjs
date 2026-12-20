@@ -13,7 +13,7 @@ const source = app.slice(app.indexOf("const BLD_TYPES"), app.indexOf("function r
 function builder(family, mode, draft = {}, pictures = mode === "multi" ? 2 : 1) {
   const S = { mode, bld: {}, lists: { i2i: Array(pictures).fill({}), multi: Array(pictures).fill({}) } };
   const api = new Function("S", "flux2Klein4B", "IMG_MODES", `${source}
-    return { assemblePrompt, bldBlank, bldVariant, bldExamples, bldConflict };`)(
+    return { assemblePrompt, bldBlank, bldVariant, bldExamples, bldConflict, bldMissingPicture };`)(
     S, () => family === "flux2", ["t2i", "i2i", "multi"]);
   S.bld[mode] = { ...api.bldBlank(api.bldVariant()), ...draft };
   return { ...api, draft: S.bld[mode], write: () => api.assemblePrompt(), S };
@@ -89,6 +89,20 @@ test("every example writes a clean prompt and only asks for pictures the mode ca
       }
     }
   }
+});
+
+test("the builder notices a prompt that names a picture which is not added", () => {
+  const missing = (family, mode, draft, pictures) => {
+    const b = builder(family, mode, draft, pictures);
+    return b.bldMissingPicture(b.write());
+  };
+  const lamp = builder("flux2", "multi").bldExamples().find((x) => x.label.startsWith("Lamp"));
+  assert.deepEqual(missing("flux2", "multi", lamp, 1), { top: 2, have: 1 });
+  assert.deepEqual(missing("flux2", "multi", lamp, 0), { top: 2, have: 0 });
+  assert.equal(missing("flux2", "multi", lamp, 2), null);
+  assert.deepEqual(missing("flux2", "i2i", { instruction: "Use the light of image 2" }, 1), { top: 2, have: 1 });
+  assert.equal(missing("flux2", "i2i", { instruction: "Make it winter" }, 1), null);
+  assert.equal(missing("h3", "multi", { target: "shows image 2" }, 1), null);
 });
 
 test("the conflict warning reads the instruction under FLUX.2", () => {

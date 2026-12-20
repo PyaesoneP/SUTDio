@@ -644,6 +644,13 @@ function writeFlux2Prompt(b) {
   for (const s of named) if (s.rel === 'full') parts.push(`Keep ${noun(s.i)} exactly the same.`);
   return parts.join(' ');
 }
+/* An example, typed text or a removed picture can leave the prompt naming a picture FLUX.2 never gets. */
+function bldMissingPicture(text) {
+  if (!flux2Klein4B() || bldVariant() !== 'edit') return null;
+  const have = (S.lists[S.mode] || []).length;
+  const top = Math.max(0, ...[...text.matchAll(/\bimage (\d+)\b/gi)].map(m => +m[1]));
+  return top > have ? { top, have } : null;
+}
 const assemblePrompt = () => (flux2Klein4B() ? writeFlux2Prompt : writeH3Prompt)(bldState());
 
 function renderBuilder() {
@@ -843,8 +850,11 @@ function updateBldOut() {
     bud.classList.toggle('over', est > 4096);
   }
   const c = bldVariant() === 'edit' && txt ? bldConflict(b) : null;
-  $('#bWarn').classList.toggle('hidden', !c);
-  if (c) $('#bWarn').textContent = `“${c.word}” is ${c.kind}, so it touches the whole picture, `
+  const gap = bldMissingPicture(txt);
+  $('#bWarn').classList.toggle('hidden', !c && !gap);
+  if (gap) $('#bWarn').textContent = `The prompt mentions image ${gap.top}, but ${gap.have === 0 ? 'no pictures are' : gap.have === 1 ? 'only 1 picture is' : `only ${gap.have} pictures are`} added. `
+    + (S.mode === 'i2i' ? 'Image to Image takes one picture; use Multi-image for more.' : 'Add the missing picture, or change the prompt.');
+  else if (c) $('#bWarn').textContent = `“${c.word}” is ${c.kind}, so it touches the whole picture, `
     + 'but the prompt also asks for the rest to stay unchanged. The model usually does half of each. '
     + 'Name what stays instead, such as the buildings, the framing and the camera angle.';
   const filled = markBSteps(b);
