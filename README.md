@@ -120,11 +120,11 @@ Video with references: pictures, videos and audio go into the composer, and dura
   <img src="docs/screenshots/video-light.webp" width="100%" alt="Video mode with two reference pictures in the composer and Canvas & Duration and References settings in the inspector">
 </picture>
 
-The Models window in the desktop app downloads and deletes models.
+The Models page in the desktop app downloads and deletes models.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/models-dark.webp">
-  <img src="docs/screenshots/models-light.webp" width="60%" alt="Models window: FLUX.2 Klein on this computer with a Delete button, and MiniMax H3 sets available to download with their sizes">
+  <img src="docs/screenshots/models-light.webp" width="100%" alt="Models page: FLUX.2 Klein on this computer with a Delete button, and MiniMax H3 sets available to download with their sizes">
 </picture>
 
 <sub>Screenshots follow your light or dark theme. The results shown are the renders from the website's gallery.</sub>
