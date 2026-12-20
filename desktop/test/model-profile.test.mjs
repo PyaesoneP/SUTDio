@@ -89,7 +89,7 @@ function makeHarness(installed = [H3, FLUX, RENAMED]) {
     persistForm: () => { forms[`form.${S.mode}`] = clone({ v: { ...values }, loras: S.loras }); },
     fillModeOptions: () => {},
     renderLoras: () => {},
-    trimH3LorasForFlux2: () => false,
+    trimForeignLoras: () => false,
     updateBulk: () => {},
     placeAllSegs: () => {},
     toast: (...args) => { toasts.push(args); },
@@ -192,14 +192,15 @@ test("a FLUX.2 profile does not leak into video mode", () => {
 const fillSource = app.slice(app.indexOf("function fill("), app.indexOf("async function loadInfo"));
 const fillModeSource = app.slice(app.indexOf("function fillModeOptions"), app.indexOf("/* ───────── form snapshots"));
 
-function makeFillHarness(values, mode = "t2i") {
+function makeFillHarness(values, mode = "t2i",
+  encoders = ["qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "qwen_3_4b.safetensors"]) {
   const elements = {};
   for (const id of ["sampler", "scheduler", "model", "te", "vae", "avae", "aspect", "steps", "mp"])
     elements[id] = { value: values[id] ?? "", innerHTML: "", tagName: "SELECT" };
   const lists = {
     "UNETLoader:unet_name": [H3, FLUX, RENAMED],
     "UnetLoaderGGUF:unet_name": ["some_h3_checkpoint.gguf"],
-    "CLIPLoader:clip_name": ["qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "qwen_3_4b.safetensors"],
+    "CLIPLoader:clip_name": encoders,
     "VAELoader:vae_name": ["minimax_h3_image_vae_fp16.safetensors", "flux2-vae.safetensors"],
     "KSamplerSelect:sampler_name": ["er_sde", "euler"],
     "BasicScheduler:scheduler": ["simple"],
@@ -260,6 +261,15 @@ test("explicit FLUX.2 profile clears stale H3 encoder and VAE and excludes GGUF"
   assert.equal(values.mp, 1);
   assert.ok(elements.model.innerHTML.includes(RENAMED));
   assert.ok(!elements.model.innerHTML.includes(".gguf"));
+});
+
+test("going back to H3 picks an H3 encoder even when others sort first", () => {
+  const values = { model: H3, profile: "h3", te: "qwen_3_4b.safetensors", vae: "flux2-vae.safetensors",
+                   steps: 6, sampler: "euler", scheduler: "simple", mp: 3, aspect: "" };
+  const { api, elements } = makeFillHarness(values, "t2i", ["qwen3.5_9b_w4a8_gptq.safetensors",
+    "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "qwen_3_4b.safetensors"]);
+  api.fillModeOptions();
+  assert.equal(elements.te.value, "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors");
 });
 
 test("edit tabs offer the source picture's shape first under FLUX.2", () => {

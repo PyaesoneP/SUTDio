@@ -57,9 +57,17 @@ The whole UI in one file. Key pieces:
     The recommended FLUX.2 size is 1024x1024 (1 MP, 1:1): entering the profile from
     H3 sets `mp` to 1. The wizard manifest marks the set `validated` and
     offers it as a 16 GB alternative; H3 stays the primary pick.
+  - **MOSS-Image** (`buildMossImage()`): `UNETLoader` → LoRAs → `SkipLayerGuidanceDiTSimple` → `KSampler` with
+    `CLIPLoader` (type `moss_image`) and the FLUX.2 VAE, following ComfyUI's official templates. `MOSS_TASKS` holds the
+    settings per task. Text to Image encodes the prompt, or `mossLayoutPrompt()` when boxes exist, which writes the same
+    JSON as ComfyUI's `MOSSImageLayoutPrompt` node. Edits add the edit LoRA and `TextEncodeMOSSImageEdit` for both
+    prompts. Following a picture adds the control LoRA, `TemporalScoreRescaling`, `ModelSamplingAuraFlow` and
+    `MOSSImageControl`, fed by `MoGeInference` → `MoGeRender` unless the file is already a map.
+    `expandPrompt()` queues its own small `TextGenerateV2` graph and puts the text in the prompt box.
   - **Model profile selector**: the composer's model menu sets an explicit profile
     and loads that model's installed checkpoint
-    (Auto, MiniMax H3, FLUX.2 Klein 4B distilled, FLUX.2 Klein 4B base). Auto
+    (Auto, MiniMax H3, FLUX.2 Klein 4B distilled, FLUX.2 Klein 4B base, MOSS-Image). `profileFamily()` groups them;
+    FLUX.2 and MOSS-Image are the compact families that share the 1 MP default and the VAE. Auto
     keeps the filename-based detection above; an explicit profile lifts the
     filename filters, so a renamed adopted checkpoint, its text encoder and its
     VAE all show under whatever name they were saved as, and the graph follows
@@ -70,7 +78,7 @@ The whole UI in one file. Key pieces:
 - **Validation**: runs through `check()` before queuing; prompt/model/mode-specific errors are surfaced and, for prompt-level failures, filtered from the API-error view (`formatNodeErrors`).
 - **Queue & lifecycle**: `post('prompt', {prompt, client_id})` to ComfyUI; each batch index gets its own seed and graph. The websocket (`/comfy/ws?clientId=`) drives `status`, `execution_start`, `executing` (node name → progress), `progress`, `executed` (outputs merged into the run), `execution_success` / `execution_error` / `execution_interrupted`. A 3 s backstop polls `/history/{prompt_id}` when the socket is down, and binary WS frames render a floating live preview.
 - **Results & logging**: `finish()` toasts, fires `POST /api/log` with the record (see `docs/runs-log.md`) and re-renders the gallery. Result cards keep everything needed for ↺ Settings restore, send-to-Edit, bulk download and the lightbox.
-- **Builder**: `BLD_*` constants (types, ratios, relationships, examples) plus `assemblePrompt()`, which hands the draft to `writeH3Prompt()` or `writeFlux2Prompt()` depending on the selected model. Drafts are shared between the two, except the main edit sentence (`target` for H3, `instruction` for FLUX.2). Parts of the sheet marked `data-family` show for one family only. The assembled draft is previewed live and can be replaced/appended to the prompt field, or logged with `prompt_source: "builder"`.
+- **Builder**: `BLD_*` constants (types, ratios, relationships, examples) plus `assemblePrompt()`, which hands the draft to `writeH3Prompt()`, `writeFlux2Prompt()` or `writeMossPrompt()` depending on the selected model. Drafts are shared between them, except the main edit sentence (`target` for H3, `instruction` for the others). Parts of the sheet marked `data-family` show for the families listed there. The assembled draft is previewed live and can be replaced/appended to the prompt field, or logged with `prompt_source: "builder"`.
 
 ## Run lifecycle
 

@@ -35,7 +35,7 @@ The toolbar also has the search field, the theme switch (system → light → da
 |---|---|
 | Text to Image | New images from a prompt. |
 | Image to Image | One-source editing: upload exactly one Picture 1. With MiniMax H3, `<Picture 1>` is auto-prepended to the prompt. |
-| Multi-image | Up to 9 Pictures with MiniMax H3, up to 4 with FLUX.2 Klein (Picture 1 is the source). H3 refers to extra pictures as `<Picture 2>`…; FLUX.2 calls them `image 2`…. The builder supports one card per Picture. |
+| Multi-image | Up to 9 Pictures with MiniMax H3, up to 4 with FLUX.2 Klein or MOSS-Image (Picture 1 is the source). H3 refers to extra pictures as `<Picture 2>`…; the other two call them `image 2`…. The builder supports one card per Picture. |
 | Video | Text → video, first/first+last frame, or reference-guided video (see below). |
 
 Each mode has separate persisted form state (`localStorage`, prefix `h3studio.`), including its model, so Text to Image can stay on one model while Image to Image uses another.
@@ -50,6 +50,33 @@ Write the change as an instruction: what changes, and what it becomes. The pictu
 Be exact about position. In testing, "on the table" alone put a lamp inside a mug. The result follows the shape of image 1 unless you pick another aspect ratio.
 
 Black Forest Labs' own advice is in its [prompt reference](https://docs.bfl.ai/guides/prompting_unified_reference) (see FLUX.2 [klein]) and [FLUX.2 image editing](https://docs.bfl.ai/flux_2/flux2_image_editing) pages.
+
+## MOSS-Image
+
+MOSS-Image is the strongest of the three at words and layout: posters, notices and infographics. Pick it in the model menu in the prompt box. Still proofread the result, because it does make spelling mistakes.
+
+The setup wizard does not install it yet. Download these files from [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image) into ComfyUI's `models` folder:
+
+| File | Folder | For |
+|---|---|---|
+| `moss_image_sft_int8_convrot.safetensors` | `diffusion_models` | everything |
+| `qwen3.5_9b_w4a8_gptq.safetensors` | `text_encoders` | everything |
+| `flux2-vae.safetensors` (the same file FLUX.2 uses) | `vae` | everything |
+| `moss_image_edit_lora_rank_64_bf16.safetensors` | `loras` | editing pictures |
+| `moss_image_color_depth_control.safetensors` | `loras` | following a picture |
+| `moge_3_vitl_fp16.safetensors`, from [Comfy-Org/MoGe](https://huggingface.co/Comfy-Org/MoGe) | `geometry_estimation` | reading a picture's depth or outline |
+
+Generate names the missing file if a feature needs one you do not have. SUTDio loads the two LoRAs by itself; do not add them to the LoRA stack.
+
+**Expand**, next to Prompt Builder, turns a short idea into a detailed prompt with MOSS-Image's own text encoder. MOSS-Image was trained on long captions, so this helps most with one-line prompts. The result replaces the prompt box so you can read and change it first; **Undo** brings the short one back. Words in double quotes should survive, and SUTDio warns you if any went missing.
+
+**Layout** (inspector, Text to Image) says where things go. Drag on the preview to draw a box, drag a box to move it, drag its corner to resize it, or type the position. Give a text box its exact words and how they look; describe what goes in an object or person box. The prompt box still describes the whole picture. Without boxes the prompt is used as written.
+
+**Follow a Picture** (inspector, Text to Image) keeps the depth and pose of a picture while the prompt decides everything else. It can also take only the outline (which needs open sky or an empty backdrop behind the subject), use a depth map you already have, or follow a map of flat colour regions. Lower **Follow until** to let the last steps draw more freely. **A description, for Expand only** shows the picture to Expand and not to the image model.
+
+**Editing** works like FLUX.2: say what changes, then what stays. Changing a colour or material works best. In our tests, replacing an object with a very different one left parts of the old one behind, and with several pictures the placement was only roughly right.
+
+Under Sampling, MOSS-Image also has CFG, a negative prompt and skip-layer guidance. The defaults come from ComfyUI's official workflows and change with the task. Use **Small text · 2 MP** when the picture holds small print. See the [writing notes](prompt-notes-moss.md) for prompt advice.
 
 ## Prompt builder
 
@@ -84,6 +111,10 @@ The steps and your draft stay the same when you switch models, but the prompt is
 - Edits are instructions. Step 2 is **The edit** ("Place the lamp from image 2 on the table in image 1") and is stored separately from H3's **Result** sentence. A **Keep, but change** card becomes "Change the mug in image 1 from red to blue." Pictures are called `image 1`, and any H3 tags in the draft are converted.
 - The preview warns when the prompt names a picture you have not added, such as `image 2` with one picture loaded.
 - The preview counts words instead of tokens, and the guide button opens our [FLUX.2 writing notes](prompt-notes-flux2.md).
+
+**With MOSS-Image**
+
+New images are written as a description of the finished picture. "Must not appear" and "No text in the image" go into the negative prompt, which **Use Prompt** fills in as well. Edits are instructions, as with FLUX.2, in the wording its edit LoRA was trained on ("Change only the mug to blue. Keep everything else unchanged.").
 
 Actions: **Use Prompt** replaces the prompt box (Ctrl/Cmd+Enter does the same while typing in the sheet), **Add to Prompt** adds after what is there, and both close the sheet. **Close** (or Escape) keeps your draft for next time. Under the preview: **Copy**, **Clear**, an **Examples…** menu (asks before replacing a draft), and **Official writing guide** (opens the vendored guide). With an empty draft, the examples are listed in the Preview column instead. Runs produced from the builder are logged with `prompt_source: "builder"`; typing raw into the prompt box logs `prompt_source: "raw"`.
 

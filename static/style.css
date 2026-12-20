@@ -1064,3 +1064,20 @@ html { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transpar
 }
 .scrim { position: fixed; inset: var(--head-h, 52px) 0 0 0; z-index: 24; background: rgba(0, 0, 0, .25); }
 
+/* MOSS-Image layout boxes: a small stage in the canvas's shape, with one card per box. */
+.laystage { position: relative; margin: 9px auto; border: 1px solid var(--line); border-radius: var(--r-m);
+  background: var(--canvas); overflow: hidden; cursor: crosshair; touch-action: none; user-select: none; }
+#layEmpty { position: absolute; inset: 0; display: grid; place-content: center; pointer-events: none; }
+.laybox { position: absolute; border: 1.5px solid var(--box); border-radius: 3px; cursor: move; --box: var(--ok);
+  background: color-mix(in srgb, var(--box) 16%, transparent); }
+.laybox.text { --box: var(--accent); }
+.laybox.character { --box: var(--warn); }
+.laybox.draft { --box: var(--dim); pointer-events: none; }
+.laybox.on { border-width: 2.5px; z-index: 1; }
+.laybox span { position: absolute; left: 3px; top: 1px; font: 600 11px var(--mono); color: var(--ink); pointer-events: none; }
+.laybox i { position: absolute; right: -1px; bottom: -1px; width: 14px; height: 14px; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, var(--box) 50%); }
+.laycard.on { border-color: var(--accent); }
+.laycard .bcardhead select { flex: 1; min-width: 0; }
+.laycard label { margin-bottom: 7px; }
+.laypos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }

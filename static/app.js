@@ -1,4 +1,4 @@
-/* SUTDio browser side. Builds ComfyUI API graphs for MiniMax H3 and FLUX.2 Klein image models,
+/* SUTDio browser side. Builds ComfyUI API graphs for MiniMax H3, FLUX.2 Klein and MOSS-Image models,
    native MiniMax H3 nodes for video, queues them through the /comfy proxy and tracks progress over
    the websocket. Form state, uploaded inputs and results persist in localStorage. */
 'use strict';
@@ -16,22 +16,25 @@ const DEFAULTS = {
 const NODES = ['H3StudioModels', 'H3StudioEdit', 'H3StudioGenerate', 'H3StudioRender', 'UNETLoader', 'UnetLoaderGGUF',
   'CLIPLoader', 'VAELoader', 'KSamplerSelect', 'BasicScheduler', 'LoraLoaderModelOnly', 'MiniMaxH3ReferenceToVideo', 'KSampler',
   'CFGGuider', 'Flux2Scheduler', 'EmptyFlux2LatentImage', 'CLIPTextEncode', 'ConditioningZeroOut', 'RandomNoise',
-  'SamplerCustomAdvanced', 'VAEDecode'];
+  'SamplerCustomAdvanced', 'VAEDecode', 'SkipLayerGuidanceDiTSimple', 'TextEncodeMOSSImageEdit', 'MOSSImageControl',
+  'LoadMoGeModel', 'TextGenerateV2'];
 const IMG_CKPT = 'minimax_h3_image_pruned_int8_convrot.safetensors';
 const isFlux2KleinName = name => /(?:^|\/)flux-2-klein-(?:base-)?4b(?:-fp8)?\.safetensors$/i.test(name);
 const isFlux2BaseName = name => /(?:^|\/)flux-2-klein-base-4b(?:-fp8)?\.safetensors$/i.test(name);
 const isFlux2DistilledName = name => /(?:^|\/)flux-2-klein-4b(?:-fp8)?\.safetensors$/i.test(name);
+const isMossName = name => /(?:^|\/)moss_image_(?:sft|base)_[^/]*\.safetensors$/i.test(name);
 // Explicit profile the user picked in the prompt box, or null for Auto. An explicit
 // profile is what makes a renamed adopted checkpoint usable: the filename no longer
 // has to say which model family the file belongs to.
 const explicitProfile = () => {
   const p = val('profile');
-  return ['h3', 'flux2-distilled', 'flux2-base'].includes(p) ? p : null;
+  return p in PROFILE_LABELS ? p : null;
 };
 const profileForName = name => isFlux2BaseName(name) ? 'flux2-base'
   : isFlux2DistilledName(name) ? 'flux2-distilled'
+  : isMossName(name) ? 'moss'
   : isH3ModelName(name) ? 'h3' : null;
-const PROFILE_LABELS = { h3: 'MiniMax H3', 'flux2-distilled': 'FLUX.2 Klein 4B distilled', 'flux2-base': 'FLUX.2 Klein 4B base' };
+const PROFILE_LABELS = { h3: 'MiniMax H3', 'flux2-distilled': 'FLUX.2 Klein 4B distilled', 'flux2-base': 'FLUX.2 Klein 4B base', moss: 'MOSS-Image' };
 // The installed checkpoint to load for a profile, or null when none has a name that says so.
 const checkpointForProfile = p => {
   const files = opts('UNETLoader', 'unet_name').filter(n => profileForName(n) === p);
@@ -45,29 +48,65 @@ const modelContradictsProfile = () => {
 const modelProfile = () => explicitProfile() || profileForName(val('model'));
 const syncLastModel = () => { S.lastModel = val('model'); S.lastProfile = modelProfile(); };
 const isFlux2Profile = p => p === 'flux2-distilled' || p === 'flux2-base';
+// H3 runs large canvases with its own nodes; FLUX.2 and MOSS-Image are the compact families:
+// 1 MP by default, the FLUX.2 VAE, and pictures called "image 1".
+const profileFamily = p => isFlux2Profile(p) ? 'flux2' : p === 'moss' ? 'moss' : 'h3';
+const isCompactProfile = p => profileFamily(p) !== 'h3';
 const isProfileFamilyChange = (previousProfile, nextProfile) =>
-  Boolean(previousProfile) && isFlux2Profile(previousProfile) !== isFlux2Profile(nextProfile);
+  Boolean(previousProfile) && profileFamily(previousProfile) !== profileFamily(nextProfile);
 const isH3ModelName = name => /h3|fl2va|minimax/i.test(name);
-const isSupportedImageModelName = name => isH3ModelName(name) || isFlux2KleinName(name);
+const isSupportedImageModelName = name => isH3ModelName(name) || isFlux2KleinName(name) || isMossName(name);
 const isFlux2VaeName = name => /(?:^|\/)flux2-vae[^/]*\.safetensors$/i.test(name);
 const isH3VaeName = name => /minimax_h3/i.test(name);
 const isH3TextEncoderName = name => /minimax|qwen3vl/i.test(name);
 const isFlux2TextEncoderName = name => /(?:^|\/)qwen_3_4b[^/]*\.safetensors$/i.test(name);
+const isMossTextEncoderName = name => /(?:^|\/)qwen3\.5_9b[^/]*\.safetensors$/i.test(name);
+const textEncoderFamily = name => isH3TextEncoderName(name) ? 'h3' : isFlux2TextEncoderName(name) ? 'flux2'
+  : isMossTextEncoderName(name) ? 'moss' : null;
 const isH3LoraName = name => /minimax_h3|^h3/i.test(name);
+const isMossLoraName = name => /moss[-_]?image/i.test(name);
+// Adapters the MOSS-Image graph loads by itself, so they never belong in the LoRA stack.
+const MOSS_ADAPTERS = { edit: /moss[-_]?image[-_]?edit/i, control: /moss[-_]?image[-_]?colou?r[-_]?depth/i };
+const isMossAdapterName = name => Object.values(MOSS_ADAPTERS).some(re => re.test(name));
 const isFlux2DefaultSampling = (steps, sampler) => [4, 20].includes(Number(steps)) && sampler === 'euler';
 const officialImage = () => /h3_image/i.test(val('model'));
 // Video always builds an H3 graph, so a FLUX.2 profile picked in an image mode
 // must not leak into video loader or LoRA handling.
 const flux2Klein4B = () => S.mode !== 'video' && isFlux2Profile(modelProfile());
 const flux2Distilled = () => modelProfile() === 'flux2-distilled';
-// BFL documents up to four reference pictures for Klein; H3 takes as many as the slots allow.
-const FLUX2_MAX_PICTURES = 4;
+const mossImage = () => S.mode !== 'video' && modelProfile() === 'moss';
+const imageFamily = () => flux2Klein4B() ? 'flux2' : mossImage() ? 'moss' : 'h3';
+const compactImage = () => imageFamily() !== 'h3';
+const loraFits = name => ({ h3: !isMossLoraName(name), flux2: !isH3LoraName(name) && !isMossLoraName(name),
+  moss: !isH3LoraName(name) && !isMossAdapterName(name) })[imageFamily()];
+// Both BFL and the MOSS-Image edit adapter document up to four pictures; H3 takes as many as the slots allow.
+const COMPACT_MAX_PICTURES = 4;
+/* MOSS-Image settings from ComfyUI's official templates, one set per task. `slg` is skip-layer
+   guidance: the layer left out of the negative pass, and the share of the run it applies to. */
+const MOSS_TASKS = {
+  t2i: { steps: 25, sampler: 'er_sde', scheduler: 'simple', cfg: 2.5, slg: ['22', 0.5] },
+  control: { steps: 25, sampler: 'er_sde', scheduler: 'simple', cfg: 3, slg: ['24', 1] },
+  edit: { steps: 30, sampler: 'euler', scheduler: 'normal', cfg: 4, slg: ['22', 1] },
+};
+const MOSS_NEGATIVE = 'nsfw, worst quality, bad anatomy, watermark, jpeg artifact';
+/* What Text to Image follows: the shape of a picture, a map of colour regions, or nothing. */
+function mossControl() {
+  const picture = val('ctlKind') === 'idea' ? null : S.lists?.control?.[0], regions = S.lists?.regions?.[0];
+  return picture || regions ? { kind: val('ctlKind'), picture, regions } : null;
+}
+const mossTask = () => S.mode !== 't2i' ? 'edit' : mossControl() ? 'control' : 't2i';
+const isMossDefaultSampling = (steps, sampler) =>
+  Object.values(MOSS_TASKS).some(t => t.steps === Number(steps) && t.sampler === sampler);
+function setMossDefaults() {
+  const t = MOSS_TASKS[S.mossTask = mossTask()];
+  setVal('steps', t.steps); setVal('sampler', t.sampler); setVal('scheduler', t.scheduler); setVal('mossCfg', t.cfg);
+}
 const pictureLimit = key => {
   const max = +$(`[data-list="${key}"]`).dataset.max;
-  return key === 'multi' && flux2Klein4B() ? Math.min(max, FLUX2_MAX_PICTURES) : max;
+  return key === 'multi' && compactImage() ? Math.min(max, COMPACT_MAX_PICTURES) : max;
 };
-// H3 reads <Picture N> tags. BFL's guides refer to pictures as "image 1", "image 2".
-const pictureRef = n => flux2Klein4B() ? `image ${n}` : `<Picture ${n}>`;
+// H3 reads <Picture N> tags. The compact models refer to pictures as "image 1", "image 2".
+const pictureRef = n => compactImage() ? `image ${n}` : `<Picture ${n}>`;
 function setFlux2Defaults() {
   setVal('steps', flux2Distilled() ? 4 : 20);
   setVal('sampler', 'euler');
@@ -75,12 +114,12 @@ function setFlux2Defaults() {
 }
 function samplingProfileForProfiles(previousProfile, nextProfile, previousSteps, previousSampler, mode = 't2i', nextModel = '') {
   if (mode === 'video' || !nextProfile) return null;
-  const wasFlux2 = isFlux2Profile(previousProfile);
-  const isFlux2 = isFlux2Profile(nextProfile);
-  const hadFlux2Defaults = isFlux2DefaultSampling(previousSteps, previousSampler);
-  if (isFlux2 && (!wasFlux2 || hadFlux2Defaults)) return 'flux2';
-  if (!isFlux2 && wasFlux2 && hadFlux2Defaults)
-    return /h3_image/i.test(nextModel) ? 'h3-official' : 'h3-custom';
+  const from = previousProfile ? profileFamily(previousProfile) : null, to = profileFamily(nextProfile);
+  const hadDefaults = from === 'flux2' ? isFlux2DefaultSampling(previousSteps, previousSampler)
+    : from === 'moss' && isMossDefaultSampling(previousSteps, previousSampler);
+  if (to === 'flux2' && (from !== 'flux2' || hadDefaults)) return 'flux2';
+  if (to === 'moss' && from !== 'moss') return 'moss';
+  if (to === 'h3' && hadDefaults) return /h3_image/i.test(nextModel) ? 'h3-official' : 'h3-custom';
   return null;
 }
 
@@ -88,7 +127,8 @@ const S = {
   mode: 't2i', info: {}, online: false, runs: [], byId: {}, ws: null, active: null,
   loras: [], bld: null, promptSource: 'raw', lastModel: null, lastProfile: null,
   mpChosen: false, prevH3Mp: null,
-  lists: { i2i: [], multi: [], first: [], last: [], refImg: [], refVid: [], refAud: [] },
+  layout: [], layoutSel: -1, beforeExpand: null, mossTask: null,
+  lists: { i2i: [], multi: [], control: [], regions: [], first: [], last: [], refImg: [], refVid: [], refAud: [] },
   guides: [],
   sel: new Set(), gFilter: 'all', gQ: '', gShown: [],
 };
@@ -146,7 +186,7 @@ async function loadInfo() {
   syncLastModel();
 }
 const loraFiles = () => ['None', ...opts('LoraLoaderModelOnly', 'lora_name')
-  .filter(n => !flux2Klein4B() || !isH3LoraName(n))];
+  .filter(loraFits)];
 const turboLora = () => loraFiles().find(n => /minimax_h3_turbo_v4/i.test(n));
 
 function fillModeOptions({ applyDefaults = false } = {}) {
@@ -169,11 +209,11 @@ function fillModeOptions({ applyDefaults = false } = {}) {
     // its text encoder and its VAE all show up under whatever name they were saved as.
     // Auto keeps the filename-based lists, which also keep lookalikes out.
     const explicit = explicitProfile();
-    const flux2 = flux2Klein4B();
+    const flux2 = flux2Klein4B(), moss = mossImage(), compact = flux2 || moss;
     const unet = explicit ? opts('UNETLoader', 'unet_name')
       : opts('UNETLoader', 'unet_name').filter(isSupportedImageModelName);
-    // FLUX.2 builds with UNETLoader only, so GGUF checkpoints never belong in its list.
-    const gguf = flux2 ? [] : explicit ? opts('UnetLoaderGGUF', 'unet_name')
+    // The compact models build with UNETLoader only, so GGUF checkpoints never belong in their list.
+    const gguf = compact ? [] : explicit ? opts('UnetLoaderGGUF', 'unet_name')
       : opts('UnetLoaderGGUF', 'unet_name').filter(n => /h3/i.test(n));
     const current = val('model');
     const preferred = explicit ? current
@@ -183,32 +223,33 @@ function fillModeOptions({ applyDefaults = false } = {}) {
     // A loader left over from the other family is not a valid default for this
     // profile, even when the unfiltered explicit list still contains it. Clear it
     // so the official-name default below (or the first option) is picked instead.
-    if (flux2 && isH3TextEncoderName(val('te'))) setVal('te', '');
-    if (!flux2 && isFlux2TextEncoderName(val('te'))) setVal('te', '');
-    if (flux2 && isH3VaeName(val('vae'))) setVal('vae', '');
-    if (!flux2 && isFlux2VaeName(val('vae'))) setVal('vae', '');
+    if (![null, imageFamily()].includes(textEncoderFamily(val('te')))) setVal('te', '');
+    if (compact && isH3VaeName(val('vae'))) setVal('vae', '');
+    if (!compact && isFlux2VaeName(val('vae'))) setVal('vae', '');
     const allTe = opts('CLIPLoader', 'clip_name');
     const te = explicit ? allTe
-      : allTe.filter(n => flux2 ? /qwen_3_4b/i.test(n) : /minimax|qwen3vl/i.test(n));
-    fill('te', te, flux2 ? 'qwen_3_4b.safetensors' : undefined);
+      : allTe.filter(n => flux2 ? /qwen_3_4b/i.test(n) : moss ? isMossTextEncoderName(n) : /minimax|qwen3vl/i.test(n));
+    fill('te', te, flux2 ? 'qwen_3_4b.safetensors' : moss ? te.find(isMossTextEncoderName) : te.find(isH3TextEncoderName));
     const vaes = opts('VAELoader', 'vae_name');
     const off = unet.includes(val('model')) && /h3_image/i.test(val('model'));
     const vaeList = explicit ? vaes
-      : flux2 ? vaes.filter(isFlux2VaeName)
+      : compact ? vaes.filter(isFlux2VaeName)
       : off ? vaes.filter(n => /minimax_h3_image_vae/i.test(n)) : vaes.filter(n => /minimax_h3_video_vae/i.test(n));
-    const vaePreferred = flux2 ? 'flux2-vae.safetensors'
+    const vaePreferred = compact ? 'flux2-vae.safetensors'
       : off ? 'minimax_h3_image_vae_fp16.safetensors' : 'minimax_h3_video_vae_fp16.safetensors';
     fill('vae', vaeList, vaePreferred);
     fill('avae', vaes.filter(n => /minimax_h3_audio_vae/i.test(n)));
     if (applyDefaults && flux2 && +val('steps') === DEFAULTS.img.steps && val('sampler') === DEFAULTS.img.sampler) setFlux2Defaults();
-    // A restored H3 size (the 3 MP default) is stale under FLUX.2, unless the
+    if (applyDefaults && moss && +val('steps') === DEFAULTS.img.steps && val('sampler') === DEFAULTS.img.sampler) setMossDefaults();
+    // A restored H3 size (the 3 MP default) is stale under a compact model, unless the
     // user chose the size while in this profile (S.mpChosen, persisted in snap()).
-    if (applyDefaults && flux2 && !S.mpChosen && +val('mp') === 3) setVal('mp', 1);
+    if (applyDefaults && compact && !S.mpChosen && +val('mp') === 3) setVal('mp', 1);
     if (applyDefaults && off && +val('steps') === 50 && val('sampler') === 'er_sde') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
     const ratios = ['1:1', '16:9', '9:16', '4:3', '3:2', '2:3'];
-    const aspects = flux2 ? (m === 't2i' ? ratios : ['source image', ...ratios])
+    const follows = m !== 't2i' || (moss && (S.lists?.control?.length || S.lists?.regions?.length));
+    const aspects = compact ? (follows ? ['source image', ...ratios] : ratios)
       : m === 't2i' ? opts('H3StudioGenerate', 'aspect_ratio') : opts('H3StudioEdit', 'aspect_ratio');
-    fill('aspect', aspects, m !== 't2i' ? 'source image' : flux2 ? '1:1' : '1:1 square');
+    fill('aspect', aspects, m !== 't2i' ? 'source image' : compact ? '1:1' : '1:1 square');
   }
   renderLoras();
 }
@@ -222,7 +263,7 @@ function snap() {
   });
   // mpChosen and prevH3Mp travel with the form so a FLUX.2 size the user picked
   // survives a reload, and leaving FLUX.2 restores the H3 size from a prior session.
-  return { v, loras: S.loras.map(l => ({ ...l })), mpChosen: S.mpChosen, prevH3Mp: S.prevH3Mp ?? null };
+  return { v, loras: S.loras.map(l => ({ ...l })), layout: (S.layout || []).map(b => ({ ...b })), mpChosen: S.mpChosen, prevH3Mp: S.prevH3Mp ?? null };
 }
 function applySnap(s) {
   if (!s) return;
@@ -233,6 +274,7 @@ function applySnap(s) {
       setVal(k, x); }
   }
   if (s.loras) S.loras = s.loras.map(l => ({ ...l }));
+  S.layout = (s.layout || []).map(b => ({ ...b })); S.layoutSel = -1;
   if (s.mpChosen !== undefined) S.mpChosen = !!s.mpChosen;
   if ('prevH3Mp' in s) S.prevH3Mp = s.prevH3Mp ?? null;
   placeAllSegs();   // code-driven radio/segment changes produce no events
@@ -255,28 +297,30 @@ function setMode(m) {
   setVal('sampler', d.sampler); setVal('scheduler', d.scheduler);
   const saved = load('form.' + m, null);
   applySnap(saved);
-  // First FLUX.2 visit to an edit tab: keep the source picture's shape, not the last tab's ratio.
-  if (!saved && ['i2i', 'multi'].includes(m) && flux2Klein4B()) setVal('aspect', 'source image');
+  // First visit to an edit tab with a compact model: keep the source picture's shape, not the last tab's ratio.
+  if (!saved && ['i2i', 'multi'].includes(m) && compactImage()) setVal('aspect', 'source image');
   if (m !== 'video' && +val('steps') === d.steps && val('sampler') === d.sampler) {
-    if (flux2Klein4B()) {
-      if (!isFlux2Profile(prevProfile)) { S.prevH3Mp = +val('mp'); S.mpChosen = false; }
-      setFlux2Defaults();
+    if (compactImage()) {
+      if (!isCompactProfile(prevProfile)) { S.prevH3Mp = +val('mp'); S.mpChosen = false; }
+      if (mossImage()) setMossDefaults(); else setFlux2Defaults();
     }
     else if (officialImage()) { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
-  } else if (m !== 'video' && flux2Klein4B() && isFlux2DefaultSampling(+val('steps'), val('sampler'))
+  } else if (m !== 'video' && compactImage() && (mossImage() ? isMossDefaultSampling : isFlux2DefaultSampling)(+val('steps'), val('sampler'))
              && !S.mpChosen && +val('mp') === 3) {
-    // A saved FLUX.2 session still carrying the H3 3 MP default: FLUX.2 starts at 1 MP.
+    // A saved session still carrying the H3 3 MP default: the compact models start at 1 MP.
     setVal('mp', 1);
-  } else if (m !== 'video' && !saved && isFlux2Profile(prevProfile) && !flux2Klein4B()) {
+  } else if (m !== 'video' && !saved && isCompactProfile(prevProfile) && !compactImage()) {
     setVal('mp', S.prevH3Mp ?? 3);
   }
   fillModeOptions();
+  S.mossTask = mossTask();   // this tab's saved settings stand
   refresh();
   syncLastModel();
 }
 
 /* ───────── visibility, labels, derived values ───────── */
 function refresh() {
+  syncMossTask();
   // The profile selector is for image models only; video is H3-only.
   const profileEl = $('#profile');
   if (profileEl && profileEl.closest('label')) profileEl.closest('label').classList.toggle('hidden', S.mode === 'video');
@@ -286,22 +330,22 @@ function refresh() {
     profileEl.options[0].textContent = detected ? `Auto · ${detected}` : 'Auto';
   }
   // A restored form can select a model before its compatible loaders are populated,
-  // or leave an H3 encoder or VAE selected under a FLUX.2 profile. Refill so
-  // fillModeOptions can clear the stale family and pick the FLUX.2 defaults.
-  if (flux2Klein4B() && S.info.CLIPLoader && S.info.VAELoader) {
+  // or leave another family's encoder or VAE selected. Refill so fillModeOptions can
+  // clear the stale family and pick this model's defaults.
+  if (compactImage() && S.info.CLIPLoader && S.info.VAELoader) {
     const allTe = opts('CLIPLoader', 'clip_name'), allVae = opts('VAELoader', 'vae_name');
-    const staleFamily = isH3TextEncoderName(val('te')) || isH3VaeName(val('vae'));
+    const fitsTe = flux2Klein4B() ? n => /qwen_3_4b/i.test(n) : isMossTextEncoderName;
+    const staleFamily = ![null, imageFamily()].includes(textEncoderFamily(val('te'))) || isH3VaeName(val('vae'));
     const outsideLists = explicitProfile()
       ? !allTe.includes(val('te')) || !allVae.includes(val('vae'))
-      : !allTe.filter(n => /qwen_3_4b/i.test(n)).includes(val('te'))
-        || !allVae.filter(isFlux2VaeName).includes(val('vae'));
+      : !allTe.filter(fitsTe).includes(val('te')) || !allVae.filter(isFlux2VaeName).includes(val('vae'));
     if (staleFamily || outsideLists) fillModeOptions();
   }
   const m = S.mode, vm = radio('vmode');
-  const flux2Image = m !== 'video' && flux2Klein4B();
-  if (m !== 'video' && trimH3LorasForFlux2()) persistForm();
+  const flux2Image = m !== 'video' && flux2Klein4B(), moss = mossImage();
+  if (m !== 'video' && trimForeignLoras()) persistForm();
   // Picture labels and the slot limit depend on the model family.
-  const slots = $('#slots-multi'), family = flux2Image ? 'flux2' : 'h3';
+  const slots = $('#slots-multi'), family = imageFamily();
   if (slots.dataset.family !== family) {
     slots.dataset.family = family;
     renderList('i2i'); renderList('multi');
@@ -313,13 +357,16 @@ function refresh() {
   }
   $$('[data-show]').forEach(el => el.classList.toggle('hidden', !el.dataset.show.split(' ').includes(m)));
   $$('[data-vshow]').forEach(el => { if (m === 'video') el.classList.toggle('hidden', !el.dataset.vshow.split(' ').includes(vm)); });
+  $$('[data-moss]').forEach(el => el.classList.toggle('hidden', !moss || !el.dataset.moss.split(' ').includes(m)));
   $$('[data-custom]').forEach(el => el.classList.toggle('hidden', val('aspect') !== 'custom pixels'));
   $('#promptLabel').textContent = m === 't2i' || m === 'video' ? 'Prompt' : 'Instruction';
   $('#promptHint').textContent = {
-    t2i: 'Used as-is: no hidden preservation wording.',
-    i2i: flux2Image ? 'Say what changes and what it becomes, e.g. "Replace the mug with a glass of water."'
+    t2i: moss ? 'Describe the finished picture in detail. Put words that should appear in "quotes".'
+      : 'Used as-is: no hidden preservation wording.',
+    i2i: moss ? 'e.g. "Change only the mug to a glass of water. Keep the table, light and framing unchanged."'
+      : flux2Image ? 'Say what changes and what it becomes, e.g. "Replace the mug with a glass of water."'
       : 'Describe the change; say what must stay. "<Picture 1>." is prepended automatically if missing.',
-    multi: flux2Image ? `Give each picture a role, e.g. "Put the mug from image 2 on the table in image 1." Up to ${FLUX2_MAX_PICTURES} pictures.`
+    multi: compactImage() ? `Give each picture a role, e.g. "Put the mug from image 2 on the table in image 1." Up to ${COMPACT_MAX_PICTURES} pictures.`
       : 'Assign each picture a role, e.g. "Keep the room from <Picture 1>, use the light of <Picture 2>."',
     video: { t2v: 'Describe picture and sound. Timelines like "[0s-2s] …" work; H3 also generates audio.',
              first: 'The first frame is fixed; describe the motion, camera and sound that follow.',
@@ -334,6 +381,7 @@ function refresh() {
   $('#promptCount').textContent = val('prompt').length ? `${val('prompt').length} chars` : '';
   autosize($('#prompt'));
   renderBuilder();
+  syncMossPanels();
   syncBandSummaries();
   placeAllSegs();
 }
@@ -370,7 +418,7 @@ function insertAtCursor(text) {
 
 /* ───────── prompt builder ─────────
    One set of steps and one draft per mode, with a writer per model family (writeH3Prompt,
-   writeFlux2Prompt). Elements marked data-family in the sheet show for that family only.
+   writeFlux2Prompt, writeMossPrompt). Elements marked data-family in the sheet show for those families only.
    The H3 writer assembles the fields above into one detailed English paragraph following the official
    h3-image-prompt-writing guides (docs/prompt-guide-*.md): T2I writes purpose → subject →
    layout → quoted lettering → light/material → exclusions; editing follows the reference protocol
@@ -504,9 +552,22 @@ const FLUX2_EXAMPLES = {
       changes: 'the people, objects and framing of image 1 stay where they are' },
   ],
 };
+const MOSS_EXAMPLES = [
+  { label: 'Library hours · notice', type: 'poster', ratio: '2:3',
+    subject: 'a printed library notice on warm white paper, with a dark green band across the top and a small line drawing of an open book beneath the title',
+    layout: 'everything is centred with wide margins, and the opening hours sit in two aligned columns below the title',
+    texts: [{ text: 'LIBRARY HOURS', where: 'at the top in large dark green capitals' },
+      { text: 'Monday to Friday 8.30 am to 10 pm\nSaturday 9 am to 5 pm\nSunday closed', where: 'in the middle in plain black sans-serif' },
+      { text: 'Bring your student card', where: 'at the bottom in small dark green italics' }],
+    light: 'flat, even light with a fine paper texture', exclude: 'icons or additional lettering' },
+];
+/* Edits are written as instructions for both compact models. New images are for FLUX.2 only:
+   MOSS-Image wants a description of the finished picture, like H3. */
+const bldInstructs = () => flux2Klein4B() || (mossImage() && bldVariant() === 'edit');
 const bldExamples = () => {
   const kind = bldVariant();
-  if (!flux2Klein4B()) return BLD_EXAMPLES[kind] || [];
+  if (mossImage() && kind === 't2i') return [...MOSS_EXAMPLES, ...BLD_EXAMPLES.t2i];
+  if (!bldInstructs()) return BLD_EXAMPLES[kind] || [];
   return (FLUX2_EXAMPLES[kind] || []).filter(x => S.mode !== 'i2i' || x.pictures === 1);
 };
 const bldBlank = kind => kind === 't2i'
@@ -557,7 +618,7 @@ const BLD_GLOBAL = [
   [/\b(?:as an? (?:painting|watercolou?r|sketch|cartoon|illustration|anime)|in the style of|restyled|colour grade|color grade)\b/i, 'a change of style'],
 ];
 function bldConflict(b) {
-  const main = flux2Klein4B() ? b.instruction : b.target;
+  const main = bldInstructs() ? b.instruction : b.target;
   const keep = [b.changes, main].map(x => String(x || '')).join(' ');
   if (!BLD_KEEP_ALL.test(keep)) return null;
   const said = [main, b.changes, ...(b.adds || []).flatMap(a => [a.where, a.blend])]
@@ -644,22 +705,35 @@ function writeFlux2Prompt(b) {
   for (const s of named) if (s.rel === 'full') parts.push(`Keep ${noun(s.i)} exactly the same.`);
   return parts.join(' ');
 }
-/* An example, typed text or a removed picture can leave the prompt naming a picture FLUX.2 never gets. */
+/* MOSS-Image: a caption of the finished picture for new images. What to leave out goes into the
+   negative prompt instead (mossNegative). Edits follow the wording its edit adapter was trained on. */
+function writeMossPrompt(b) {
+  if (bldVariant() === 't2i') return writeH3Prompt({ ...b, noText: false, exclude: '' });
+  const text = writeFlux2Prompt(b), changes = (text.match(/\bChange the /g) || []).length;
+  let out = changes === 1 ? text.replace(/\bChange the /, 'Change only the ') : text;
+  if (S.mode === 'i2i') out = out.replace(/ in image 1\b/g, '');   // the only picture needs no number
+  return changes === 1 && !/\b(?:keep|unchanged|remain|stays?)\b/i.test(out) ? `${out} Keep everything else unchanged.` : out;
+}
+function mossNegative(b) {
+  const out = String(b.exclude || '').trim().replace(/^no\s+/i, '').replace(/\s+or\s+/gi, ', ').replace(/[.\s]+$/, '');
+  return [MOSS_NEGATIVE, b.noText && 'text, lettering', out].filter(Boolean).join(', ');
+}
+/* An example, typed text or a removed picture can leave the prompt naming a picture the model never gets. */
 function bldMissingPicture(text) {
-  if (!flux2Klein4B() || bldVariant() !== 'edit') return null;
+  if (!bldInstructs() || bldVariant() !== 'edit') return null;
   const have = (S.lists[S.mode] || []).length;
   const top = Math.max(0, ...[...text.matchAll(/\bimage (\d+)\b/gi)].map(m => +m[1]));
   return top > have ? { top, have } : null;
 }
-const assemblePrompt = () => (flux2Klein4B() ? writeFlux2Prompt : writeH3Prompt)(bldState());
+const assemblePrompt = () => (mossImage() ? writeMossPrompt : flux2Klein4B() ? writeFlux2Prompt : writeH3Prompt)(bldState());
 
 function renderBuilder() {
   const host = $('#builder'), v = bldVariant();
   if (!host) return;
   if (!v) { closeBuilder(); return; }
-  const flux2 = flux2Klein4B(), family = flux2 ? 'flux2' : 'h3';
+  const flux2 = flux2Klein4B(), family = imageFamily();
   $$('#bldBody [data-bld], #bldBody [data-family]').forEach(el => el.classList.toggle('hidden',
-    (!!el.dataset.bld && el.dataset.bld !== v) || (!!el.dataset.family && el.dataset.family !== family)));
+    (!!el.dataset.bld && el.dataset.bld !== v) || (!!el.dataset.family && !el.dataset.family.split(' ').includes(family))));
   const b = bldState();
   for (const [id, key] of Object.entries(BLD_TEXT_FIELDS)) {
     const el = document.getElementById(id), v = b[key] ?? '';
@@ -668,8 +742,8 @@ function renderBuilder() {
   setVal('b-noText', !!b.noText); setVal('b-syncRatio', S.bld.syncRatio !== false);
   if (v === 't2i') {
     renderBChips('bType', BLD_TYPES.map(t => [t[0], t[1]]), b.type, x => { b.type = x; saveBld(); renderBuilder(); });
-    // FLUX.2 offers fewer canvas shapes, so only show the ones Use Prompt can set.
-    const shapes = flux2 ? BLD_RATIOS.filter(r => [...$('#aspect').options].some(o => o.value === r)) : BLD_RATIOS;
+    // The compact models offer fewer canvas shapes, so only show the ones Use Prompt can set.
+    const shapes = compactImage() ? BLD_RATIOS.filter(r => [...$('#aspect').options].some(o => o.value === r)) : BLD_RATIOS;
     renderBChips('bRatio', shapes.map(r => [r, r]), b.ratio || '',
       x => { b.ratio = b.ratio === x ? '' : x; saveBld(); renderBuilder(); });
     const t = BLD_TYPES.find(x => x[0] === b.type) || BLD_TYPES[0];
@@ -742,7 +816,7 @@ function syncSnipChips() {
   });
 }
 function renderBSubs(b) {
-  const host = $('#bSubjects'), pics = S.lists[S.mode] || [], flux2 = flux2Klein4B();
+  const host = $('#bSubjects'), pics = S.lists[S.mode] || [], flux2 = bldInstructs();
   const hints = flux2 ? FLUX2_REL_HINT : BLD_REL_HINT, labels = flux2 ? FLUX2_DET_LABEL : BLD_DET_LABEL;
   while (b.subs.length < pics.length) b.subs.push({ what: '', rel: 'full', detail: '' });
   host.innerHTML = '';
@@ -798,7 +872,7 @@ function renderBAdds(b) {
     card.innerHTML = `<div class="bcardhead"><b class="small">New ${i + 1}</b>
         <button type="button" class="ghost baddx" title="Remove" aria-label="Remove">${icon('x')}</button></div>`
       + BLD_ADD_FIELDS.map(([k, label, ph]) =>
-        `<label>${label}<input type="text" data-add="${k}" placeholder="${esc(flux2Klein4B() ? ph.replace('<Subject 1>', 'the bench in image 1') : ph)}" value="${esc(a[k] || '')}"></label>`).join('')
+        `<label>${label}<input type="text" data-add="${k}" placeholder="${esc(bldInstructs() ? ph.replace('<Subject 1>', 'the bench in image 1') : ph)}" value="${esc(a[k] || '')}"></label>`).join('')
       + '<div class="presets bquick baddchips"></div>';
     const blend = $('[data-add="blend"]', card), chips = $('.baddchips', card);
     BLD_ADD_BLEND.forEach(snip => {
@@ -839,9 +913,12 @@ function updateBldOut() {
   $('#bUse').disabled = $('#bAppend').disabled = !txt;
   syncSnipChips();
   const est = Math.round(txt.length / 4);
-  const flux2 = flux2Klein4B(), words = txt.split(/\s+/).filter(Boolean).length;
+  const neg = mossImage() && bldVariant() === 't2i' && txt ? mossNegative(b) : '';
+  $('#bNeg').classList.toggle('hidden', !neg);
+  $('#bNeg').textContent = neg ? `Negative prompt: ${neg}` : '';
+  const flux2 = compactImage(), words = txt.split(/\s+/).filter(Boolean).length;
   $('#bCount').textContent = !txt ? '' : !flux2 ? `≈ ${est} of 4096 tokens`
-    : `${words} word${words === 1 ? '' : 's'}${bldVariant() === 't2i' ? ' · 30 to 80 suits most images' : ''}`;
+    : `${words} word${words === 1 ? '' : 's'}${bldVariant() !== 't2i' ? '' : mossImage() ? ' · more detail helps; Expand can add it' : ' · 30 to 80 suits most images'}`;
   $('#bCount').classList.toggle('warn', !flux2 && est > 3500);
   const bud = $('#bBudget');
   if (bud) {
@@ -863,7 +940,7 @@ function updateBldOut() {
 }
 /* per-step completion: number chip turns into a green check as each step gets filled; returns the flags */
 function markBSteps(b) {
-  const v = bldVariant(), flux2 = flux2Klein4B();
+  const v = bldVariant(), flux2 = bldInstructs();
   const any = xs => xs.some(x => (x || '').trim());
   const filled = v === 't2i'
     ? [b.type, any([b.subject]), any([b.layout]), (!flux2 && !!b.noText) || (b.texts || []).some(t => (t.text || '').trim()), any([b.light]),
@@ -880,7 +957,7 @@ function renderBTokChips() {
   const row = $('#bTokRow');
   const pics = (S.lists[S.mode] || []).length;
   const tags = bldVariant() === 'edit' && pics
-    ? [...Array.from({ length: pics }, (_, i) => pictureRef(i + 1)), ...(flux2Klein4B() ? [] : Array.from({ length: pics }, (_, i) => `<Subject ${i + 1}>`))]
+    ? [...Array.from({ length: pics }, (_, i) => pictureRef(i + 1)), ...(bldInstructs() ? [] : Array.from({ length: pics }, (_, i) => `<Subject ${i + 1}>`))]
     : [];
   $('#bTokWrap').classList.toggle('hidden', !tags.length);
   if (row.dataset.tags === tags.join(',')) return;   // no rebuild while typing: keeps focus safe
@@ -893,7 +970,7 @@ function renderBTokChips() {
   });
 }
 function insertTag(t) {
-  const el = bLastField && document.contains(bLastField) && bLastField.offsetParent ? bLastField : $(flux2Klein4B() ? '#b-instruction' : '#b-target');
+  const el = bLastField && document.contains(bLastField) && bLastField.offsetParent ? bLastField : $(bldInstructs() ? '#b-instruction' : '#b-target');
   if (!el) return;
   const i0 = el.selectionStart ?? el.value.length, i1 = el.selectionEnd ?? i0;
   el.value = el.value.slice(0, i0) + t + el.value.slice(i1);
@@ -924,6 +1001,7 @@ function applyBld(append) {
   ta.value = append && ta.value.trim() ? `${ta.value.trimEnd()} ${txt}` : txt;
   S.promptSource = 'builder';
   const b = bldState();
+  if (!append && mossImage() && bldVariant() === 't2i') setVal('mossNeg', mossNegative(b));
   if (!append && bldVariant() === 't2i' && b.ratio && val('b-syncRatio')) {
     const opt = [...$('#aspect').options].find(o => o.value.startsWith(b.ratio));
     if (opt) setVal('aspect', opt.value);
@@ -945,8 +1023,9 @@ async function bldExample(idx) {
 }
 async function bldGuide() {
   const kind = bldVariant() === 't2i' ? 't2i' : 'edit', flux2 = flux2Klein4B();
-  const file = flux2 ? 'prompt-notes-flux2.md' : `prompt-guide-${kind}.md`;
-  const title = flux2 ? 'FLUX.2 writing notes, based on Black Forest Labs’ public advice'
+  const file = mossImage() ? 'prompt-notes-moss.md' : flux2 ? 'prompt-notes-flux2.md' : `prompt-guide-${kind}.md`;
+  const title = mossImage() ? 'MOSS-Image writing notes, based on the authors’ public advice'
+    : flux2 ? 'FLUX.2 writing notes, based on Black Forest Labs’ public advice'
     : `Official MiniMax H3-Image ${kind === 't2i' ? 'text-to-image' : 'image-edit'} prompt writing guide`;
   try {
     const r = await fetch('/docs/' + file);
@@ -960,7 +1039,7 @@ function imgCanvas() {
   if (a === 'custom pixels') return [r32(+val('width')), r32(+val('height'))];
   let ratio = 1;
   if (a === 'source image') {
-    const p = (S.mode === 'i2i' ? S.lists.i2i : S.lists.multi)[0];
+    const p = S.mode === 't2i' ? S.lists.control[0] || S.lists.regions[0] : S.lists[S.mode][0];
     if (!p?.w) return null;
     ratio = p.w / p.h;
   } else {
@@ -997,7 +1076,8 @@ function updateCanvas() {
   const c = imgCanvas();
   $('#canvasOut').textContent = (c ? `≈ ${c[0]} × ${c[1]} px · ${(c[0] * c[1] / MB).toFixed(2)} MP (rounded to 32 px)`
     : 'Size follows Picture 1 once it is added.')
-    + (officialImage() && +val('mp') < 16 ? ' H3 draws the finest detail at 16 MP, but takes longer.' : '');
+    + (officialImage() && +val('mp') < 16 ? ' H3 draws the finest detail at 16 MP, but takes longer.' : '')
+    + (mossImage() && c && (c[0] * c[1] < 0.9 * MB || c[0] * c[1] > 2.1 * MB) ? ' MOSS-Image works best from 1 to 2 MP.' : '');
   $$('.presets [data-mp]').forEach(b => b.classList.toggle('on', +b.dataset.mp === +val('mp')));
 }
 function frameCount(sec) {
@@ -1014,7 +1094,7 @@ function updateDuration() {
 /* ───────── sampling presets ───────── */
 function imageSize(mp) {   // custom pixels ignore megapixels, so go back to a ratio
   setVal('mp', mp);
-  if (val('aspect') === 'custom pixels') setVal('aspect', S.mode === 't2i' ? (flux2Klein4B() ? '1:1' : '1:1 square') : 'source image');
+  if (val('aspect') === 'custom pixels') setVal('aspect', S.mode === 't2i' ? (compactImage() ? '1:1' : '1:1 square') : 'source image');
 }
 function renderPresets() {
   const t = turboLora();
@@ -1026,11 +1106,14 @@ function renderPresets() {
   ] : [
     officialImage() && ['H3-Image official · 6 steps CFG1', () => { S.loras = []; setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }],
     flux2Klein4B() && [flux2Distilled() ? 'Klein distilled, 4 steps CFG1' : 'Klein base, 20 steps CFG5', () => { S.loras = []; setFlux2Defaults(); }],
-    !flux2Klein4B() && ['Quality · 50 steps, no LoRA', () => { S.loras = []; setVal('steps', 50); setVal('sampler', 'er_sde'); setVal('scheduler', 'simple'); }],
-    !flux2Klein4B() && t && ['Turbo · Larry v4 @0.38 · 20 steps', () => { S.loras = [{ name: t, strength: 0.38 }]; setVal('steps', 20); }],
-    !flux2Klein4B() && t && ['Preview · 1 MP turbo', () => { S.loras = [{ name: t, strength: 0.38 }]; setVal('steps', 20); setVal('mp', 1); }],
+    mossImage() && [`MOSS-Image, ${MOSS_TASKS[mossTask()].steps} steps CFG${MOSS_TASKS[mossTask()].cfg}`, () => { S.loras = []; setMossDefaults(); }],
+    mossImage() && S.mode === 't2i' && ['Slower · 50 steps CFG3', () => { setVal('steps', 50); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); setVal('mossCfg', 3); }],
+    !compactImage() && ['Quality · 50 steps, no LoRA', () => { S.loras = []; setVal('steps', 50); setVal('sampler', 'er_sde'); setVal('scheduler', 'simple'); }],
+    !compactImage() && t && ['Turbo · Larry v4 @0.38 · 20 steps', () => { S.loras = [{ name: t, strength: 0.38 }]; setVal('steps', 20); }],
+    !compactImage() && t && ['Preview · 1 MP turbo', () => { S.loras = [{ name: t, strength: 0.38 }]; setVal('steps', 20); setVal('mp', 1); }],
     officialImage() && ['Draft · 4 MP', () => imageSize(4)],
-    officialImage() ? ['Final · 16 MP, slower', () => imageSize(16)] : ['Final · 3 MP', () => imageSize(3)],
+    officialImage() ? ['Final · 16 MP, slower', () => imageSize(16)]
+      : mossImage() ? ['Small text · 2 MP', () => imageSize(2)] : ['Final · 3 MP', () => imageSize(3)],
   ];
   $('#presetBtns').innerHTML = '';
   P.filter(Boolean).forEach(([label, fn]) => {
@@ -1042,9 +1125,8 @@ function renderPresets() {
 }
 
 /* ───────── LoRA stack ───────── */
-function trimH3LorasForFlux2() {
-  if (!flux2Klein4B()) return false;
-  const kept = S.loras.filter(l => !isH3LoraName(l.name));
+function trimForeignLoras() {
+  const kept = S.loras.filter(l => loraFits(l.name));
   if (kept.length === S.loras.length) return false;
   S.loras = kept;
   renderLoras();
@@ -1118,6 +1200,7 @@ async function addFiles(key, files, asset) {
     if (max === 1) list.splice(0, list.length);
     list.push(...items.slice(0, max - list.length));
   } catch (e) { showErr('Upload failed: ' + e.message); }
+  followPicture(key);
   changed();
 }
 function renderList(key) {
@@ -1172,10 +1255,205 @@ function renderGuides() {
   });
 }
 function changed() {
+  if (mossImage() && S.mode === 't2i') fillModeOptions();   // "source image" comes and goes with the followed picture
   Object.keys(S.lists).forEach(renderList);
   renderGuides();
   persistAssets();
   refresh();
+}
+
+/* ───────── MOSS-Image panels: follow a picture, layout boxes, Expand ───────── */
+const CTL_LABEL = { outline: 'outline', depth: 'depth', map: 'depth map' };
+const CTL_HINT = {
+  depth: 'Keeps the pose, the arrangement and how far away things are. The prompt decides everything else.',
+  outline: 'Keeps only the silhouette. It needs open sky or an empty backdrop behind the subject; indoors the outline comes out blank, so use depth.',
+  map: 'Use this when the file is already a depth map: near is white, far is black.',
+  idea: 'The image model never sees it. Expand reads it and describes it in your prompt.',
+};
+/* Adding the first picture to follow, or removing the last, changes the recommended settings.
+   S.mossTask is the task the form is set up for; custom sampling is left alone. */
+function syncMossTask() {
+  if (!mossImage() || S.mossTask === mossTask()) return;
+  S.mossTask = mossTask();
+  if (isMossDefaultSampling(val('steps'), val('sampler'))) { setMossDefaults(); persistForm(); }
+}
+function followPicture(key) {
+  if (!['control', 'regions'].includes(key) || !S.lists[key].length) return;
+  fillModeOptions();
+  if (val('aspect') !== 'custom pixels') setVal('aspect', 'source image');
+  persistForm();
+}
+function syncMossPanels() {
+  if (!mossImage() || S.mode !== 't2i') return;
+  $('#ctlHint').textContent = CTL_HINT[val('ctlKind')];
+  $('#ctlTuning').classList.toggle('hidden', !mossControl());
+  $('#undoExpand').classList.toggle('hidden', S.beforeExpand === null);
+  syncLayoutStage();
+}
+
+const BOX_KINDS = { text: 'Text', object: 'Object', character: 'Person or character' };
+const clampBox = b => {
+  const n = (v, lo, hi) => Math.round(Math.min(hi, Math.max(lo, Number(v) || 0)) * 10) / 10;
+  b.w = n(b.w, 2, 100); b.h = n(b.h, 2, 100); b.x = n(b.x, 0, 100 - b.w); b.y = n(b.y, 0, 100 - b.h);
+  return b;
+};
+function addBox(box = {}) {
+  const step = (S.layout.length % 5) * 8;
+  S.layout.push(clampBox({ kind: 'object', desc: '', text: '', x: 10 + step, y: 10 + step, w: 45, h: 30, ...box }));
+  S.layoutSel = S.layout.length - 1;
+  renderLayout(); persistForm(); refresh();
+}
+function renderLayout() {
+  const host = $('#layCards'); host.innerHTML = '';
+  S.layout.forEach((b, i) => {
+    const card = document.createElement('div'); card.className = 'bcard laycard';
+    card.innerHTML = `<div class="bcardhead"><b class="small">Box ${i + 1}</b>
+        <select aria-label="What box ${i + 1} holds">${Object.entries(BOX_KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button type="button" class="ghost" title="Remove" aria-label="Remove box ${i + 1}">${icon('x')}</button></div>
+      <label class="laywords">Words <small class="muted">exactly as they should appear</small><textarea rows="2" data-box="text" placeholder="OPEN DAY">${esc(b.text)}</textarea></label>
+      <label><span class="laydesc"></span><textarea rows="2" data-box="desc">${esc(b.desc)}</textarea></label>
+      <div class="laypos">${[['x', 'Left %'], ['y', 'Top %'], ['w', 'Width %'], ['h', 'Height %']].map(([k, l]) =>
+        `<label>${l}<input type="number" data-box="${k}" min="0" max="100" step="1" value="${b[k]}"></label>`).join('')}</div>`;
+    const kind = $('select', card), syncKind = () => {
+      $('.laywords', card).classList.toggle('hidden', b.kind !== 'text');
+      $('.laydesc', card).textContent = b.kind === 'text' ? 'How the words look' : 'What goes here';
+      $('[data-box="desc"]', card).placeholder = b.kind === 'text' ? 'large dark green serif capitals, no panel behind' : 'a white ceramic cup with a speckled glaze, seen from the front';
+    };
+    syncKind();
+    kind.onchange = () => { b.kind = kind.value; syncKind(); persistForm(); refresh(); };
+    $$('[data-box]', card).forEach(el => {
+      const key = el.dataset.box, number = el.type === 'number';
+      el.oninput = () => { if (!number) { b[key] = el.value; persistForm(); } };
+      if (number) el.onchange = () => { b[key] = el.value; clampBox(b); persistForm(); syncLayoutStage(); };
+    });
+    card.addEventListener('focusin', () => { S.layoutSel = i; syncLayoutStage(); });
+    $('button', card).onclick = () => { S.layout.splice(i, 1); S.layoutSel = -1; renderLayout(); persistForm(); refresh(); };
+    host.append(card);
+  });
+  syncLayoutStage();
+}
+/* Positions only, so typing in a card never loses focus. */
+function syncLayoutStage() {
+  const stage = $('#layStage'), c = imgCanvas() || [1, 1];
+  stage.style.aspectRatio = `${c[0]} / ${c[1]}`;
+  stage.style.width = `min(100%, ${Math.round(340 * c[0] / c[1])}px)`;   // at most 340 px tall, always in the canvas's shape
+  $('#layEmpty').classList.toggle('hidden', !!S.layout.length);
+  $$('.laybox', stage).forEach(el => el.remove());
+  S.layout.forEach((b, i) => {
+    const el = document.createElement('div');
+    el.className = `laybox ${b.kind}${i === S.layoutSel ? ' on' : ''}`; el.dataset.i = i;
+    el.style.cssText = `left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%`;
+    el.innerHTML = `<span>${i + 1}</span><i></i>`;
+    stage.append(el);
+    const card = $$('#layCards .laycard')[i];
+    if (card) { card.classList.toggle('on', i === S.layoutSel); $$('.laypos input', card).forEach(inp => { if (inp !== document.activeElement) inp.value = b[inp.dataset.box]; }); }
+  });
+}
+/* Drag a box to move it, its corner to resize it, or an empty spot to draw a new one. */
+function layoutPointer(e) {
+  if (e.button) return;
+  const stage = $('#layStage'), at = ev => { const r = stage.getBoundingClientRect();
+    return [100 * (ev.clientX - r.left) / r.width, 100 * (ev.clientY - r.top) / r.height]; };
+  const hit = e.target.closest('.laybox'), [x0, y0] = at(e);
+  e.preventDefault();
+  let move, end;
+  if (hit) {
+    S.layoutSel = +hit.dataset.i;
+    const b = S.layout[S.layoutSel], from = { ...b }, resize = e.target.tagName === 'I';
+    move = (x, y) => {
+      if (resize) { b.w = Math.min(from.w + x - x0, 100 - b.x); b.h = Math.min(from.h + y - y0, 100 - b.y); }
+      else { b.x = from.x + x - x0; b.y = from.y + y - y0; }
+      clampBox(b); syncLayoutStage();
+    };
+    end = persistForm; syncLayoutStage();
+  } else {
+    const ghost = document.createElement('div'), cut = v => Math.min(100, Math.max(0, v)); let box = null;
+    ghost.className = 'laybox draft'; stage.append(ghost);
+    move = (x, y) => {
+      box = { x: Math.min(x0, cut(x)), y: Math.min(y0, cut(y)), w: Math.abs(cut(x) - x0), h: Math.abs(cut(y) - y0) };
+      ghost.style.cssText = `left:${box.x}%;top:${box.y}%;width:${box.w}%;height:${box.h}%`;
+    };
+    end = () => { ghost.remove(); if (box && box.w > 3 && box.h > 3) addBox(box); };
+  }
+  const onMove = ev => move(...at(ev));
+  const onUp = () => { removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp); end(); };
+  addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
+}
+
+/* Expand: MOSS-Image's own text encoder is a language model, so it can turn a short idea into the
+   long caption the image model was trained on. The result lands in the prompt box to be read and
+   changed before anything is generated. */
+const MOSS_EXPAND = `You write captions for an image model. Turn the user's request into one detailed English description of the finished picture.
+
+Reply with the caption only: no title, notes, options, markdown or questions.
+
+- Open with the medium and the subject, for example "A studio photograph of ..." or "A flat vector poster of ...".
+- Describe what is visible, never what to do. The result is a picture, not an instruction.
+- Keep every fact the user gave: subjects, number of things, actions, colours, style, layout and anything they want left out. Do not add people, brands, dates, prices or claims they did not mention.
+- Fill the gaps with visible detail only where it helps: appearance and materials, pose and hands, foreground and background, camera distance and angle, where the light comes from and how it falls, palette and texture.
+- Copy every piece of wording that should appear in the picture exactly, in its original language, inside double quotes. Say where each one sits, how large it is, and its typeface and colour. Never repeat one, and never add wording the user did not ask for.
+- Do not mention image size, aspect ratio, resolution or quality words such as "masterpiece" or "8k".
+- If a picture is supplied, describe its subject, clothing, pose, setting, palette, light and style as part of the caption, changed as the user asks. Do not refer to "the reference".
+- Write 150 to 300 words of flowing prose in two or three paragraphs. Every sentence must add something visible.`;
+const quotedWords = text => [...text.matchAll(/"([^"]+)"|“([^”]+)”/g)].map(m => (m[1] || m[2]).trim()).filter(Boolean);
+function missingWords(before, after) {
+  const flat = t => t.replace(/\s+/g, ' ');
+  return [...new Set(quotedWords(before))].filter(w => !flat(after).includes(flat(w)));
+}
+function buildExpand(prompt, picture, seed) {
+  const g = Graph();
+  const clip = g.add('CLIPLoader', { clip_name: val('te'), type: 'moss_image', device: 'default' });
+  const inputs = { clip: L(clip), prompt, max_length: 2048, thinking: false, use_default_template: true, mtp: 'auto',
+    system_prompt: L(g.add('PrimitiveStringMultiline', { value: MOSS_EXPAND })),
+    sampling_mode: 'on', 'sampling_mode.temperature': 0.7, 'sampling_mode.top_k': 64, 'sampling_mode.top_p': 0.95, 'sampling_mode.min_p': 0.05,
+    'sampling_mode.repetition_penalty': 1, 'sampling_mode.presence_penalty': 0, 'sampling_mode.seed': seed };
+  if (picture) inputs['images.image1'] = L(g.add('ImageScaleToTotalPixels', {
+    image: L(g.add('LoadImage', { image: loaderName(picture) })), upscale_method: 'lanczos', megapixels: 1, resolution_steps: 32 }));
+  g.add('PreviewAny', { source: L(g.add('TextGenerateV2', inputs)) });
+  return g.p;
+}
+async function waitForText(id) {
+  for (;;) {
+    await new Promise(r => setTimeout(r, 500));
+    const h = (await api('history/' + id))[id];
+    if (h?.status?.status_str === 'error') {
+      const m = (h.status.messages || []).find(x => x[0] === 'execution_error');
+      throw new Error(m ? m[1].exception_message : 'Interrupted');
+    }
+    if (h?.status?.completed) return Object.values(h.outputs || {}).flatMap(o => o.text || []).join('\n').trim();
+    if (!h) {
+      const q = await api('queue');   // a cleared queue leaves no history
+      if (![...q.queue_running, ...q.queue_pending].some(x => x[1] === id) && !(await api('history/' + id))[id]) throw new Error('Removed from the queue');
+    }
+  }
+}
+async function expandPrompt() {
+  const before = val('prompt'), picture = val('ctlKind') === 'idea' ? S.lists.control[0] : null, btn = $('#expandBtn');
+  showErr('');
+  if (!before.trim() && !picture) return showErr('Write a short idea first, then expand it.');
+  if (!S.info.TextGenerateV2) return showErr('Expand needs a newer ComfyUI. Update it, then reload this page.');
+  if (!val('te')) return showErr('No MOSS-Image text encoder (qwen3.5_9b) found in ComfyUI.');
+  btn.disabled = true; $('span', btn).textContent = 'Expanding…';
+  try {
+    const { prompt_id } = await post('prompt', { prompt: buildExpand(before.trim() || 'Describe this picture.', picture, randSeed()), client_id: CID });
+    const text = await waitForText(prompt_id);
+    if (!text) throw new Error('ComfyUI returned no text');
+    if (val('prompt') !== before || !mossImage() || S.mode !== 't2i')
+      return toast('warn', 'Prompt left as it is', 'You changed it or moved to another tab while it was being expanded.');
+    setVal('prompt', text); S.beforeExpand = before; S.promptSource = 'expanded';
+    persistForm(); refresh();
+    const lost = missingWords(before, text);
+    if (lost.length) toast('warn', 'Check the wording', `Missing from the expanded prompt: ${lost.map(w => `"${w}"`).join(', ')}`);
+    else toast('ok', 'Prompt expanded', 'Read it through and change anything before you generate.');
+  } catch (e) { showErr('Could not expand the prompt: ' + e.message); }
+  finally { btn.disabled = false; $('span', btn).textContent = 'Expand'; }
+}
+function initMossPanels() {
+  $('#expandBtn').onclick = expandPrompt;
+  $('#undoExpand').onclick = () => { setVal('prompt', S.beforeExpand); S.beforeExpand = null; S.promptSource = 'raw'; persistForm(); refresh(); };
+  $('#layAdd').onclick = () => addBox();
+  $('#layAddText').onclick = () => addBox({ kind: 'text', h: 15 });
+  $('#layStage').addEventListener('pointerdown', layoutPointer);
 }
 
 /* ───────── graph builders ───────── */
@@ -1188,6 +1466,7 @@ const L = (k, i = 0) => [k, i];
 function buildImage(seed) {
   const m = S.mode, g = Graph();
   if (flux2Klein4B()) return buildFlux2KleinImage(g, seed);
+  if (mossImage()) return buildMossImage(g, seed);
   if (officialImage()) return buildOfficialImage(g, seed);
   let models = g.add('H3StudioModels', { diffusion_model: val('model'), text_encoder: val('te'), video_vae: val('vae'), turbo_lora: 'None' });
   for (const l of S.loras) if (l.name !== 'None' && +l.strength !== 0)
@@ -1277,6 +1556,102 @@ function buildFlux2KleinImage(g, seed) {
   return g.p;
 }
 
+/* MOSS-Image, following ComfyUI's official templates. Text to Image takes a caption or a layout
+   (boxes compiled to JSON), and can follow a picture's shape or a colour-region map through the
+   control adapter. Edits load the edit adapter and encode the pictures with the instruction. */
+const mossAdapter = task => opts('LoraLoaderModelOnly', 'lora_name').find(n => MOSS_ADAPTERS[task].test(n));
+const mogeModel = () => {
+  const files = opts('LoadMoGeModel', 'model_name');
+  return files.find(n => /moge_3/i.test(n)) || files.find(n => /moge/i.test(n));
+};
+/* The same JSON as ComfyUI's "MOSS-Image Layout Prompt" node: boxes are [top, left, bottom, right]
+   in pixels, measured from the centre of the canvas. Stored boxes are percentages of it. */
+function mossLayoutPrompt(caption, boxes, w, h) {
+  const edge = (round, percent, size) => round(+(percent * size / 100).toFixed(6)) - size / 2;
+  const items = boxes.map(b => ({
+    label: b.kind, caption: b.desc.trim() || 'Clearly legible lettering.',
+    ...(b.kind === 'text' ? { text: b.text.trim() } : {}),
+    bbox: [edge(Math.floor, b.y, h), edge(Math.floor, b.x, w), edge(Math.ceil, b.y + b.h, h), edge(Math.ceil, b.x + b.w, w)],
+  }));
+  return JSON.stringify({ summary: { caption: caption.trim() }, items, bbox_coord_space: 'abs_centralized', bbox_format: 'yxyx' });
+}
+function buildMossImage(g, seed) {
+  const task = mossTask(), control = task === 'control' ? mossControl() : null;
+  const load = a => L(g.add('LoadImage', { image: loaderName(a) }));
+  let model = g.add('UNETLoader', { unet_name: val('model'), weight_dtype: 'default' });
+  if (task !== 't2i') model = g.add('LoraLoaderModelOnly', { model: L(model), lora_name: mossAdapter(task), strength_model: 1 });
+  for (const l of S.loras) if (l.name !== 'None' && +l.strength !== 0)
+    model = g.add('LoraLoaderModelOnly', { model: L(model), lora_name: l.name, strength_model: +l.strength });
+  if (control) {
+    model = g.add('TemporalScoreRescaling', { model: L(model), tsr_k: 0.95, tsr_sigma: 1 });
+    model = g.add('ModelSamplingAuraFlow', { model: L(model), shift: 5 });
+  }
+  const [layer, until] = MOSS_TASKS[task].slg;
+  if (val('mossSlg')) model = g.add('SkipLayerGuidanceDiTSimple', {
+    model: L(model), double_layers: '', single_layers: layer, start_percent: 0, end_percent: until });
+  const clip = g.add('CLIPLoader', { clip_name: val('te'), type: 'moss_image', device: 'default' });
+  const vae = g.add('VAELoader', { vae_name: val('vae') });
+  const c = imgCanvas() || [r32(Math.sqrt(+val('mp') * MB)), r32(Math.sqrt(+val('mp') * MB))];
+  const fit = (image, crop) => L(g.add('ImageScale', { image, upscale_method: 'lanczos', width: c[0], height: c[1], crop }));
+  let positive, negative;
+  if (task === 'edit') {
+    // Picture 1 enters at the size of the result, so the edit lines up with it. Other
+    // pictures, and a result in a different shape, use the 1 MP of the official template.
+    const refs = {};
+    S.lists[S.mode].forEach((a, i) => {
+      refs[`images.image_${i}`] = i === 0 && val('aspect') === 'source image' && imgCanvas() ? fit(load(a), 'disabled')
+        : L(g.add('ImageScaleToTotalPixels', { image: load(a), upscale_method: 'lanczos', megapixels: 1, resolution_steps: 32 }));
+    });
+    const encode = prompt => L(g.add('TextEncodeMOSSImageEdit', {
+      clip: L(clip), vae: L(vae), prompt, edit_format: 'Moss-Image-Edit', image_strength: 1, ...refs }));
+    positive = encode(val('prompt')); negative = encode(val('mossNeg'));
+  } else {
+    const encode = text => L(g.add('CLIPTextEncode', { clip: L(clip), text }));
+    positive = encode(S.layout.length ? mossLayoutPrompt(val('prompt'), S.layout, ...c) : val('prompt'));
+    negative = encode(val('mossNeg'));
+  }
+  if (control) {
+    const inputs = { positive, negative, vae: L(vae), strength: +val('ctlStrength'), start_percent: 0, end_percent: +val('ctlEnd') };
+    if (control.picture) {
+      let map = fit(load(control.picture), 'center');
+      if (control.kind !== 'map') {
+        const geometry = g.add('MoGeInference', { moge_model: L(g.add('LoadMoGeModel', { model_name: mogeModel() })), image: map,
+          resolution_level: 9, fov_x_degrees: 0, batch_size: 4, force_projection: true, apply_mask: true, refine_steps: 3 });
+        map = L(g.add('MoGeRender', { moge_geometry: L(geometry), output: control.kind === 'outline' ? 'mask' : 'depth' }));
+      }
+      inputs.depth_map = map;
+    }
+    if (control.regions) inputs.color_map = fit(load(control.regions), 'center');
+    const cond = g.add('MOSSImageControl', inputs);
+    positive = L(cond, 0); negative = L(cond, 1);
+  }
+  const latent = L(g.add('EmptyFlux2LatentImage', { width: c[0], height: c[1], batch_size: 1 }));
+  const sampled = g.add('KSampler', {
+    model: L(model), positive, negative, latent_image: latent, seed, steps: +val('steps'), cfg: +val('mossCfg'),
+    sampler_name: val('sampler'), scheduler: val('scheduler'), denoise: 1,
+  });
+  g.add('SaveImage', { images: L(g.add('VAEDecode', { samples: L(sampled), vae: L(vae) })), filename_prefix: val('prefix') });
+  return g.p;
+}
+function mossErrors() {
+  const errs = [], task = mossTask(), control = task === 'control' ? mossControl() : null;
+  const needs = { edit: ['TextEncodeMOSSImageEdit'], control: ['MOSSImageControl'], t2i: [] }[task];
+  if (!val('te')) errs.push('No MOSS-Image text encoder (qwen3.5_9b) found in ComfyUI.');
+  if (!val('vae')) errs.push('No FLUX.2 VAE found in ComfyUI. MOSS-Image uses it too.');
+  if (needs.some(n => !S.info[n])) errs.push('This ComfyUI is too old for this MOSS-Image feature. Update it to 0.43 or newer.');
+  else if (task === 'edit' && !mossAdapter('edit'))
+    errs.push('Editing with MOSS-Image needs its edit LoRA: put moss_image_edit_lora_rank_64_bf16.safetensors in models/loras.');
+  else if (control && !mossAdapter('control'))
+    errs.push('Following a picture needs the control LoRA: put moss_image_color_depth_control.safetensors in models/loras.');
+  if (control?.picture && control.kind !== 'map' && !mogeModel())
+    errs.push('Reading a picture’s outline or depth needs MoGe: put moge_3_vitl_fp16.safetensors in models/geometry_estimation.');
+  if (S.mode === 't2i') S.layout.forEach((b, i) => {
+    if (b.kind === 'text' ? !b.text.trim() : !b.desc.trim())
+      errs.push(`Layout box ${i + 1} is empty. ${b.kind === 'text' ? 'Add its words' : 'Say what goes there'}, or remove it.`);
+  });
+  return errs;
+}
+
 function buildVideo(seed) {
   const g = Graph(), vm = radio('vmode'), name = val('model');
   const W = r32(+val('vWidth')), H = r32(+val('vHeight')), length = frameCount(+val('vSec'));
@@ -1343,9 +1718,10 @@ function check() {
     errs.push(`The selected checkpoint is not ${PROFILE_LABELS[explicitProfile()]}. Choose its file under Models & LoRAs, or pick another model.`);
   if (m === 'i2i' && !S.lists.i2i.length) errs.push('Add the source image.');
   if (m === 'multi' && !S.lists.multi.length) errs.push('Add at least Picture 1.');
+  if (m === 'multi' && compactImage() && S.lists.multi.length > COMPACT_MAX_PICTURES)
+    errs.push(`${PROFILE_LABELS[modelProfile()]} takes up to ${COMPACT_MAX_PICTURES} pictures. Remove ${S.lists.multi.length - COMPACT_MAX_PICTURES} to continue.`);
+  if (mossImage()) errs.push(...mossErrors());
   if (m !== 'video' && flux2Klein4B()) {
-    if (m === 'multi' && S.lists.multi.length > FLUX2_MAX_PICTURES)
-      errs.push(`FLUX.2 Klein 4B takes up to ${FLUX2_MAX_PICTURES} pictures. Remove ${S.lists.multi.length - FLUX2_MAX_PICTURES} to continue.`);
     if (/\.gguf$/i.test(val('model'))) errs.push('FLUX.2 Klein 4B uses UNETLoader, not GGUF checkpoints.');
     if (!val('te')) errs.push('No FLUX.2 Klein text encoder found in ComfyUI.');
     if (!val('vae')) errs.push('No FLUX.2 VAE found in ComfyUI.');
@@ -1416,6 +1792,8 @@ function initBands() {
   });
 }
 const BAND_SUM = {
+  follow: () => { const c = mossControl(); return [c?.picture && CTL_LABEL[c.kind], c?.regions && 'colour regions'].filter(Boolean).join(' + ') || (S.lists.control[0] ? 'for Expand only' : ''); },
+  layout: () => S.layout.length ? `${S.layout.length} box${S.layout.length > 1 ? 'es' : ''}` : '',
   canvas: () => { const c = imgCanvas(); return c ? `${c[0]} × ${c[1]}` : 'from Picture 1'; },
   vcanvas: () => `${r32(+val('vWidth'))} × ${r32(+val('vHeight'))} · ${val('vSec')} s`,
   guides: () => S.guides.length ? `${S.guides.length}` : '',
@@ -1461,7 +1839,8 @@ function summary() {
   const m = S.mode;
   if (m === 'video') return `${radio('vmode')} · ${r32(+val('vWidth'))}×${r32(+val('vHeight'))} · ${frameCount(+val('vSec'))}f · ${val('steps')} steps · ${val('sampler')}/${val('scheduler')}`;
   const c = imgCanvas();
-  return `${c ? c[0] + '×' + c[1] : 'source'} · ${val('steps')} steps · ${val('sampler')}/${val('scheduler')}`;
+  const extra = mossImage() ? [`CFG ${val('mossCfg')}`, ...(m === 't2i' ? [BAND_SUM.layout(), mossControl() && 'follows ' + BAND_SUM.follow()] : [])].filter(Boolean) : [];
+  return [`${c ? c[0] + '×' + c[1] : 'source'} · ${val('steps')} steps · ${val('sampler')}/${val('scheduler')}`, ...extra].join(' · ');
 }
 async function generate() {
   showErr('');
@@ -1482,7 +1861,7 @@ async function generate() {
         promptSource: S.promptSource || 'raw',
         summary: summary(), loras: S.loras.filter(l => l.name !== 'None' && +l.strength).map(l => `${l.name} @${l.strength}`),
         model: val('model'), status: 'queued', outputs: [], info: '', t0: Date.now(), graph,
-        restore: { mode: S.mode, form: snap(), lists: JSON.parse(JSON.stringify(S.lists)), guides: JSON.parse(JSON.stringify(S.guides)) },
+        restore: { mode: S.mode, follows: S.mode === 't2i' && mossImage() && !!mossControl(), form: snap(), lists: JSON.parse(JSON.stringify(S.lists)), guides: JSON.parse(JSON.stringify(S.guides)) },
       };
       S.runs.unshift(run); S.byId[run.id] = run;
     }
@@ -1511,9 +1890,9 @@ function finish(run, status, error) {
 }
 function inputsOf(r) {
   if (!r) return [];
-  const pick = { i2i: ['i2i'], multi: ['multi'], t2i: [] }[r.mode]
+  const pick = { i2i: ['i2i'], multi: ['multi'], t2i: r.follows ? ['control', 'regions'] : [] }[r.mode]
     ?? { t2v: [], first: ['first'], firstlast: ['first', 'last'], ref: ['refImg', 'refVid', 'refAud'] }[r.form.v['radio:vmode']] ?? [];
-  const out = pick.flatMap(k => r.lists[k].map(a => `${k}:${loaderName(a)}`));
+  const out = pick.flatMap(k => (r.lists[k] || []).map(a => `${k}:${loaderName(a)}`));
   if (r.mode === 'video') r.guides.forEach(g => g.asset && out.push(`guide@${g.frame}:${loaderName(g.asset)}`));
   return out;
 }
@@ -1805,9 +2184,10 @@ function restore(run) {
   // then apply the form again so its encoder and VAE are available.
   fillModeOptions();
   applySnap(r.form);
-  S.lists = JSON.parse(JSON.stringify(r.lists)); S.guides = JSON.parse(JSON.stringify(r.guides || []));
+  S.lists = { control: [], regions: [], ...JSON.parse(JSON.stringify(r.lists)) }; S.guides = JSON.parse(JSON.stringify(r.guides || []));
+  S.mossTask = mossTask();   // the run's own settings stand
   setVal('seed', run.seed);
-  renderLoras(); changed(); persistForm();
+  renderLoras(); changed(); renderLayout(); persistForm();
   syncLastModel();
 }
 function modal(html) { $('#modalBody').innerHTML = html; $('#modal').classList.remove('hidden'); }
@@ -1986,7 +2366,7 @@ function init() {
     // Selects fire input before change. Leave both to onFormChange, which compares the
     // old model with the new one before anything is saved or refreshed.
     if (e.target.id === 'model' || e.target.id === 'profile') return;
-    if (e.target.id === 'prompt') S.promptSource = 'raw';
+    if (e.target.id === 'prompt') { S.promptSource = 'raw'; S.beforeExpand = null; }
     if (e.target.closest('#builder')) {   // builder fields write straight to state; only the preview refreshes
       if (e.target.dataset.add) { syncBldField(e.target); return; }
       const key = BLD_TEXT_FIELDS[e.target.id];
@@ -2003,6 +2383,7 @@ function init() {
   const onFormChange = e => {
     if (!e.target.matches('select[data-persist]')) return;
     if (e.target.id !== 'model' && e.target.id !== 'profile') {
+      if (e.target.id === 'ctlKind') fillModeOptions();
       persistForm();
       refresh();
       syncLastModel();
@@ -2029,26 +2410,27 @@ function init() {
     fillModeOptions();
     const nextProfile = modelProfile();
     const sampling = samplingProfileForProfiles(previousProfile, nextProfile, previousSteps, previousSampler, S.mode, val('model'));
-    const enteringFlux2 = !isFlux2Profile(previousProfile) && isFlux2Profile(nextProfile);
-    if (sampling === 'flux2') {
-      setFlux2Defaults();
-      // Entering FLUX.2 starts from its recommended 1 MP, not the H3 size.
-      // Remember the H3 size so leaving FLUX.2 restores it. The entry size is a
-      // profile default, not a user choice, so a later 3 MP is only stale if
-      // the user never picked a size in this profile.
-      if (enteringFlux2) { S.prevH3Mp = +val('mp'); S.mpChosen = false; setVal('mp', 1);
-        setVal('aspect', S.mode === 't2i' ? '1:1' : 'source image'); }
-    }
+    const familyChange = isProfileFamilyChange(previousProfile, nextProfile);
+    const enteringCompact = !isCompactProfile(previousProfile) && isCompactProfile(nextProfile);
+    if (sampling === 'flux2') setFlux2Defaults();
+    else if (sampling === 'moss') setMossDefaults();
     else if (sampling === 'h3-official') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
     else if (sampling === 'h3-custom') {
       setVal('steps', DEFAULTS.img.steps); setVal('sampler', DEFAULTS.img.sampler); setVal('scheduler', 'simple');
     }
-    if (isProfileFamilyChange(previousProfile, nextProfile) && !isFlux2Profile(nextProfile))
-      setVal('mp', S.prevH3Mp ?? 3);
-    if (isProfileFamilyChange(previousProfile, nextProfile) || enteringFlux2) {
+    // The compact models start from their recommended 1 MP, not the H3 size.
+    // Remember the H3 size so going back restores it. The entry size is a
+    // profile default, not a user choice, so a later 3 MP is only stale if
+    // the user never picked a size in this profile.
+    if (sampling && enteringCompact) {
+      S.prevH3Mp = +val('mp'); S.mpChosen = false; setVal('mp', 1);
+      setVal('aspect', S.mode === 't2i' ? '1:1' : 'source image');
+    }
+    if (familyChange && !isCompactProfile(nextProfile)) setVal('mp', S.prevH3Mp ?? 3);
+    if (familyChange || enteringCompact) {
       S.loras = [];
       renderLoras();
-    } else if (S.mode !== 'video') trimH3LorasForFlux2();
+    } else if (S.mode !== 'video') trimForeignLoras();
     persistForm();
     refresh();
     syncLastModel();
@@ -2057,8 +2439,9 @@ function init() {
   $$('[data-form]').forEach(r => { r.addEventListener('input', onFormInput); r.addEventListener('change', onFormChange); });
   $('#tagChips').onclick = e => { const t = e.target.dataset.tag; if (t) insertAtCursor(t); };
   $$('.presets [data-mp]').forEach(b => b.onclick = () => { setVal('mp', b.dataset.mp); S.mpChosen = true; persistForm(); refresh(); });
+  initMossPanels();
   $('#dice').onclick = () => { setVal('seed', randSeed()); persistForm(); };
-  $('#addLora').onclick = () => { S.loras.push({ name: flux2Klein4B() ? 'None' : turboLora() || 'None', strength: S.mode === 'video' ? 1 : 0.38 }); renderLoras(); persistForm(); };
+  $('#addLora').onclick = () => { S.loras.push({ name: compactImage() ? 'None' : turboLora() || 'None', strength: S.mode === 'video' ? 1 : 0.38 }); renderLoras(); persistForm(); };
   $('#addGuideImg').onclick = () => { S.guides.push({ kind: 'image', asset: null, frame: 0 }); changed(); };
   $('#addGuideAud').onclick = () => { S.guides.push({ kind: 'audio', asset: null, frame: 0 }); changed(); };
   $$('[data-addtext]').forEach(btn => btn.onclick = () => { bldState().texts.push({ text: '', where: '' }); saveBld(); renderBuilder(); });
@@ -2204,7 +2587,8 @@ function init() {
   $('#modalClose').onclick = hideModal;
   $('#modal').onclick = e => { if (e.target.id === 'modal') hideModal(); };
 
-  renderLoras(); changed(); renderGallery(); placeAllSegs();
+  S.mossTask = mossTask();
+  renderLoras(); changed(); renderLayout(); renderGallery(); placeAllSegs();
   connectWS(); heartbeat();
   setInterval(heartbeat, 5000);
   setInterval(setRunbar, 120);   // status strip ticker: elapsed/eta refresh between progress messages

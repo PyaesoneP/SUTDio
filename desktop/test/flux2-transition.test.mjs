@@ -46,7 +46,7 @@ function makeHarness(mode) {
     persistForm: () => { forms[`form.${S.mode}`] = clone({ v: { ...values }, loras: S.loras }); },
     fillModeOptions: () => {},
     renderLoras: () => {},
-    trimH3LorasForFlux2: () => false,
+    trimForeignLoras: () => false,
     updateBulk: () => {},
     placeAllSegs: () => {},
     toast: (...args) => { toasts.push(args); },

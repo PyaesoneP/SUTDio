@@ -169,8 +169,11 @@
           <option value="h3">MiniMax H3</option>
           <option value="flux2-distilled">FLUX.2 Klein 4B distilled</option>
           <option value="flux2-base">FLUX.2 Klein 4B base</option>
+          <option value="moss">MOSS-Image</option>
         </select></label>
         <button type="button" class="plain small" id="bldBtn" data-show="t2i i2i multi" aria-controls="builder"><svg class="i"><use href="#i-wand"/></svg>Prompt Builder</button>
+        <button type="button" class="plain small" id="expandBtn" data-moss="t2i" title="Turn a short idea into a detailed prompt, using MOSS-Image's own text encoder"><svg class="i"><use href="#i-text"/></svg>&nbsp;<span>Expand</span></button>
+        <button type="button" class="plain small hidden" id="undoExpand" data-moss="t2i">Undo</button>
         <span class="cm-hint" id="promptHint"></span>
         <span class="cm-count" id="promptCount"></span>
         <button type="button" id="go" class="send" aria-label="Generate"><svg class="i"><use href="#i-arrow-up"/></svg></button>
@@ -198,6 +201,37 @@
       <div></div>
     </div>
     <p class="muted small" id="canvasOut"></p>
+    </div>
+  </details>
+
+  <details class="sec" data-band="layout" data-moss="t2i">
+    <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Layout</span><span class="sum" id="sum-layout"></span></summary>
+    <div class="inner">
+      <p class="muted small">Optional. Draw boxes to say where things and words go. The prompt box still describes the whole picture.</p>
+      <div class="laystage" id="layStage" role="img" aria-label="Layout preview. Use the position fields below to move boxes with the keyboard."><span class="muted small" id="layEmpty">Drag here to draw a box</span></div>
+      <div id="layCards"></div>
+      <div class="row">
+        <button type="button" class="ghost" id="layAddText">+ Text box</button>
+        <button type="button" class="ghost" id="layAdd">+ Object box</button>
+      </div>
+    </div>
+  </details>
+
+  <details class="sec" data-band="follow" data-moss="t2i">
+    <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Follow a Picture</span><span class="sum" id="sum-follow"></span></summary>
+    <div class="inner">
+      <label>Take from the picture <select id="ctlKind" data-persist>
+        <option value="depth">Its depth and pose</option><option value="outline">Only its outline</option>
+        <option value="map">It is a depth map already</option><option value="idea">A description, for Expand only</option></select></label>
+      <p class="muted small" id="ctlHint"></p>
+      <div class="slots" data-list="control" data-max="1" data-kind="image"></div>
+      <h4>Colour regions <small class="muted">optional: one flat colour per area, black for anywhere</small></h4>
+      <div class="slots" data-list="regions" data-max="1" data-kind="image"></div>
+      <div class="grid3" id="ctlTuning">
+        <label>Strength <input type="number" id="ctlStrength" data-persist value="1" min="0" max="3" step="0.05"></label>
+        <label title="1 holds the shape to the last step. Lower values let the final steps draw freely.">Follow until <input type="number" id="ctlEnd" data-persist value="0.6" min="0.05" max="1" step="0.05"></label>
+        <div></div>
+      </div>
     </div>
   </details>
 
@@ -266,6 +300,13 @@
         <label>Seed <span class="inline"><input type="number" id="seed" data-persist value="42" min="0"><button type="button" class="ghost icon-only" id="dice" title="Random seed" aria-label="Randomize seed"><svg class="i"><use href="#i-dice"/></svg></button></span></label>
         <label>After each run <select id="seedMode" data-persist><option value="fixed">keep seed</option><option value="increment">increment</option><option value="random">randomize</option></select></label>
         <label>Batch count <input type="number" id="batch" data-persist value="1" min="1" max="64"></label>
+      </div>
+      <div data-moss="t2i i2i multi">
+        <div class="grid3">
+          <label title="How strictly the picture follows the prompt">CFG <input type="number" id="mossCfg" data-persist value="2.5" min="1" max="15" step="0.1"></label>
+          <label class="check" title="Sharper structure and text. Turn it off if an anime or flat style looks overdone."><input type="checkbox" id="mossSlg" data-persist checked> Skip-layer guidance</label>
+        </div>
+        <label>Negative prompt <textarea id="mossNeg" data-persist rows="2">nsfw, worst quality, bad anatomy, watermark, jpeg artifact</textarea></label>
       </div>
       <div data-show="video" class="grid3">
         <label class="check"><input type="checkbox" id="shiftOn" data-persist> Override sigma shift</label>
@@ -349,7 +390,7 @@
         </section>
         <section class="bstep" data-bld="t2i" data-step="4">
           <h4><span class="num">4</span> Text in the image <small>Every word that should appear, and where.</small></h4>
-          <label class="check mb8" data-family="h3"><input type="checkbox" id="b-noText"> No text in the image</label>
+          <label class="check mb8" data-family="h3 moss"><input type="checkbox" id="b-noText"> No text in the image</label>
           <p class="bhint" data-family="flux2">Keep it to a few words and check the spelling in the result. FLUX.2 sometimes doubles a letter.</p>
           <div id="bTextsT2i"></div>
           <button type="button" class="ghost" data-addtext>Add text</button>
@@ -361,8 +402,8 @@
           <div class="presets bsugg" data-for="b-light"></div>
         </section>
         <section class="bstep" data-bld="t2i" data-step="6">
-          <h4><span class="num">6</span> <span data-family="h3">Leave out and shape</span><span data-family="flux2">Shape</span> <small>Optional.</small></h4>
-          <div data-family="h3">
+          <h4><span class="num">6</span> <span data-family="h3 moss">Leave out and shape</span><span data-family="flux2">Shape</span> <small>Optional.</small></h4>
+          <div data-family="h3 moss">
             <label>Must not appear <input id="b-exclude" type="text" placeholder="watermarks, brand logos"></label>
             <div class="presets bsugg" data-for="b-exclude"></div>
           </div>
@@ -375,10 +416,10 @@
         <!-- Image to Image / Multi-image -->
         <section class="bstep" data-bld="edit" data-step="1">
           <h4><span class="num">1</span> Your pictures <small>Say what each one shows and what should happen to it.</small></h4>
-          <p class="bwarn bnote hidden" id="bRefineHint">Refining a result: change one thing this round. Name the part to fix on the card, say what stays and what changes, then <span data-family="h3">finish the Result sentence</span><span data-family="flux2">add anything else in The edit</span>. Run another round for the next fix.</p>
+          <p class="bwarn bnote hidden" id="bRefineHint">Refining a result: change one thing this round. Name the part to fix on the card, say what stays and what changes, then <span data-family="h3">finish the Result sentence</span><span data-family="flux2 moss">add anything else in The edit</span>. Run another round for the next fix.</p>
           <div id="bSubjects"></div>
         </section>
-        <section class="bstep" data-bld="edit" data-step="2" data-family="flux2">
+        <section class="bstep" data-bld="edit" data-step="2" data-family="flux2 moss">
           <h4><span class="num">2</span> The edit <small>Say what to do, as an instruction. Skip it if the cards above say everything.</small></h4>
           <textarea id="b-instruction" rows="2" placeholder="Place the lamp from image 2 on the right side of the table in image 1, next to the books"></textarea>
         </section>
@@ -392,7 +433,7 @@
           <button type="button" class="ghost" id="bAddObj">Add something new</button>
         </section>
         <section class="bstep" data-bld="edit" data-step="4">
-          <h4><span class="num">4</span> <span data-family="h3">What changes</span><span data-family="flux2">Details and what stays</span> <small><span data-family="h3">Describe the finished state, not instructions.</span><span data-family="flux2">Optional.</span></small></h4>
+          <h4><span class="num">4</span> <span data-family="h3">What changes</span><span data-family="flux2 moss">Details and what stays</span> <small><span data-family="h3">Describe the finished state, not instructions.</span><span data-family="flux2 moss">Optional.</span></small></h4>
           <textarea id="b-changes" rows="2" placeholder="the blue finish follows the cup's existing shading and highlights"></textarea>
           <div class="presets bsugg" data-for="b-changes"></div>
         </section>
@@ -408,6 +449,7 @@
           <div class="row between"><b>Preview</b><span class="muted small" id="bCount"></span></div>
           <div class="budget" id="bBudget" data-family="h3" title="Length against the 4096-token limit (approximate)"><i id="bBudgetFill"></i></div>
           <div id="bOut"></div>
+          <p class="bhint hidden" id="bNeg"></p>
           <p class="bwarn hidden" id="bWarn" role="status"></p>
           <div class="bstart" id="bStart">
             <p class="bhint">Not sure where to start? Load an example, then change the words.</p>
@@ -422,7 +464,7 @@
             <button type="button" class="ghost" id="bCopy">Copy</button>
             <button type="button" class="ghost" id="bClear">Clear</button>
           </div>
-          <button type="button" class="plain small bguide" id="bGuide"><svg class="i"><use href="#i-info"/></svg> <span data-family="h3">Official writing guide</span><span data-family="flux2">FLUX.2 writing notes</span></button>
+          <button type="button" class="plain small bguide" id="bGuide"><svg class="i"><use href="#i-info"/></svg> <span data-family="h3">Official writing guide</span><span data-family="flux2">FLUX.2 writing notes</span><span data-family="moss">MOSS-Image writing notes</span></button>
         </div>
       </aside>
     </div>
