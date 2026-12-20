@@ -61,6 +61,8 @@ The result replaces the prompt box so you can read and change it first; **Undo**
 
 Expand needs `qwen3.5_9b_w4a8_gptq.safetensors` (7.3 GB) from [Comfy-Org/Qwen3.5](https://huggingface.co/Comfy-Org/Qwen3.5) in ComfyUI's `models/text_encoders` folder. The setup wizard does not install it yet. It runs before the image model and does not need more VRAM than H3 does: on a 12 GB card it took 2 to 11 seconds, slowest when the text model was not loaded yet, and peaked at about 9 GB.
 
+To use another Qwen3.5 9B file, pick it under **Models & LoRAs ▸ Expand model**. The choice applies to every mode. **Automatic** uses the official file above when it is there, and the selected text encoder with MOSS-Image. The menu lists `.safetensors` files whose names start with `qwen3.5_9b`; GGUF files do not work.
+
 ## MOSS-Image
 
 MOSS-Image is the strongest of the three at words and layout: posters, notices and infographics. Pick it in the model menu in the prompt box. Still proofread the result, because it does make spelling mistakes.

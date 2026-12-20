@@ -65,7 +65,8 @@ The whole UI in one file. Key pieces:
     `MOSSImageControl`, fed by `MoGeInference` → `MoGeRender` unless the file is already a map.
   - **Expand** (`expandPrompt()`, Text to Image with H3 or MOSS-Image, and H3's edit modes) queues its own small `TextGenerateV2` graph and
     puts the text in the prompt box. `EXPAND` holds each family's instructions and sampling. H3 finds the Qwen3.5 9B file
-    with `expandEncoder()`, as its own text encoder cannot write text. For H3 edits `expandInstructions()` sends the
+    with `expandEncoder()`, as its own text encoder cannot write text. The **Expand model** menu overrides it; the
+    choice is stored once (`h3studio.expandModel`), not per mode, and is ignored while that file is missing. For H3 edits `expandInstructions()` sends the
     whole vendored `docs/prompt-guide-edit.md` without its provenance note, along with every picture at 1 MP.
   - **Model profile selector**: the composer's model menu sets an explicit profile
     and loads that model's installed checkpoint

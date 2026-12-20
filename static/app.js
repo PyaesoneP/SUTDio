@@ -61,6 +61,8 @@ const isH3VaeName = name => /minimax_h3/i.test(name);
 const isH3TextEncoderName = name => /minimax|qwen3vl/i.test(name);
 const isFlux2TextEncoderName = name => /(?:^|\/)qwen_3_4b[^/]*\.safetensors$/i.test(name);
 const isMossTextEncoderName = name => /(?:^|\/)qwen3\.5_9b[^/]*\.safetensors$/i.test(name);
+// Other Qwen3.5 9B versions may sort before the official file, which is the one the defaults were tested with.
+const defaultMossTextEncoder = names => names.find(n => /qwen3\.5_9b_w4a8_gptq\.safetensors$/i.test(n)) || names.find(isMossTextEncoderName);
 const textEncoderFamily = name => isH3TextEncoderName(name) ? 'h3' : isFlux2TextEncoderName(name) ? 'flux2'
   : isMossTextEncoderName(name) ? 'moss' : null;
 const isH3LoraName = name => /minimax_h3|^h3/i.test(name);
@@ -229,7 +231,7 @@ function fillModeOptions({ applyDefaults = false } = {}) {
     const allTe = opts('CLIPLoader', 'clip_name');
     const te = explicit ? allTe
       : allTe.filter(n => flux2 ? /qwen_3_4b/i.test(n) : moss ? isMossTextEncoderName(n) : /minimax|qwen3vl/i.test(n));
-    fill('te', te, flux2 ? 'qwen_3_4b.safetensors' : moss ? te.find(isMossTextEncoderName) : te.find(isH3TextEncoderName));
+    fill('te', te, flux2 ? 'qwen_3_4b.safetensors' : moss ? defaultMossTextEncoder(te) : te.find(isH3TextEncoderName));
     const vaes = opts('VAELoader', 'vae_name');
     const off = unet.includes(val('model')) && /h3_image/i.test(val('model'));
     const vaeList = explicit ? vaes
@@ -1288,6 +1290,7 @@ const canUndoExpand = () => canExpand() && !!S.expanded && val('prompt') === S.e
 function syncMossPanels() {
   $('#expandBtn').classList.toggle('hidden', !canExpand());
   $('#undoExpand').classList.toggle('hidden', !canUndoExpand());
+  syncExpandMenu();
   if (!mossImage() || S.mode !== 't2i') return;
   $('#ctlHint').textContent = CTL_HINT[val('ctlKind')];
   $('#ctlTuning').classList.toggle('hidden', !mossControl());
@@ -1423,7 +1426,18 @@ async function expandInstructions() {
   const guide = await r.text();
   return guide.slice(guide.indexOf('\n# ') + 1).trim() + `\n\n## Your task\n\nLook at the supplied pictures and turn the user's request into one complete edit prompt in English, following the guide. Reply with the prompt only: no title, notes, options, markdown or questions.`;
 }
-const expandEncoder = () => mossImage() ? val('te') : opts('CLIPLoader', 'clip_name').find(isMossTextEncoderName);
+const expandModels = () => opts('CLIPLoader', 'clip_name').filter(isMossTextEncoderName);
+// MOSS-Image reuses its own encoder, which it loads anyway.
+const autoExpandModel = () => mossImage() ? val('te') : defaultMossTextEncoder(expandModels());
+const expandEncoder = () => expandModels().includes(S.expandModel) ? S.expandModel : autoExpandModel();
+function syncExpandMenu() {
+  $('#expandPick').classList.toggle('hidden', !canExpand());
+  if (!canExpand()) return;
+  const auto = autoExpandModel(), el = $('#expandModel');
+  el.innerHTML = `<option value="">${esc(auto ? `Automatic · ${auto}` : 'No Qwen3.5 9B file found')}</option>`
+    + expandModels().map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  el.value = expandModels().includes(S.expandModel) ? S.expandModel : '';
+}
 const quotedWords = text => [...text.matchAll(/"([^"]+)"|“([^”]+)”/g)].map(m => (m[1] || m[2]).trim()).filter(Boolean);
 function missingWords(before, after) {
   const flat = t => t.replace(/\s+/g, ' ').trim(), text = flat(after);
@@ -1485,6 +1499,9 @@ async function expandPrompt() {
 }
 function initMossPanels() {
   $('#expandBtn').onclick = expandPrompt;
+  S.expandModel = load('expandModel', '');
+  // On input, not change: the form's own input handler redraws this menu from S.expandModel before change fires.
+  $('#expandModel').oninput = e => { S.expandModel = e.target.value; save('expandModel', S.expandModel); };
   $('#undoExpand').onclick = () => { setVal('prompt', S.expanded.before); S.expanded = null; S.promptSource = 'raw'; persistForm(); refresh(); };
   $('#layAdd').onclick = () => addBox();
   $('#layAddText').onclick = () => addBox({ kind: 'text', h: 15 });

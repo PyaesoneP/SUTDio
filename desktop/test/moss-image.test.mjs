@@ -24,7 +24,7 @@ function app_({ mode = "t2i", values = {}, lists = {}, layout = [], loras = LORA
     imgCanvas: () => [1248, 832], loaderName: (a) => a.filename,
     opts: (node) => node === "LoadMoGeModel" ? moge : node === "CLIPLoader" ? encoders : loras };
   const api = new Function(...Object.keys(scope), `${helpers}\n${graphFn}\n${builders}\n${taskSync}\n${expand}
-    return { build: (seed) => buildMossImage(Graph(), seed), mossErrors, mossLayoutPrompt, setMossDefaults, syncMossTask, buildExpand, expandInstructions, canExpand, expandEncoder, missingWords,
+    return { build: (seed) => buildMossImage(Graph(), seed), mossErrors, mossLayoutPrompt, setMossDefaults, syncMossTask, buildExpand, expandInstructions, canExpand, expandEncoder, autoExpandModel, expandModels, missingWords,
       samplingProfileForProfiles, isProfileFamilyChange, profileForName, textEncoderFamily };`)(...Object.values(scope));
   return { ...api, v, S };
 }
@@ -214,4 +214,23 @@ test("H3 edits are expanded with the whole MIT-licensed edit guide and every pic
   assert.deepEqual([file("images.image1"), file("images.image2"), n["images.image3"]], ["mug.png", "cat.png", undefined]);
   const t2i = app_({ values: h3 });
   assert.notEqual(await t2i.expandInstructions(), await app_().expandInstructions());
+});
+
+test("the Expand model menu overrides Automatic, which prefers the official file", () => {
+  const h3 = { model: "minimax_h3_image_pruned_nvfp4.safetensors", te: "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors" };
+  const OTHER = "qwen3.5_9b_another_int8.safetensors", encoders = [OTHER, h3.te, TE];
+  const a = app_({ values: h3, encoders });
+  assert.deepEqual(a.expandModels(), [OTHER, TE]);
+  assert.equal(a.expandEncoder(), TE);                 // not the first by name
+  a.S.expandModel = OTHER;
+  assert.equal(a.expandEncoder(), OTHER);
+  assert.equal(one(a.buildExpand("a cat", [], 5, "x"), "CLIPLoader").clip_name, OTHER);
+  const moss = app_({ encoders });
+  assert.equal(moss.expandEncoder(), TE);              // its own encoder
+  moss.S.expandModel = OTHER;
+  assert.equal(moss.expandEncoder(), OTHER);
+  const gone = app_({ values: h3, encoders: [h3.te, TE] });
+  gone.S.expandModel = OTHER;
+  assert.equal(gone.expandEncoder(), TE);              // a removed file falls back
+  assert.equal(app_({ values: h3, encoders: [OTHER, h3.te] }).expandEncoder(), OTHER);
 });
