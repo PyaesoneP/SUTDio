@@ -1606,6 +1606,10 @@ function restore(run) {
   S.sel.clear(); updateBulk();
   fillModeOptions();
   applySnap(r.form);
+  // The first pass selects the run's model. Rebuild loader options for that model,
+  // then apply the form again so its encoder and VAE are available.
+  fillModeOptions();
+  applySnap(r.form);
   S.lists = JSON.parse(JSON.stringify(r.lists)); S.guides = JSON.parse(JSON.stringify(r.guides || []));
   setVal('seed', run.seed);
   renderLoras(); changed(); persistForm();
@@ -1809,7 +1813,11 @@ function init() {
     const previousModel = S.lastModel;
     const previousSteps = +val('steps'), previousSampler = val('sampler');
     const bounceToT2i = flux2Klein4B() && ['i2i', 'multi'].includes(S.mode);
-    if (bounceToT2i) setMode('t2i', { keepForm: true, preserveModel: true });
+    // Keep the current prompt in t2i. The edit draft remains in its own saved form.
+    if (bounceToT2i) {
+      toast('warn', 'Text to Image only', 'FLUX.2 Klein 4B edit modes are not available yet.');
+      setMode('t2i', { keepForm: true, preserveModel: true });
+    }
     fillModeOptions();
     const profile = bounceToT2i && flux2Klein4B()
       ? 'flux2'
