@@ -7,7 +7,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { download, hashFile } = require("./download");
+const { download, hashFile, WEIGHT_REPOS } = require("./download");
 const MANIFEST = require("./models.json");
 
 const GIB = 1024 ** 3;
@@ -67,16 +67,21 @@ function recommend(tier, { freeBytes = null, manifest = MANIFEST, remaining = nu
     const r = left(id);
     return { ...d, remaining: r, have: d.bytes - r, fits: freeBytes == null || freeBytes >= r + DISK_MARGIN };
   };
-  let ids = [t.primary, ...(t.alternatives || [])].filter(Boolean).map(card);
+  const eligible = (id) => {
+    const model = manifest.models[id];
+    return model && model.status !== "candidate";
+  };
+  let ids = [t.primary, ...(t.alternatives || [])].filter((id) => id && eligible(id)).map(card);
   const started = ids.filter((c) => c.have > 0);
   if (started.length) {
     const best = started.reduce((a, b) => (b.remaining < a.remaining ? b : a));
     ids = [best, ...ids.filter((c) => c !== best)];
   }
+  const primaryBlocked = t.primary && !eligible(t.primary);
   return {
     tier,
-    primary: ids[0] || null,
-    alternatives: ids.slice(1, 3),
+    primary: primaryBlocked ? null : ids[0] || null,
+    alternatives: primaryBlocked ? ids.slice(0, 2) : ids.slice(1, 3),
     warning: t.warning || null,
   };
 }
@@ -95,6 +100,7 @@ async function downloadSet(ctx, id, manifest = MANIFEST) {
       const dest = path.join(modelsDir, f.subfolder, f.name);
       await download({
         url: f.url, dest, sha256: f.sha256, size: f.size, signal: ctx.signal, fetchImpl: ctx.fetchImpl,
+        repos: WEIGHT_REPOS,
         onProgress: ({ done }) => ctx.onProgress && ctx.onProgress({ file: f.name, done, size: f.size,
                                                                    overall: before + done, total }),
       });

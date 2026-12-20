@@ -9,7 +9,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { allowed, download, ALLOWED } = require("../wizard/download.js");
+const { allowed, repoAllowed, download, ALLOWED, WEIGHT_REPOS } = require("../wizard/download.js");
 
 const BODY = Buffer.from("weights ".repeat(5000));
 const SHA = crypto.createHash("sha256").update(BODY).digest("hex");
@@ -64,6 +64,33 @@ test("allowlist: https on listed hosts only", () => {
   assert.equal(allowed("https://evilhf.co/abc"), false);           // a suffix match needs the dot
   assert.equal(allowed("https://hf.co.evil.example/abc"), false);
   assert.ok(ALLOWED.every((h) => h === h.toLowerCase()));
+});
+
+test("weight sources require an approved owner prefix", () => {
+  assert.equal(repoAllowed("https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/main/model.safetensors"), true);
+  assert.equal(repoAllowed("https://huggingface.co/Comfy-Org/flux2-klein-4B/resolve/main/model.safetensors"), true);
+  assert.equal(repoAllowed("https://huggingface.co/community/mirror/model.safetensors"), false);
+  assert.equal(repoAllowed("https://huggingface.co/Comfy-Org.evil/model.safetensors"), false);
+  assert.equal(repoAllowed("https://example.com/Comfy-Org/model.safetensors"), false);
+});
+
+test("weight downloads reject an unapproved repository before fetching", async () => {
+  const { impl, seen } = fakeServer();
+  await assert.rejects(download({
+    url: "https://huggingface.co/community/mirror/model.safetensors",
+    dest: path.join(tmp(), "m.safetensors"), sha256: SHA, repos: WEIGHT_REPOS, fetchImpl: impl,
+  }), { code: "repo" });
+  assert.equal(seen.length, 0);
+});
+
+test("approved weight downloads still follow allowed CDN redirects", async () => {
+  const { impl } = fakeServer({ redirectTo: "https://cdn-lfs.huggingface.co" });
+  const dest = path.join(tmp(), "m.safetensors");
+  await download({
+    url: "https://huggingface.co/Comfy-Org/x/resolve/main/model.safetensors",
+    dest, sha256: SHA, repos: WEIGHT_REPOS, fetchImpl: impl,
+  });
+  assert.deepEqual(fs.readFileSync(dest), BODY);
 });
 
 test("refuses a URL outside the allowlist before any request", async () => {

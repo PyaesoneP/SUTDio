@@ -5,10 +5,12 @@ possible. One primary button per screen. Advanced paths exist but stay folded
 away. Windows is the primary target, macOS and Linux follow the same flow.
 
 Status: implemented in `desktop/wizard/` (issues #18 to #22 and #55); see the
-desktop section of `docs/architecture.md`. Known gaps against this spec: only
-MiniMax H3 sets are in the model manifest so far, so the 8 GB and smaller tiers
-get an honest "no model fits yet" message instead of FLUX.2 klein,
-SDXL-Lightning or SD 1.5 (the app has no graph path for those families yet).
+desktop section of `docs/architecture.md`. MiniMax H3 sets remain the only current
+recommendations. A pinned FLUX.2 Klein 4B candidate and text-to-image graph are
+present, but it is not offered until its target-hardware smoke test passes. The
+8 GB under-RAM, 6 GB and low tiers still get an honest no-fit message. SDXL-Lightning
+and SD 1.5 remain specification placeholders because the app has no graph paths for
+those families yet.
 
 ## Design rules
 
@@ -71,11 +73,11 @@ a download button.
 | Hardware | Primary | Alternative | Why |
 | --- | --- | --- | --- |
 | 24 GB VRAM | MiniMax H3 (w4a8 transformer, nvfp4 encoder) | H3 int8 set | Full H3 Studio experience |
-| 16 GB VRAM, 32 GB+ RAM | MiniMax H3 small official set | FLUX.2 [klein] 4B | H3 works, tight |
-| 8 GB VRAM, 32 GB+ RAM | FLUX.2 [klein] 4B (fp8) | H3 slow path (w4a8 + heavy offload) | H3 on 8 GB is a documented floor, but slow |
-| 8 GB VRAM, under 32 GB RAM | FLUX.2 [klein] 4B (fp8 or GGUF Q4) | SDXL-Lightning fp8 | RAM, not VRAM, gates H3 here |
-| 6 GB VRAM | SDXL-Lightning fp8 (4 or 8 step) | SD 1.5 fine-tune | Fast 1024px, big LoRA ecosystem |
-| 4 GB VRAM or no GPU | SD 1.5 | CPU ComfyUI with SD 1.5 | The only comfortable fit |
+| 16 GB VRAM, 32 GB+ RAM | MiniMax H3 small official set | FLUX.2 Klein 4B (candidate, validation pending) | H3 remains the default; FLUX.2 is not recommended yet |
+| 8 GB VRAM, 32 GB+ RAM | H3 slow path (w4a8 + heavy offload) | H3 int8 set (existing option, validation required) | H3 remains the only implemented recommendation; FLUX.2 8 GB fit is unproven |
+| 8 GB VRAM, under 32 GB RAM | None yet | None yet | Do not infer a fit from file size |
+| 6 GB VRAM | None yet | SDXL-Lightning or SD 1.5 after exact artifact and graph validation | No current recommendation |
+| 4 GB VRAM or no GPU | None yet | CPU ComfyUI with SD 1.5 after validation | No current recommendation |
 
 RAM is stated next to the recommendation, not hidden. The 8 GB H3 path needs
 32 GB of system RAM, and the wizard says so before starting a 27 GB download,
@@ -119,16 +121,23 @@ default lineup. If the 8 GB H3 path needs a community GGUF, that is a policy
 change to discuss before the manifest ships.
 
 Nothing else may be downloaded at any point in the wizard, and this is
-enforceable: the downloader refuses any host outside the allowlist.
+enforceable: the downloader refuses any host outside the allowlist and any weight
+repository outside the approved owner list.
 
 ## Model lineup and licenses
 
 | Model | License | Commercial | Gated (HF login)? | Download size |
 | --- | --- | --- | --- | --- |
-| MiniMax H3 (official Comfy-Org files) | See MiniMax terms on each file | Check per file | No | 29 to 38 GB by set |
-| FLUX.2 [klein] 4B | Apache 2.0 | Yes | No | ~9 GB (fp8 set) |
+| MiniMax H3 (official Comfy-Org files) | See MiniMax terms on each file | Check per file | No | 29 to 49 GB by set |
+| FLUX.2 Klein 4B (FP8 distilled candidate) | Apache 2.0 | Yes | No | ~12.45 GB with BF16 encoder and VAE |
 | SDXL-Lightning | OpenRAIL++ (light use restrictions) | Mostly | No | ~7 GB |
 | SD 1.5 fine-tune | CreativeML OpenRAIL-M | Mostly | No | 2 to 4 GB |
+
+The FLUX.2 entry is a candidate, not a validated recommendation. It is listed as a
+16 GB alternative for rollout, but recommendation logic filters it while its manifest
+status is `candidate`. A target-hardware smoke test must pass before that status changes
+to `validated`. This integration currently supports text-to-image only and requires the
+official checkpoint filenames; renamed adopted checkpoints are not supported in this slice.
 
 The lineup is deliberately gated-free: no model in the default set requires a
 Hugging Face login or a click-through agreement, because a login wall breaks

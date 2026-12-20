@@ -10,13 +10,15 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const S = require("../wizard/smoke.js");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const byType = (graph, type) => Object.entries(graph).find(([, node]) => node.class_type === type);
 
 test("every model set has a model, text encoder and VAE for the graph", () => {
   const M = require("../wizard/models.json");
   for (const id of Object.keys(M.models)) {
     const r = S.setRoles(id);
     assert.ok(r.unet && r.te && r.vae, id);
-    assert.match(r.unet, /h3_image/); // the app picks its official path by this name
+    if (M.models[id].graph === "flux2-klein-4b") assert.match(r.unet, /flux-2-klein-4b/);
+    else assert.match(r.unet, /h3_image/); // H3 selects its official path by this name
   }
 });
 
@@ -29,10 +31,32 @@ test("a renamed file the student already had is queued under its own name", () =
 
 test("the graph uses the same node types as the app's official image path", () => {
   const app = fs.readFileSync(path.join(HERE, "..", "..", "static", "app.js"), "utf8");
-  const fn = app.slice(app.indexOf("function buildOfficialImage"), app.indexOf("function buildVideo"));
+  const fn = app.slice(app.indexOf("function buildOfficialImage"), app.indexOf("function buildFlux2KleinImage"));
   const appTypes = new Set([...fn.matchAll(/g\.add\('(\w+)'/g)].map((m) => m[1]));
   for (const node of Object.values(S.buildGraph({ unet: "a", te: "b", vae: "c" }))) {
     assert.ok(appTypes.has(node.class_type), `${node.class_type} is not in buildOfficialImage`);
+  }
+});
+
+test("FLUX.2 smoke graph uses the official distilled settings", () => {
+  const graph = S.buildFlux2Graph({ unet: "model.safetensors", te: "encoder.safetensors", vae: "vae.safetensors" }, 42);
+  assert.equal(byType(graph, "CLIPLoader")[1].inputs.type, "flux2");
+  assert.equal(byType(graph, "CFGGuider")[1].inputs.cfg, 1);
+  assert.equal(byType(graph, "Flux2Scheduler")[1].inputs.steps, 4);
+  assert.equal(byType(graph, "Flux2Scheduler")[1].inputs.width, 512);
+  assert.equal(byType(graph, "EmptyFlux2LatentImage")[1].inputs.height, 512);
+  assert.equal(byType(graph, "RandomNoise")[1].inputs.noise_seed, 42);
+  const positive = byType(graph, "CLIPTextEncode");
+  assert.deepEqual(byType(graph, "ConditioningZeroOut")[1].inputs.conditioning, [positive[0], 0]);
+  assert.deepEqual(byType(graph, "SamplerCustomAdvanced")[1].inputs.sigmas, [byType(graph, "Flux2Scheduler")[0], 0]);
+});
+
+test("app and wizard share the FLUX.2 node contract", () => {
+  const app = fs.readFileSync(path.join(HERE, "..", "..", "static", "app.js"), "utf8");
+  const fn = app.slice(app.indexOf("function buildFlux2KleinImage"), app.indexOf("function buildVideo"));
+  const appTypes = new Set([...fn.matchAll(/g\.add\('(\w+)'/g)].map((m) => m[1]));
+  for (const node of Object.values(S.buildFlux2Graph({ unet: "a", te: "b", vae: "c" }))) {
+    assert.ok(appTypes.has(node.class_type), `${node.class_type} is not in buildFlux2KleinImage`);
   }
 });
 
@@ -62,6 +86,22 @@ function comfy(historyAfter) {
     return json(polls < 2 ? {} : { p1: historyAfter });
   };
 }
+
+test("a FLUX.2 run queues the profile graph", async () => {
+  let queued;
+  const fetchImpl = async (url, opts) => {
+    if (url.endsWith("/prompt")) {
+      queued = JSON.parse(opts.body).prompt;
+      return json({ prompt_id: "p1" });
+    }
+    return json({ p1: { status: { status_str: "success", completed: true },
+                         outputs: { 13: { images: [{ filename: "flux.png", type: "output" }] } } } });
+  };
+  const r = await S.run({ model: "flux2-klein-4b-fp8", fetchImpl, pollMs: 1 });
+  assert.equal(r.ok, true);
+  assert.equal(byType(queued, "Flux2Scheduler")[1].inputs.steps, 4);
+  assert.equal(byType(queued, "CLIPLoader")[1].inputs.type, "flux2");
+});
 
 test("a finished image passes", async () => {
   const fetchImpl = comfy({ status: { status_str: "success", completed: true },

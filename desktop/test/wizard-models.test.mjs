@@ -11,19 +11,17 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const M = require("../wizard/models.js");
-const { allowed } = require("../wizard/download.js");
+const { allowed, WEIGHT_REPOS } = require("../wizard/download.js");
 const { TIERS } = require("../wizard/detect.js");
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "sutdio-models-"));
 const GIB = 1024 ** 3;
-// Official owner repositories only (AGENTS.md). A new owner here is a policy change.
-const OFFICIAL = ["Comfy-Org/", "MiniMaxAI/", "black-forest-labs/", "ByteDance/", "stable-diffusion-v1-5/"];
 
 test("every manifest file is pinned, checksummed and from an official repo", () => {
   for (const [name, f] of Object.entries(M.MANIFEST.files)) {
     assert.ok(allowed(f.url), f.url);
-    const repo = new URL(f.url).pathname.slice(1);
-    assert.ok(OFFICIAL.some((o) => repo.startsWith(o)), `${name} is not from an official repo`);
+    const repo = new URL(f.url).pathname.slice(1).toLowerCase();
+    assert.ok(WEIGHT_REPOS.some((o) => repo.startsWith(o)), `${name} is not from an official repo`);
     assert.match(f.url, /\/resolve\/[0-9a-f]{40}\//, `${name} is not pinned to a revision`);
     assert.ok(f.url.endsWith("/" + name));
     assert.match(f.sha256, /^[0-9a-f]{64}$/);
@@ -59,6 +57,32 @@ test("recommendation: H3 on big GPUs, the RAM warning up front on 8 GB", () => {
 test("recommendation says when the drive is too small", () => {
   const r = M.recommend("vram24", { freeBytes: 20 * GIB });
   assert.equal(r.primary.fits, false);
+});
+
+test("FLUX.2 candidate pins the reviewed artifact set without recommending it yet", () => {
+  const id = "flux2-klein-4b-fp8";
+  assert.equal(M.MANIFEST.models[id].status, "candidate");
+  assert.equal(M.MANIFEST.models[id].graph, "flux2-klein-4b");
+  assert.equal(M.setBytes(id), 12451817860);
+  for (const tier of TIERS) {
+    const r = M.recommend(tier.key);
+    const ids = [r.primary, ...r.alternatives].filter(Boolean).map((card) => card.id);
+    assert.ok(!ids.includes(id), `${tier.key} recommends an unvalidated candidate`);
+  }
+});
+
+test("candidate status blocks recommendations until validation is recorded", () => {
+  const id = "flux2-klein-4b-fp8";
+  const manifest = JSON.parse(JSON.stringify(M.MANIFEST));
+  let r = M.recommend("vram16", { manifest });
+  assert.ok(![r.primary, ...r.alternatives].filter(Boolean).some((card) => card.id === id));
+  manifest.tiers.vram16.primary = id;
+  r = M.recommend("vram16", { manifest });
+  assert.equal(r.primary, null);
+  manifest.tiers.vram16.primary = "h3-w4a8";
+  manifest.models[id].status = "validated";
+  r = M.recommend("vram16", { manifest });
+  assert.ok([r.primary, ...r.alternatives].filter(Boolean).some((card) => card.id === id));
 });
 
 // a small fake manifest so downloads and adoption run without real weights
@@ -101,6 +125,15 @@ test("downloadSet lands each file in its subfolder and records it", async () => 
 
   await M.downloadSet(ctx, "set", manifest); // a resume after completion fetches nothing
   assert.equal(requests.length, 2);
+});
+
+test("downloadSet refuses a community weight repository", async () => {
+  const { manifest, fetchImpl, requests } = fakeManifest();
+  manifest.files["a.safetensors"].url = "https://huggingface.co/community/mirror/a.safetensors";
+  const comfy = path.join(tmp(), "ComfyUI");
+  await assert.rejects(M.downloadSet({ p: { comfy }, state: { files: {} }, fetchImpl }, "set", manifest),
+                       { code: "repo" });
+  assert.equal(requests.length, 0);
 });
 
 test("remainingBytes counts partial files", () => {

@@ -31,6 +31,24 @@
       "sha256": "d80e9c2e5cfc9844869961ff5a58c9a9e52182df6bfb30b26018dd7f348721af",
       "size": 1168505312,
       "subfolder": "vae"
+    },
+    "flux-2-klein-4b-fp8.safetensors": {
+      "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/5b4408e59397a4a37ccb46afe426d8ed86379441/flux-2-klein-4b-fp8.safetensors",
+      "sha256": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+      "size": 4070624520,
+      "subfolder": "diffusion_models"
+    },
+    "qwen_3_4b.safetensors": {
+      "url": "https://huggingface.co/Comfy-Org/flux2-klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/text_encoders/qwen_3_4b.safetensors",
+      "sha256": "6c671498573ac2f7a5501502ccce8d2b08ea6ca2f661c458e708f36b36edfc5a",
+      "size": 8044982048,
+      "subfolder": "text_encoders"
+    },
+    "flux2-vae.safetensors": {
+      "url": "https://huggingface.co/Comfy-Org/flux2-klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors",
+      "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+      "size": 336211292,
+      "subfolder": "vae"
     }
   },
   "models": {
@@ -69,6 +87,25 @@
         "minimax_h3_image_vae_fp16.safetensors"
       ],
       "note": "8-bit set: closer to the full model, but a larger download and more VRAM."
+    },
+    "flux2-klein-4b-fp8": {
+      "label": "FLUX.2 Klein 4B (FP8 distilled)",
+      "family": "flux2-klein",
+      "graph": "flux2-klein-4b",
+      "status": "candidate",
+      "license": "Apache 2.0",
+      "licenseUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/blob/main/LICENSE.md",
+      "files": [
+        "flux-2-klein-4b-fp8.safetensors",
+        "qwen_3_4b.safetensors",
+        "flux2-vae.safetensors"
+      ],
+      "roles": {
+        "unet": "flux-2-klein-4b-fp8.safetensors",
+        "te": "qwen_3_4b.safetensors",
+        "vae": "flux2-vae.safetensors"
+      },
+      "note": "Candidate for 16 GB class hardware with official checkpoint filenames. The target-hardware smoke test is pending, so this set is not recommended yet."
     }
   },
   "tiers": {
@@ -82,7 +119,8 @@
     "vram16": {
       "primary": "h3-w4a8",
       "alternatives": [
-        "h3-int8-nvfp4"
+        "h3-int8-nvfp4",
+        "flux2-klein-4b-fp8"
       ]
     },
     "vram8-ram32": {

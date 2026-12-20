@@ -38,9 +38,19 @@ Thin reverse proxy + small API. Binds `127.0.0.1` only.
 The whole UI in one file. Key pieces:
 
 - **State**: a single `S` object: `mode`, `lists` (uploaded assets per slot group), `guides` (video keyframe anchors), `loras`, `bld` (prompt-builder drafts), `runs` (the gallery; the last 200 persisted, graphs stripped), `bands` (inspector groups open or closed), `panes` (sidebar/inspector hidden), `theme`, `promptSource`. All persisted under `localStorage` keys prefixed `h3studio.`.
-- **Graph builders**: `buildImage()` and `buildVideo()` return a flat `{node: {class_type, inputs}}` API graph. Two image paths:
+- **Graph builders**: `buildImage()` and `buildVideo()` return a flat `{node: {class_type, inputs}}` API graph. Image paths include:
   - **Official standalone checkpoint** (model filename matches `/h3_image/i`): `UNETLoader` → `LoraLoaderModelOnly` chain → `CLIPLoader` (type `minimax`) → `VAELoader` → `MiniMaxH3ImageConditioning` (width/height + `images.image_N`) → `ConditioningZeroOut` → `KSampler` (CFG 1, any sampler, usually 6 steps) → `VAEDecodeTiled` (1024 tile / 64 temporal / 64 overlap) → `SaveImage`.
   - **H3 Studio custom nodes**: `H3StudioModels` (+ one `H3StudioLoRA` per LoRA, strengths 0/None skipped) → `H3StudioGenerate` (text → image) or `H3StudioEdit` (image → image; multi-reference passes `references.reference_image_N`) → `H3StudioRender` → `SaveImage` + `PreviewAny`.
+  - **FLUX.2 Klein 4B candidate**: a filename-matched text-to-image path using
+    `UNETLoader`/`LoraLoaderModelOnly` → `CLIPLoader` (type `flux2`) →
+    `CLIPTextEncode` (plus `ConditioningZeroOut` for distilled or an empty negative
+    encoder for base) → `CFGGuider` → `SamplerCustomAdvanced` with `Flux2Scheduler`
+    and `EmptyFlux2LatentImage` →
+    `VAEDecode` → `SaveImage`. Distilled defaults are four steps and CFG 1; base
+    defaults are twenty steps and CFG 5. Editing remains H3-only for this profile.
+    Renamed adopted checkpoints are outside this filename-based profile.
+    The wizard manifest marks the set `candidate` and leaves it out of tier recommendations
+    until target-hardware validation.
   - **Video** is always the native node chain: `UNETLoader`/`UnetLoaderGGUF` → LoRA chain → optional `MiniMaxH3SigmaShift` → `CLIPLoader` → `VAELoader` (video + `VAEDecodeAudio`) → `MiniMaxH3ImageToVideo` (text / first / first+last) or `MiniMaxH3ReferenceToVideo` (images, videos with optional soundtrack, audio) → `MiniMaxH3AddGuide` chain per guide → `SamplerCustomAdvanced` (`RandomNoise` → `BasicGuider` → `KSamplerSelect` → `BasicScheduler`) → `VAEDecode` (+ `VAEDecodeAudio`) → `CreateVideo` → `SaveVideo`.
 - **Validation**: runs through `check()` before queuing; prompt/model/mode-specific errors are surfaced and, for prompt-level failures, filtered from the API-error view (`formatNodeErrors`).
 - **Queue & lifecycle**: `post('prompt', {prompt, client_id})` to ComfyUI; each batch index gets its own seed and graph. The websocket (`/comfy/ws?clientId=`) drives `status`, `execution_start`, `executing` (node name → progress), `progress`, `executed` (outputs merged into the run), `execution_success` / `execution_error` / `execution_interrupted`. A 3 s backstop polls `/history/{prompt_id}` when the socket is down, and binary WS frames render a floating live preview.
@@ -91,11 +101,11 @@ is one module per phase, all free of Electron so the tests run under plain Node:
 |---|---|
 | `state.js` | `wizard.json` in userData: per-step status, pins, chosen model, last error. Written to a temp file and renamed, so a crash keeps the last good copy. A step left `running` reruns on the next launch. |
 | `detect.js` | `nvidia-smi` (name, VRAM, driver), then CIM on Windows, `system_profiler` on macOS, `lspci` on Linux; RAM from `os.totalmem`, free disk from `statfs`. Maps to one of six tier keys. A CIM `AdapterRAM` at the 4 GB ceiling is shown as "at least 4 GB". |
-| `download.js` | The only downloader. HTTPS to allowlisted hosts only, checked on every redirect hop; resumes `<file>.part` with a Range request; lands the file only after its pinned SHA256 matches. |
+| `download.js` | The only downloader. HTTPS to allowlisted hosts, with host checks on every redirect and approved-repository checks for weight downloads; resumes `<file>.part` with a Range request; lands the file only after its pinned SHA256 matches. |
 | `runtime.js` + `pins.json` | Pinned uv binary, `uv python install 3.12 --no-bin`, a venv with aiohttp, then PyTorch: the CUDA 13.0 build when the NVIDIA driver is 580 or newer, the CPU build otherwise. uv is told to use only its own Pythons, its own cache and PyPI, and to ignore user config. |
 | `comfyui.js` | ComfyUI and ComfyUI-GGUF from pinned commit archives (a repin keeps `models/`, `output/`, `input/`, `user/`), their requirements with PyTorch held by a constraints file, then a detached headless start that must answer `/system_stats`. |
-| `models.js` + `models.json` | H3 weight sets from `Comfy-Org/MiniMax-H3-Image` at a fixed revision, each file with size and SHA256. The tier picks a primary set and up to two alternatives; when the student already has part of a set, the one with the least left to download comes first. "I already have the model files" hashes a folder and lists the folders of the matches in `ComfyUI/extra_model_paths.yaml`, so ComfyUI reads them in place (no copy, no write access needed). |
-| `smoke.js` | One 512px, 4-step image through the same node chain as `buildOfficialImage` in `app.js` (a test checks the node types match), queued straight to ComfyUI. |
+| `models.js` + `models.json` | H3 weight sets from `Comfy-Org/MiniMax-H3-Image` at a fixed revision, plus a pinned FLUX.2 Klein 4B candidate. Each file has size and SHA256. The tier picks a primary set and up to two alternatives; when the student already has part of a set, the one with the least left to download comes first. "I already have the model files" hashes a folder and lists the folders of the matches in `ComfyUI/extra_model_paths.yaml`, so ComfyUI reads them in place (no copy, no write access needed). |
+| `smoke.js` | One 512px, 4-step image through the model profile's graph in `app.js` (tests check the node contracts), queued straight to ComfyUI. H3 and FLUX.2 profiles are covered without running weights in unit tests. |
 | `index.js` | The driver the page talks to: runs steps in order, stops at a failure, resumes from the state file, and builds Copy details. |
 
 Everything lands in `%LOCALAPPDATA%\SUTDio` (`~/Library/Application Support/SUTDio` on macOS,
