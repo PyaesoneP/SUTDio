@@ -1284,12 +1284,13 @@ function followPicture(key) {
   persistForm();
 }
 // Undo is offered only while the box still holds the expanded text, whatever else may have replaced it.
-const canUndoExpand = () => !!S.expanded && val('prompt') === S.expanded.after;
+const canUndoExpand = () => canExpand() && !!S.expanded && val('prompt') === S.expanded.after;
 function syncMossPanels() {
+  $('#expandBtn').classList.toggle('hidden', !canExpand());
+  $('#undoExpand').classList.toggle('hidden', !canUndoExpand());
   if (!mossImage() || S.mode !== 't2i') return;
   $('#ctlHint').textContent = CTL_HINT[val('ctlKind')];
   $('#ctlTuning').classList.toggle('hidden', !mossControl());
-  $('#undoExpand').classList.toggle('hidden', !canUndoExpand());
   syncLayoutStage();
 }
 
@@ -1382,8 +1383,10 @@ function layoutPointer(e) {
   addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
 }
 
-/* Expand: MOSS-Image's own text encoder is a language model, so it can turn a short idea into the
-   long caption the image model was trained on. The result lands in the prompt box to be read and
+/* Expand: Qwen3.5 9B turns a short idea into the long description these image models were trained on.
+   MOSS-Image already uses it as its text encoder; for H3 it is a separate file, the one ComfyUI's
+   official H3 workflow expands prompts with. H3_EXPAND is our own wording, based on the vendored
+   MIT-licensed guide. Thinking stays off: it took ten times as long without better pictures. The result lands in the prompt box to be read and
    changed before anything is generated. */
 const MOSS_EXPAND = `You write captions for an image model. Turn the user's request into one detailed English description of the finished picture.
 
@@ -1397,17 +1400,34 @@ Reply with the caption only: no title, notes, options, markdown or questions.
 - Do not mention image size, aspect ratio, resolution or quality words such as "masterpiece" or "8k".
 - If a picture is supplied, describe its subject, clothing, pose, setting, palette, light and style as part of the caption, changed as the user asks. Do not refer to "the reference".
 - Write 150 to 300 words of flowing prose in two or three paragraphs. Every sentence must add something visible.`;
+const H3_EXPAND = `You write prompts for an image model. Turn the user's request into one complete English description of the finished picture.
+
+Reply with the description only: no title, notes, options, markdown or questions.
+
+- Open with what the picture is and its main subject, such as "A naturalistic photograph of ..." or "A clean 16:9 sales dashboard ...". Then give the layout, the details and the light.
+- Describe what is visible, never what to do. Keep every fact the user gave: names, counts, data, colours, style, medium, left and right, and anything they want left out.
+- For a scene, show one frozen moment. Say where the camera is, what each subject is doing, what hands and feet touch, what is in front and behind, and where the light comes from.
+- For a poster, chart, screen or other design, go through the regions in reading order and give each one its real content. Write the actual words, never "some text" or "a few icons". Bars and values must match the numbers given.
+- Put every word that appears in the picture in double quotes, spelled exactly as the user wrote it and in its language. Say where it sits, how large it is, and its lettering and colour. Mention each piece of wording once.
+- Do not invent dates, prices, statistics, brands or extra people. If the request has no wording in it, end with "The image contains no text, letters or numbers."
+- Choose concrete materials, colours and textures over words like "premium", "stunning" or "8k". Respect a minimal design instead of filling it.
+- Write 150 to 350 words of flowing prose. Every sentence must add something visible.`;
+const EXPAND = { moss: { type: 'moss_image', system: MOSS_EXPAND, top_k: 64, min_p: 0.05 }, h3: { type: 'minimax', system: H3_EXPAND, top_k: 20, min_p: 0 } };
+const canExpand = () => S.mode === 't2i' && !!EXPAND[imageFamily()];
+const expandEncoder = () => mossImage() ? val('te') : opts('CLIPLoader', 'clip_name').find(isMossTextEncoderName);
 const quotedWords = text => [...text.matchAll(/"([^"]+)"|“([^”]+)”/g)].map(m => (m[1] || m[2]).trim()).filter(Boolean);
 function missingWords(before, after) {
-  const flat = t => t.replace(/\s+/g, ' ');
-  return [...new Set(quotedWords(before))].filter(w => !flat(after).includes(flat(w)));
+  const flat = t => t.replace(/\s+/g, ' ').trim(), text = flat(after);
+  // A quote may come back as separate lines of lettering, so each sentence or line counts on its own.
+  const kept = w => text.includes(flat(w)) || w.split(/[.!?]\s+|\n/).map(flat).filter(Boolean).every(part => text.includes(part));
+  return [...new Set(quotedWords(before))].filter(w => !kept(w));
 }
 function buildExpand(prompt, picture, seed) {
-  const g = Graph();
-  const clip = g.add('CLIPLoader', { clip_name: val('te'), type: 'moss_image', device: 'default' });
+  const g = Graph(), how = EXPAND[imageFamily()];
+  const clip = g.add('CLIPLoader', { clip_name: expandEncoder(), type: how.type, device: 'default' });
   const inputs = { clip: L(clip), prompt, max_length: 2048, thinking: false, use_default_template: true, mtp: 'auto',
-    system_prompt: L(g.add('PrimitiveStringMultiline', { value: MOSS_EXPAND })),
-    sampling_mode: 'on', 'sampling_mode.temperature': 0.7, 'sampling_mode.top_k': 64, 'sampling_mode.top_p': 0.95, 'sampling_mode.min_p': 0.05,
+    system_prompt: L(g.add('PrimitiveStringMultiline', { value: how.system })),
+    sampling_mode: 'on', 'sampling_mode.temperature': 0.7, 'sampling_mode.top_k': how.top_k, 'sampling_mode.top_p': 0.95, 'sampling_mode.min_p': how.min_p,
     'sampling_mode.repetition_penalty': 1, 'sampling_mode.presence_penalty': 0, 'sampling_mode.seed': seed };
   if (picture) inputs['images.image1'] = L(g.add('ImageScaleToTotalPixels', {
     image: L(g.add('LoadImage', { image: loaderName(picture) })), upscale_method: 'lanczos', megapixels: 1, resolution_steps: 32 }));
@@ -1430,17 +1450,18 @@ async function waitForText(id) {
   }
 }
 async function expandPrompt() {
-  const before = val('prompt'), picture = val('ctlKind') === 'idea' ? S.lists.control[0] : null, btn = $('#expandBtn');
+  const before = val('prompt'), family = imageFamily(), btn = $('#expandBtn');
+  const picture = family === 'moss' && val('ctlKind') === 'idea' ? S.lists.control[0] : null;
   showErr('');
   if (!before.trim() && !picture) return showErr('Write a short idea first, then expand it.');
   if (!S.info.TextGenerateV2) return showErr('Expand needs a newer ComfyUI. Update it, then reload this page.');
-  if (!val('te')) return showErr('No MOSS-Image text encoder (qwen3.5_9b) found in ComfyUI.');
+  if (!expandEncoder()) return showErr('Expand needs a text model: put qwen3.5_9b_w4a8_gptq.safetensors (7.3 GB, from Comfy-Org/Qwen3.5 on Hugging Face) in models/text_encoders, then reload this page.');
   btn.disabled = true; $('span', btn).textContent = 'Expanding…';
   try {
     const { prompt_id } = await post('prompt', { prompt: buildExpand(before.trim() || 'Describe this picture.', picture, randSeed()), client_id: CID });
     const text = await waitForText(prompt_id);
     if (!text) throw new Error('ComfyUI returned no text');
-    if (val('prompt') !== before || !mossImage() || S.mode !== 't2i')
+    if (val('prompt') !== before || imageFamily() !== family || !canExpand())
       return toast('warn', 'Prompt left as it is', 'You changed it or moved to another tab while it was being expanded.');
     setVal('prompt', text); S.expanded = { before, after: val('prompt') }; S.promptSource = 'expanded';
     persistForm(); refresh();

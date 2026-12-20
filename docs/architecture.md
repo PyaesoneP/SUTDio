@@ -63,7 +63,9 @@ The whole UI in one file. Key pieces:
     JSON as ComfyUI's `MOSSImageLayoutPrompt` node. Edits add the edit LoRA and `TextEncodeMOSSImageEdit` for both
     prompts. Following a picture adds the control LoRA, `TemporalScoreRescaling`, `ModelSamplingAuraFlow` and
     `MOSSImageControl`, fed by `MoGeInference` → `MoGeRender` unless the file is already a map.
-    `expandPrompt()` queues its own small `TextGenerateV2` graph and puts the text in the prompt box.
+  - **Expand** (`expandPrompt()`, Text to Image with H3 or MOSS-Image) queues its own small `TextGenerateV2` graph and
+    puts the text in the prompt box. `EXPAND` holds each family's instructions and sampling. H3 finds the Qwen3.5 9B file
+    with `expandEncoder()`, as its own text encoder cannot write text.
   - **Model profile selector**: the composer's model menu sets an explicit profile
     and loads that model's installed checkpoint
     (Auto, MiniMax H3, FLUX.2 Klein 4B distilled, FLUX.2 Klein 4B base, MOSS-Image). `profileFamily()` groups them;

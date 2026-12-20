@@ -15,16 +15,16 @@ const LORAS = ["moss_image_edit_lora_rank_64_bf16.safetensors", "moss_image_colo
 const NODES = { TextEncodeMOSSImageEdit: {}, MOSSImageControl: {}, LoadMoGeModel: {} };
 const pic = (filename, w = 1200, h = 800) => ({ filename, w, h });
 
-function app_({ mode = "t2i", values = {}, lists = {}, layout = [], loras = LORAS, moge = ["moge_3_vitl_fp16.safetensors"], info = NODES } = {}) {
+function app_({ mode = "t2i", values = {}, lists = {}, layout = [], loras = LORAS, moge = ["moge_3_vitl_fp16.safetensors"], info = NODES, encoders = ["qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", TE] } = {}) {
   const v = { model: SFT, profile: "auto", te: TE, vae: "flux2-vae.safetensors", prompt: "A quiet harbour", steps: 25, sampler: "er_sde",
     scheduler: "simple", mossCfg: 2.5, mossSlg: true, mossNeg: "watermark", prefix: "t", mp: 1, aspect: "1:1",
     ctlKind: "outline", ctlStrength: 1, ctlEnd: 0.6, ...values };
   const S = { mode, info, loras: [], layout, lists: { i2i: [], multi: [], control: [], regions: [], ...lists } };
   const scope = { S, val: (k) => v[k], setVal: (k, x) => { v[k] = x; }, persistForm() {}, r32: (x) => Math.round(x / 32) * 32, MB: 1048576,
     imgCanvas: () => [1248, 832], loaderName: (a) => a.filename,
-    opts: (node) => node === "LoadMoGeModel" ? moge : loras };
+    opts: (node) => node === "LoadMoGeModel" ? moge : node === "CLIPLoader" ? encoders : loras };
   const api = new Function(...Object.keys(scope), `${helpers}\n${graphFn}\n${builders}\n${taskSync}\n${expand}
-    return { build: (seed) => buildMossImage(Graph(), seed), mossErrors, mossLayoutPrompt, setMossDefaults, syncMossTask, buildExpand, missingWords,
+    return { build: (seed) => buildMossImage(Graph(), seed), mossErrors, mossLayoutPrompt, setMossDefaults, syncMossTask, buildExpand, canExpand, expandEncoder, missingWords,
       samplingProfileForProfiles, isProfileFamilyChange, profileForName, textEncoderFamily };`)(...Object.values(scope));
   return { ...api, v, S };
 }
@@ -169,10 +169,31 @@ test("a saved form brings its layout cards with it, not just the boxes on the st
 
 test("Undo is offered only while the prompt box still holds the expanded text", () => {
   const S = { expanded: null }, v = { prompt: "short" };
-  const can = new Function("S", "val", between("const canUndoExpand", "function syncMossPanels") + "return canUndoExpand;")(S, (k) => v[k]);
+  let mode = "t2i";
+  const can = new Function("S", "val", "canExpand", between("const canUndoExpand", "function syncMossPanels") + "return canUndoExpand;")(S, (k) => v[k], () => mode === "t2i");
   assert.equal(can(), false);
   S.expanded = { before: "short", after: "long" }; v.prompt = "long";
   assert.equal(can(), true);
-  v.prompt = "a builder prompt written under another model";
+  mode = "i2i";
   assert.equal(can(), false);
+  mode = "t2i"; v.prompt = "a builder prompt written under another model";
+  assert.equal(can(), false);
+});
+
+test("H3 expands with Qwen3.5, not with its own encoder, and never sends MOSS-Image's picture settings", () => {
+  const h3 = { model: "minimax_h3_image_pruned_nvfp4.safetensors", te: "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors" };
+  const a = app_({ values: h3 }), g = a.buildExpand("a cat", null, 5);
+  assert.deepEqual([one(g, "CLIPLoader").clip_name, one(g, "CLIPLoader").type], [TE, "minimax"]);
+  assert.notEqual(one(g, "PrimitiveStringMultiline").value, one(app_().buildExpand("a cat", null, 5), "PrimitiveStringMultiline").value);
+  assert.equal(a.canExpand(), true);
+  assert.equal(app_({ values: h3, encoders: [h3.te] }).expandEncoder(), undefined);
+  assert.equal(app_({ values: h3, mode: "i2i" }).canExpand(), false);
+  assert.equal(app_({ mode: "video" }).canExpand(), false);
+  assert.equal(app_({ values: { model: "flux-2-klein-4b-fp8.safetensors" } }).canExpand(), false);
+});
+
+test("a quote split into separate lines is not reported as lost, but a changed one is", () => {
+  const { missingWords } = app_(), before = 'A notice: "Blue, wooden handle. Return to Block 5"';
+  assert.deepEqual(missingWords(before, 'It reads "Blue, wooden handle." and, below, "Return to Block 5".'), []);
+  assert.deepEqual(missingWords(before, 'It reads "Blue, wooden handle." and, below, "Return to Block 6".'), ["Blue, wooden handle. Return to Block 5"]);
 });
