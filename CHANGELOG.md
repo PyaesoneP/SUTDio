@@ -4,11 +4,17 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ## Unreleased
 
+## [v0.4.0-beta.2]: 2026-12-21
+
+The first published 0.4.0 build. It has everything listed under v0.4.0-beta.1, and one change from trying that build on Windows.
+
 ### Changed
 
 - **Models** opens inside the SUTDio window instead of a separate one. It follows the app's light or dark theme, and the sidebar shows a running download's progress.
 
-## [v0.4.0-beta.1]: 2026-12-21
+## v0.4.0-beta.1: 2026-12-21
+
+Tagged for testing, not published.
 
 SUTDio now sets itself up, and offers three image models instead of one.
 
@@ -126,3 +132,4 @@ Status: **pre-release**.
 [v0.2.0-beta.1]: https://github.com/PyaesoneP/SUTDio/releases/tag/v0.2.0-beta.1
 [v0.2.0-beta.2]: https://github.com/PyaesoneP/SUTDio/releases/tag/v0.2.0-beta.2
 [v0.3.0-beta.1]: https://github.com/PyaesoneP/SUTDio/releases/tag/v0.3.0-beta.1
+[v0.4.0-beta.2]: https://github.com/PyaesoneP/SUTDio/releases/tag/v0.4.0-beta.2
