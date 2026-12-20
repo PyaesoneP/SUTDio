@@ -329,7 +329,7 @@ async function modelsAction(action, arg) {
     case "delete": {
       if (!set || !set.deletes.length || wizard.busy()) break;
       const r = await dialog.showMessageBox(modelsWin, { type: "warning", buttons: ["Cancel", "Delete"],
-        defaultId: 0, cancelId: 0, noLink: true, ...deleteQuestion(set) });
+        defaultId: 0, cancelId: 0, noLink: true, ...deleteQuestion(set, library.view().dir) });
       if (r.response === 1) library.remove(set.id);
       break;
     }

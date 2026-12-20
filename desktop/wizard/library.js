@@ -16,12 +16,22 @@ const IN_USE = new Set(["EBUSY", "EPERM", "EACCES"]); // Windows refuses to dele
 const RETRY_MS = 10000;
 const PROGRESS_MS = 200;
 
-// The folder holding main.py and models/ inside the folder server.py is started with, by the
-// layouts its Start ComfyUI knows. Null when there is no ComfyUI there.
+// The folder holding main.py and models/ for the ComfyUI that server.py's Start ComfyUI runs.
+// Keep the order and the Python checks in step with comfy_launch() there: with two copies side
+// by side, the other one's models folder is not what the app reads. A launch.sh or launch.bat may
+// start any copy, which cannot be told from here, so it gets the same order. A copy without its
+// Python still counts when there is nothing better: COMFY_PY users start it their own way.
 function sourceDir(comfyDir, platform = process.platform) {
   if (!comfyDir) return null;
-  const order = platform === "win32" ? ["ComfyUI", "repo"] : ["repo", "ComfyUI"];
-  return order.map((d) => path.join(comfyDir, d)).find((d) => fs.existsSync(path.join(d, "main.py"))) || null;
+  const win = platform === "win32";
+  const has = (...parts) => fs.existsSync(path.join(comfyDir, ...parts));
+  const venv = (...dir) => has(...dir, "venv", ...(win ? ["Scripts", "python.exe"] : ["bin", "python"]));
+  const copies = [
+    { dir: "ComfyUI", runs: venv() || (win && has("python_embeded", "python.exe")) },
+    { dir: "repo", runs: venv("repo") },
+  ].filter((c) => has(c.dir, "main.py"));
+  const pick = copies.find((c) => c.runs) || copies[0];
+  return pick ? path.join(comfyDir, pick.dir) : null;
 }
 
 // What is at a manifest file's place:
@@ -250,14 +260,14 @@ function blockedText({ name, state }) {
 }
 
 // The question asked before deleting: what goes, what it frees, and what stays.
-function deleteQuestion(s) {
+function deleteQuestion(s, dir) {
   const gb = (b) => `${(b / 1e9).toFixed(1)} GB`;
   const lines = ["These files will be deleted for good:", ...s.deletes.map((f) => `  ${f.name} (${gb(f.bytes)})`)];
   for (const k of s.keeps) lines.push("", `${k.name} stays, because ${k.usedBy.join(" and ")} ${k.usedBy.length > 1 ? "use" : "uses"} it.`);
   for (const f of s.deletes) {
     if (f.partOf.length) lines.push("", `${f.name} is also part of ${f.partOf.join(" and ")}, which is partly on this computer.`);
   }
-  lines.push("", "Your pictures are not touched. You can download the model again later.");
+  lines.push("", `Folder: ${dir}`, "", "Your pictures are not touched. You can download the model again later.");
   return { message: `Delete ${s.label} and free ${gb(s.frees)}?`, detail: lines.join("\n") };
 }
 

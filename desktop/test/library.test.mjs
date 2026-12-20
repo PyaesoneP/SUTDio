@@ -62,8 +62,9 @@ test("a set is complete when its files are there, and shared files are named", (
 
 test("deleting a model keeps the files another installed model uses", async () => {
   const { at, library, set, events, log } = setup({ files: ["a", "b", "v"] });
-  const q = L.deleteQuestion(set("A"));
+  const q = L.deleteQuestion(set("A"), library.view().dir);
   assert.match(q.detail, /a\.safetensors/);
+  assert.ok(q.detail.includes(`Folder: ${library.view().dir}`));
   assert.match(q.detail, /v\.safetensors stays, because Model B uses it/);
   await library.remove("A");
   assert.deepEqual([fs.existsSync(at("a")), fs.existsSync(at("b")), fs.existsSync(at("v"))], [false, true, true]);
@@ -83,7 +84,7 @@ test("the question says when a partly downloaded model would lose a file", () =>
   s.library.manifest = manifestB; // B is complete, C lacks only "t", A only "a"
   fs.mkdirSync(path.dirname(s.at("t")), { recursive: true });
   const [c] = s.library.view().sets.filter((x) => x.id === "B");
-  assert.match(L.deleteQuestion(c).detail, /v\.safetensors is also part of Model C, which is partly on this computer/);
+  assert.match(L.deleteQuestion(c, "x").detail, /v\.safetensors is also part of Model C, which is partly on this computer/);
 });
 
 test("links, files in other folders and different files are never deleted", async (t) => {
@@ -214,4 +215,23 @@ test("only the app's own pages can change models; the served page can only open 
   assert.match(main, /ipcMain\.handle\("models", \(e, action, arg\) => \(fromShellPage\(e\) \? modelsAction/);
   const page = fs.readFileSync(new URL("../../static/app.js", import.meta.url), "utf8");
   assert.doesNotMatch(page, /sutdio\??\.(models|wizard)\(/);
+});
+
+test("with two ComfyUI copies the manager uses the one Start ComfyUI runs", () => {
+  const make = (...files) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sutdio-copies-"));
+    for (const f of files) {
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+      fs.writeFileSync(path.join(dir, f), "");
+    }
+    return (platform) => { const d = L.sourceDir(dir, platform); return d && path.basename(d); };
+  };
+  const both = ["ComfyUI/main.py", "repo/main.py"];
+  for (const [platform, py] of [["linux", "venv/bin/python"], ["darwin", "venv/bin/python"], ["win32", "venv/Scripts/python.exe"]]) {
+    assert.equal(make(...both, py, `repo/${py}`)(platform), "ComfyUI", platform);
+    assert.equal(make(...both, `repo/${py}`)(platform), "repo", platform); // the other copy has no Python, so it never starts
+    assert.equal(make("repo/main.py", py)(platform), "repo", platform);
+  }
+  const portable = make(...both, "python_embeded/python.exe", "repo/venv/Scripts/python.exe");
+  assert.equal(portable("win32"), "ComfyUI");
 });
