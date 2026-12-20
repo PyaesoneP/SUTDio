@@ -115,6 +115,7 @@ test("choosing a FLUX.2 profile for a renamed checkpoint applies distilled defau
 
   values.profile = "flux2-distilled";
   api.onFormChange(changeEvent("profile"));
+  assert.equal(S.mpChosen, false); // entry default is not a user choice
   assert.equal(values.steps, 4);
   assert.equal(values.sampler, "euler");
   assert.equal(values.mp, 1);          // recommended 1024x1024, not the H3 3 MP size
@@ -172,11 +173,12 @@ function makeFillHarness(values) {
     "H3StudioGenerate:aspect_ratio": ["1:1 square"],
   };
   const sandbox = {
-    S: { mode: "t2i", loras: [], lastProfile: "h3" },
+    S: { mode: "t2i", loras: [], lastProfile: "h3", mpChosen: !!values.mpChosen },
     DEFAULTS: { img: { steps: 50, sampler: "er_sde", scheduler: "simple", prefix: "test" },
                 video: { steps: 20, sampler: "res_multistep", scheduler: "simple", prefix: "test" } },
     val: (id) => values[id],
     setVal: (id, value) => { values[id] = value; elements[id].value = value; },
+    IMG_CKPT: "minimax_h3_image_pruned_int8_convrot.safetensors",
     esc: (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])),
     group: (mode) => mode === "video" ? "video" : "img",
     opts: (node, input) => lists[`${node}:${input}`] ?? [],
@@ -192,6 +194,26 @@ function makeFillHarness(values) {
   }`);
   return { api: factory(sandbox), values, elements };
 }
+
+test("a FLUX.2 size the user chose is not reset to 1 MP on first load", () => {
+  const base = { model: FLUX, profile: "auto", te: "qwen_3_4b.safetensors", vae: "flux2-vae.safetensors",
+                 steps: 4, sampler: "euler", scheduler: "simple", mp: 3, aspect: "1:1" };
+  const chosen = makeFillHarness({ ...base, mpChosen: true });
+  chosen.api.fillModeOptions({ applyDefaults: true });
+  assert.equal(chosen.values.mp, 3);
+
+  const stale = makeFillHarness({ ...base, mpChosen: false });
+  stale.api.fillModeOptions({ applyDefaults: true });
+  assert.equal(stale.values.mp, 1);
+});
+
+test("applySnap restores mpChosen and prevH3Mp from a saved form", () => {
+  const { api, S } = makeHarness();
+  S.mode = "t2i";
+  api.applySnap({ v: { model: FLUX, steps: 4 }, loras: [], mpChosen: true, prevH3Mp: 2 });
+  assert.equal(S.mpChosen, true);
+  assert.equal(S.prevH3Mp, 2);
+});
 
 test("explicit FLUX.2 profile clears stale H3 encoder and VAE and excludes GGUF", () => {
   const values = { model: RENAMED, profile: "flux2-distilled", te: "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",

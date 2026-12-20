@@ -68,6 +68,7 @@ function samplingProfileForProfiles(previousProfile, nextProfile, previousSteps,
 const S = {
   mode: 't2i', info: {}, online: false, runs: [], byId: {}, ws: null, active: null,
   loras: [], bld: null, promptSource: 'raw', lastModel: null, lastProfile: null,
+  mpChosen: false, prevH3Mp: null,
   lists: { i2i: [], multi: [], first: [], last: [], refImg: [], refVid: [], refAud: [] },
   guides: [],
   sel: new Set(), gFilter: 'all', gQ: '', gShown: [],
@@ -181,9 +182,9 @@ function fillModeOptions({ applyDefaults = false } = {}) {
     fill('vae', vaeList, vaePreferred);
     fill('avae', vaes.filter(n => /minimax_h3_audio_vae/i.test(n)));
     if (applyDefaults && flux2 && +val('steps') === DEFAULTS.img.steps && val('sampler') === DEFAULTS.img.sampler) setFlux2Defaults();
-    // A restored H3 size (the 3 MP default) is stale under FLUX.2. An explicit
-    // size the user picked in FLUX.2 is left alone.
-    if (applyDefaults && flux2 && +val('mp') === 3) setVal('mp', 1);
+    // A restored H3 size (the 3 MP default) is stale under FLUX.2, unless the
+    // user chose the size while in this profile (S.mpChosen, persisted in snap()).
+    if (applyDefaults && flux2 && !S.mpChosen && +val('mp') === 3) setVal('mp', 1);
     if (applyDefaults && off && +val('steps') === 50 && val('sampler') === 'er_sde') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
     const aspects = flux2 ? ['1:1', '16:9', '9:16', '4:3', '3:2', '2:3']
       : m === 't2i' ? opts('H3StudioGenerate', 'aspect_ratio') : opts('H3StudioEdit', 'aspect_ratio');
@@ -205,7 +206,9 @@ function snap() {
     if (el.type === 'radio') { if (el.checked) v['radio:' + el.name] = el.value; }
     else v[el.id] = el.type === 'checkbox' ? el.checked : el.value;
   });
-  return { v, loras: S.loras.map(l => ({ ...l })) };
+  // mpChosen and prevH3Mp travel with the form so a FLUX.2 size the user picked
+  // survives a reload, and leaving FLUX.2 restores the H3 size from a prior session.
+  return { v, loras: S.loras.map(l => ({ ...l })), mpChosen: S.mpChosen, prevH3Mp: S.prevH3Mp ?? null };
 }
 function applySnap(s) {
   if (!s) return;
@@ -227,6 +230,8 @@ function applySnap(s) {
       setVal(k, x); }
   }
   if (s.loras) S.loras = s.loras.map(l => ({ ...l }));
+  if (s.mpChosen !== undefined) S.mpChosen = !!s.mpChosen;
+  if ('prevH3Mp' in s) S.prevH3Mp = s.prevH3Mp ?? null;
   placeAllSegs();   // code-driven radio/segment changes produce no events
 }
 const persistForm = () => save('form.' + S.mode, snap());
@@ -252,14 +257,14 @@ function setMode(m, { keepForm = false, preserveModel = false } = {}) {
     setVal('sampler', d.sampler); setVal('scheduler', d.scheduler);
     applySnap(load('form.' + m, null));
     if (m !== 'video' && +val('steps') === d.steps && val('sampler') === d.sampler) {
-      if (flux2Klein4B()) { S.prevH3Mp = +val('mp'); setFlux2Defaults(); }
+      if (flux2Klein4B()) { S.prevH3Mp = +val('mp'); S.mpChosen = false; setFlux2Defaults(); }
       else if (officialImage()) { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
     } else if (m !== 'video' && flux2Klein4B() && isFlux2DefaultSampling(+val('steps'), val('sampler'))
-               && +val('mp') === 3) {
+               && !S.mpChosen && +val('mp') === 3) {
       // A saved FLUX.2 session still carrying the H3 3 MP default: FLUX.2 starts at 1 MP.
       setVal('mp', 1);
-    } else if (m !== 'video' && isFlux2Profile(prevProfile) && !flux2Klein4B() && S.prevH3Mp) {
-      setVal('mp', S.prevH3Mp);
+    } else if (m !== 'video' && isFlux2Profile(prevProfile) && !flux2Klein4B()) {
+      setVal('mp', S.prevH3Mp ?? 3);
     }
   }
   fillModeOptions();
@@ -916,7 +921,8 @@ function renderPresets() {
   $('#presetBtns').innerHTML = '';
   P.filter(Boolean).forEach(([label, fn]) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-    b.onclick = () => { fn(); renderLoras(); persistForm(); refresh(); };
+    b.onclick = () => { const before = val('mp'); fn(); if (val('mp') !== before) S.mpChosen = true;
+      renderLoras(); persistForm(); refresh(); };
     $('#presetBtns').append(b);
   });
 }
@@ -1859,6 +1865,7 @@ function init() {
       updateBldOut(); return;
     }
     if (e.target.id === 'vWidth' || e.target.id === 'vHeight') setVal('vAspect', 'custom');
+    if (e.target.id === 'mp') S.mpChosen = true;
     if (e.target.matches('[data-persist]')) persistForm();
     if (e.target.name === 'vmode' || e.target.id === 'refVidAudio') changed(); else refresh();
   };
@@ -1891,15 +1898,17 @@ function init() {
     if (sampling === 'flux2') {
       setFlux2Defaults();
       // Entering FLUX.2 starts from its recommended 1024x1024, not the H3 size.
-      // Remember the H3 size so leaving FLUX.2 restores it.
-      if (enteringFlux2) { S.prevH3Mp = +val('mp'); setVal('mp', 1); setVal('aspect', '1:1'); }
+      // Remember the H3 size so leaving FLUX.2 restores it. The entry size is a
+      // profile default, not a user choice, so a later 3 MP is only stale if
+      // the user never picked a size in this profile.
+      if (enteringFlux2) { S.prevH3Mp = +val('mp'); S.mpChosen = false; setVal('mp', 1); setVal('aspect', '1:1'); }
     }
     else if (sampling === 'h3-official') { setVal('steps', 6); setVal('sampler', 'euler'); setVal('scheduler', 'simple'); }
     else if (sampling === 'h3-custom') {
       setVal('steps', DEFAULTS.img.steps); setVal('sampler', DEFAULTS.img.sampler); setVal('scheduler', 'simple');
     }
-    if (isProfileFamilyChange(previousProfile, nextProfile) && !isFlux2Profile(nextProfile) && S.prevH3Mp)
-      setVal('mp', S.prevH3Mp);
+    if (isProfileFamilyChange(previousProfile, nextProfile) && !isFlux2Profile(nextProfile))
+      setVal('mp', S.prevH3Mp ?? 3);
     if (isProfileFamilyChange(previousProfile, nextProfile) || enteringFlux2) {
       S.loras = [];
       renderLoras();
@@ -1911,7 +1920,7 @@ function init() {
   };
   $$('[data-form]').forEach(r => { r.addEventListener('input', onFormInput); r.addEventListener('change', onFormChange); });
   $('#tagChips').onclick = e => { const t = e.target.dataset.tag; if (t) insertAtCursor(t); };
-  $$('.presets [data-mp]').forEach(b => b.onclick = () => { setVal('mp', b.dataset.mp); persistForm(); refresh(); });
+  $$('.presets [data-mp]').forEach(b => b.onclick = () => { setVal('mp', b.dataset.mp); S.mpChosen = true; persistForm(); refresh(); });
   $('#dice').onclick = () => { setVal('seed', randSeed()); persistForm(); };
   $('#addLora').onclick = () => { S.loras.push({ name: flux2Klein4B() ? 'None' : turboLora() || 'None', strength: S.mode === 'video' ? 1 : 0.38 }); renderLoras(); persistForm(); };
   $('#addGuideImg').onclick = () => { S.guides.push({ kind: 'image', asset: null, frame: 0 }); changed(); };
