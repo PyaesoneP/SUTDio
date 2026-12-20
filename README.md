@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/PyaesoneP/SUTDio/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/status-v0.4.0--beta.1%20pre--release-orange" alt="Status: v0.4.0-beta.1 pre-release" /></a>
+  <a href="https://github.com/PyaesoneP/SUTDio/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/status-v0.4.0--beta.2%20pre--release-orange" alt="Status: v0.4.0-beta.2 pre-release" /></a>
   <img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+" />
   <img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-lightgrey" alt="Platform: Linux / macOS / Windows" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-lightgrey" alt="License: Apache 2.0" /></a>
@@ -136,4 +136,4 @@ Video with references: pictures, videos and audio go into the composer, and dura
 
 ## Status & notes
 
-Pre-release. The current version is v0.4.0-beta.1; see [`CHANGELOG.md`](CHANGELOG.md). Video has had much less testing than the image modes. `runs.jsonl` is git-ignored on purpose: it contains prompts, inputs and outputs. SUTDio is open-source under the [Apache License 2.0](LICENSE), except the vendored official guides (`docs/prompt-guide-t2i.md` and `docs/prompt-guide-edit.md`), which remain MIT © MiniMax.
+Pre-release. The current version is v0.4.0-beta.2; see [`CHANGELOG.md`](CHANGELOG.md). Video has had much less testing than the image modes. `runs.jsonl` is git-ignored on purpose: it contains prompts, inputs and outputs. SUTDio is open-source under the [Apache License 2.0](LICENSE), except the vendored official guides (`docs/prompt-guide-t2i.md` and `docs/prompt-guide-edit.md`), which remain MIT © MiniMax.
