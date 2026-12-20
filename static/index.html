@@ -98,7 +98,7 @@
   <div class="sb-sec hidden" data-models>
     <h6>Manage</h6>
     <div class="sb-list">
-      <button type="button" id="sbModels" data-open-models title="Download or delete models"><svg class="i"><use href="#i-blocks"/></svg><span>Models</span></button>
+      <button type="button" id="sbModels" data-open-models title="Download or delete models"><svg class="i"><use href="#i-blocks"/></svg><span>Models</span><span class="fcount" id="fc-models"></span></button>
     </div>
   </div>
 </aside>
@@ -121,6 +121,12 @@
     </div>
     <div id="gallery" class="gallery"></div>
   </div>
+
+  <section class="stage-scroll hidden" id="modelsView" aria-labelledby="modelsTitle">
+    <div class="stage-head"><h2 id="modelsTitle" tabindex="-1">Models</h2></div>
+    <div id="modelsHead"></div>
+    <div id="modelsList"></div>
+  </section>
 
   <div class="composer" id="composer" data-form>
     <div class="runbar idle">

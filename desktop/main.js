@@ -23,7 +23,6 @@ const PROBE_TIMEOUT_MS = 700;
 const STDERR_TAIL = 4000; // chars of server stderr kept for the error page
 
 let win = null;
-let modelsWin = null; // the model manager, open only while the student uses it
 let tray = null;
 let server = null; // the child we spawned, null while attached to one that was already running
 let serverStopped = null; // { code, signal } once the child is gone
@@ -33,7 +32,7 @@ let booting = false; // one boot at a time, so a Retry click cannot double-start
 let port = DEFAULT_PORT;
 let stderrTail = "";
 let wizard = null; // the setup wizard driver; its state lives in userData/wizard.json
-let library = null; // the model manager behind models.html
+let library = null; // the model manager behind the app's Models page
 
 // server.py and its folders: copied to resources/ by electron-builder when packaged
 // (they must stay outside the asar so Python can read them), repo root in a checkout.
@@ -218,7 +217,7 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       // The preload exposes Retry and the setup wizard to the shell's own file:// pages.
-      // It loads on the served UI too, and main.js ignores calls from there.
+      // It loads on the served UI too, where only the model manager answers.
       sandbox: true, contextIsolation: true, nodeIntegration: false,
     },
   });
@@ -285,23 +284,13 @@ function openUI() {
   checkForUpdate(); // off by default, async, and cannot delay the line above
 }
 
-// The model manager has its own window, so the app keeps its place and its running queue.
-// Closing it does not stop a download.
+// The served app, as opposed to the shell's own wait, error and setup pages.
+const showsApp = () => Boolean(win && win.webContents.getURL().startsWith(origin() + "/"));
+
+// Models is a page of the app. Until the app is up, the window shows what it is waiting for.
 function showModels() {
-  if (modelsWin) {
-    modelsWin.show();
-    modelsWin.focus();
-    return;
-  }
-  modelsWin = new BrowserWindow({
-    width: 820, height: 860, minWidth: 560, minHeight: 480, title: "Models",
-    icon: path.join(BUILD, ON_WINDOWS ? "icon.ico" : "icon.png"), autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, "preload.js"), sandbox: true, contextIsolation: true, nodeIntegration: false },
-  });
-  modelsWin.on("closed", () => { modelsWin = null; });
-  modelsWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  modelsWin.webContents.on("will-navigate", (e) => e.preventDefault());
-  modelsWin.loadFile(path.join(__dirname, "models.html"));
+  showWin();
+  if (showsApp()) win.webContents.send("show-models");
 }
 
 // The folder server.py looks for ComfyUI in: what setup chose, else server.py's default.
@@ -311,11 +300,9 @@ function comfyDir() {
 }
 
 function modelsEvent(event, payload) {
-  if (event === "changed") {
-    if (win && win.webContents.getURL().startsWith(origin() + "/")) win.webContents.send("models-changed");
-  } else if (modelsWin) {
-    modelsWin.webContents.send("models-event", event, payload);
-  }
+  if (!showsApp()) return;
+  if (event === "changed") win.webContents.send("models-changed");
+  else win.webContents.send("models-event", event, payload);
 }
 
 // Downloads and deletes run in the background and report through models-event. The delete
@@ -328,14 +315,14 @@ async function modelsAction(action, arg) {
     case "cancel": library.cancel(); break;
     case "delete": {
       if (!set || !set.deletes.length || wizard.busy()) break;
-      const r = await dialog.showMessageBox(modelsWin, { type: "warning", buttons: ["Cancel", "Delete"],
+      const r = await dialog.showMessageBox(win, { type: "warning", buttons: ["Cancel", "Delete"],
         defaultId: 0, cancelId: 0, noLink: true, ...deleteQuestion(set, library.view().dir) });
       if (r.response === 1) library.remove(set.id);
       break;
     }
     case "license": if (set && set.licenseUrl.startsWith("https://huggingface.co/")) openExternal(set.licenseUrl); break;
     case "folder": { const { dir } = library.view(); if (dir) shell.openPath(dir); break; }
-    case "setup": if (modelsWin) modelsWin.close(); showWizard(); return null;
+    case "setup": showWizard(); return null;
     default: return null;
   }
   return library.view();
@@ -365,6 +352,14 @@ function createTray() {
 // local pages may drive setup, even though the preload loads on both.
 function fromShellPage(e) {
   return Boolean(e.senderFrame && e.senderFrame.url.startsWith("file:"));
+}
+
+// Only the app's own page may manage models. ComfyUI and its custom nodes are proxied under
+// the same origin, so the path counts too, and so does being the window's top frame.
+function fromApp(e) {
+  if (!win || e.sender !== win.webContents || !e.senderFrame || e.senderFrame.parent) return false;
+  const u = new URL(e.senderFrame.url);
+  return u.origin === origin() && u.pathname === "/";
 }
 
 async function pickFolder(title) {
@@ -483,8 +478,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   ipcMain.on("open-setup", (e) => { if (fromShellPage(e)) showWizard(); });
   ipcMain.handle("wizard", (e, action, arg) => (fromShellPage(e) ? wizardAction(action, arg) : null));
-  ipcMain.on("open-models", () => { if (library) showModels(); });
-  ipcMain.handle("models", (e, action, arg) => (fromShellPage(e) ? modelsAction(action, arg) : null));
+  ipcMain.handle("models", (e, action, arg) => (library && fromApp(e) ? modelsAction(action, arg) : null));
   app.whenReady().then(async () => {
     createTray();
     createWindow();
