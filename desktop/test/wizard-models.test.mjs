@@ -59,21 +59,22 @@ test("recommendation says when the drive is too small", () => {
   assert.equal(r.primary.fits, false);
 });
 
-test("FLUX.2 candidate pins the reviewed artifact set without recommending it yet", () => {
+test("validated FLUX.2 is offered only as a 16 GB alternative, never as the primary", () => {
   const id = "flux2-klein-4b-fp8";
-  assert.equal(M.MANIFEST.models[id].status, "candidate");
+  assert.equal(M.MANIFEST.models[id].status, "validated");
   assert.equal(M.MANIFEST.models[id].graph, "flux2-klein-4b");
   assert.equal(M.setBytes(id), 12451817860);
   for (const tier of TIERS) {
     const r = M.recommend(tier.key);
-    const ids = [r.primary, ...r.alternatives].filter(Boolean).map((card) => card.id);
-    assert.ok(!ids.includes(id), `${tier.key} recommends an unvalidated candidate`);
+    assert.notEqual(r.primary && r.primary.id, id, `${tier.key} replaces its primary with FLUX.2`);
+    assert.equal(r.alternatives.some((card) => card.id === id), tier.key === "vram16", tier.key);
   }
 });
 
 test("candidate status blocks recommendations until validation is recorded", () => {
   const id = "flux2-klein-4b-fp8";
   const manifest = JSON.parse(JSON.stringify(M.MANIFEST));
+  manifest.models[id].status = "candidate";
   let r = M.recommend("vram16", { manifest });
   assert.ok(![r.primary, ...r.alternatives].filter(Boolean).some((card) => card.id === id));
   manifest.tiers.vram16.primary = id;

@@ -15,10 +15,10 @@ not flip a status.
 - Tier by `desktop/wizard/detect.js`: `vram8-ram32` (12 GiB VRAM, 32 GB RAM class),
   not `vram16`. A clean pass here would therefore be evidence for the 8 to 15 GB
   class as well as for 16 GB, but no tier text is changed until such a run exists.
-- GPU occupancy during the session: the agent server (`basalt`, PID 440054) held
+- GPU occupancy during the first session: the agent server (`basalt`, PID 440054) held
   9,888 MiB of the card, leaving about 2,055 MiB free. It was not stopped.
 
-## FLUX.2 Klein 4B FP8 distilled (candidate)
+## FLUX.2 Klein 4B FP8 distilled (validated)
 
 Downloaded first, through the wizard's pinned `downloadSet`, into
 `~/comfyui/repo/models/`. All three SHA256 values match `desktop/wizard/models.json`.
@@ -30,14 +30,43 @@ Total download: 12,451,817,860 bytes. No weights are committed to this repo.
 | `qwen_3_4b.safetensors` | `text_encoders` | `6c671498573a` |
 | `flux2-vae.safetensors` | `vae` | `868fe7b343cc` |
 
-### GPU attempt: inconclusive, out of memory under `--lowvram`
+### GPU run: pass
+
+Second session on 2026-12-20, with the card otherwise idle. ComfyUI 0.46.0 at its default
+memory settings (no `--lowvram`). All three SHA256 values were checked again. VRAM was
+sampled about every 200 ms and is the total for the card.
+
+| Run | Wall time | Peak VRAM | Lowest `MemAvailable` |
+| --- | --- | --- | --- |
+| Wizard smoke test, 512x512, first load | 9.0 s | 11,520 MiB | 25,521 MiB |
+| App graph, 1024x1024, after `POST /free` | 3.0 s | 11,712 MiB | 25,451 MiB |
+| App graph, 1024x1024, loaded, new prompt (2 runs) | 2.4 s | 11,648 MiB | 25,423 MiB |
+| App graph, 1024x1024, loaded, same prompt | 2.0 s | 11,392 MiB | 25,419 MiB |
+| H3 regression: `h3-int8-nvfp4` smoke test, 512x512 | 26.5 s | 11,518 MiB | 8,854 MiB |
+| FLUX.2 smoke test again, straight after H3 | 6.8 s | 11,452 MiB | 10,824 MiB |
+
+- Output quality: the product and portrait images were clean, including hands. Text is less
+  reliable: one of two posters doubled a letter and ran off the edge of the sheet.
+- The `vram8`, `vram6` and `low` tiers still return no model and their warning, checked
+  through `recommend()`.
+- The app graph came from the real `buildFlux2KleinImage` in `static/app.js`, queued directly
+  to ComfyUI. The browser UI was not clicked through.
+
+Limits of this evidence:
+
+- ComfyUI loads weights dynamically and fills most of the card, so these peaks are not
+  minimum requirements. They say nothing about an 8 GB card.
+- The card has 12 GB. The pass is taken to cover 16 GB, but no 16 GB card was tested.
+- The wizard pins ComfyUI v0.49.0. This run used 0.46.0.
+- The first load may have been helped by files already cached in RAM.
+
+### First GPU attempt: inconclusive, out of memory under `--lowvram`
 
 Wizard smoke test (512px, 4 steps, CFG 1) with ComfyUI `--lowvram` failed in 3 s
 at the text encoder: `torch.OutOfMemoryError`, 21.56 MiB free according to CUDA,
 device limit 11.50 GiB. The GPU was mostly occupied by the resident agent server,
 so this run says nothing about whether the set fits a free 12 GB or 16 GB card.
-Status stays `candidate`. The required offload setting for a retry is a free GPU,
-not a ComfyUI flag.
+What the passing run needed was a free GPU, not a ComfyUI flag.
 
 ### CPU fallback: graph and files verified, not a VRAM result
 
@@ -51,7 +80,7 @@ ComfyUI `--cpu` (no GPU evidence):
 Recommended FLUX.2 resolution is 1024x1024 (1 MP, 1:1). Entering the FLUX.2
 profile from H3 sets `mp` to 1. Distilled only: the base variant was not run.
 
-### Other checks in this session
+### Other checks in the first session
 
 - Free VRAM: `POST /free` with `unload_models` and `free_memory` returned HTTP 200.
 - Stop ComfyUI: the CPU server was stopped and port 8188 confirmed down.
@@ -60,15 +89,7 @@ profile from H3 sets `mp` to 1. Distilled only: the base variant was not run.
   to a Windows mount that is not present on this machine, the GPU was occupied,
   and the H3 set does not fit the host RAM on CPU.
 
-## Next clean run (required before `validated`)
+## Still to run
 
-1. Free the GPU (stop the agent server, or run in a separate session), ComfyUI
-   without `--lowvram`, same pinned files.
-2. Wizard smoke test, then the app graph at 1024x1024. Sample peak VRAM and host
-   RAM at 1 s intervals.
-3. H3 regression generation, plus no-fit message checks on `vram8`, `vram6` and
-   `low` via the manual tier override.
-4. Only then flip `flux2-klein-4b-fp8.status` to `validated`, update the hardware
-   table in `docs/wizard-spec.md` and `CHANGELOG.md` with the measured numbers,
-   and open a focused PR. If peak VRAM stays under 12 GiB, also consider the
-   `vram8-ram32` alternative in a separate decision.
+1. The same set on a 16 GB card, with the ComfyUI version the wizard installs.
+2. An 8 GB card, before FLUX.2 is offered on `vram8` or `vram8-ram32`.

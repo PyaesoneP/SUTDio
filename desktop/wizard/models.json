@@ -92,7 +92,7 @@
       "label": "FLUX.2 Klein 4B (FP8 distilled)",
       "family": "flux2-klein",
       "graph": "flux2-klein-4b",
-      "status": "candidate",
+      "status": "validated",
       "license": "Apache 2.0",
       "licenseUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/blob/main/LICENSE.md",
       "files": [
@@ -105,7 +105,7 @@
         "te": "qwen_3_4b.safetensors",
         "vae": "flux2-vae.safetensors"
       },
-      "note": "Candidate for 16 GB class hardware with official checkpoint filenames. The target-hardware smoke test is pending, so this set is not recommended yet."
+      "note": "Smaller download, text to image only. Image editing and video still need a MiniMax H3 set."
     }
   },
   "tiers": {

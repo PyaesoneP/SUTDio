@@ -41,7 +41,7 @@ The whole UI in one file. Key pieces:
 - **Graph builders**: `buildImage()` and `buildVideo()` return a flat `{node: {class_type, inputs}}` API graph. Image paths include:
   - **Official standalone checkpoint** (model filename matches `/h3_image/i`): `UNETLoader` → `LoraLoaderModelOnly` chain → `CLIPLoader` (type `minimax`) → `VAELoader` → `MiniMaxH3ImageConditioning` (width/height + `images.image_N`) → `ConditioningZeroOut` → `KSampler` (CFG 1, any sampler, usually 6 steps) → `VAEDecodeTiled` (1024 tile / 64 temporal / 64 overlap) → `SaveImage`.
   - **H3 Studio custom nodes**: `H3StudioModels` (+ one `H3StudioLoRA` per LoRA, strengths 0/None skipped) → `H3StudioGenerate` (text → image) or `H3StudioEdit` (image → image; multi-reference passes `references.reference_image_N`) → `H3StudioRender` → `SaveImage` + `PreviewAny`.
-  - **FLUX.2 Klein 4B candidate**: a filename-matched text-to-image path using
+  - **FLUX.2 Klein 4B**: a filename-matched text-to-image path using
     `UNETLoader`/`LoraLoaderModelOnly` → `CLIPLoader` (type `flux2`) →
     `CLIPTextEncode` (plus `ConditioningZeroOut` for distilled or an empty negative
     encoder for base) → `CFGGuider` → `SamplerCustomAdvanced` with `Flux2Scheduler`
@@ -49,8 +49,8 @@ The whole UI in one file. Key pieces:
     `VAEDecode` → `SaveImage`. Distilled defaults are four steps and CFG 1; base
     defaults are twenty steps and CFG 5. Editing remains H3-only for this profile.
     The recommended FLUX.2 size is 1024x1024 (1 MP, 1:1): entering the profile from
-    H3 sets `mp` to 1. The wizard manifest marks the set `candidate` and leaves it
-    out of tier recommendations until target-hardware validation.
+    H3 sets `mp` to 1. The wizard manifest marks the set `validated` and
+    offers it as a 16 GB alternative; H3 stays the primary pick.
   - **Model profile selector**: the Models section has an explicit profile
     (Auto, MiniMax H3, FLUX.2 Klein 4B distilled, FLUX.2 Klein 4B base). Auto
     keeps the filename-based detection above; an explicit profile lifts the
@@ -112,7 +112,7 @@ is one module per phase, all free of Electron so the tests run under plain Node:
 | `download.js` | The only downloader. HTTPS to allowlisted hosts, with host checks on every redirect and approved-repository checks for weight downloads; resumes `<file>.part` with a Range request; lands the file only after its pinned SHA256 matches. |
 | `runtime.js` + `pins.json` | Pinned uv binary, `uv python install 3.12 --no-bin`, a venv with aiohttp, then PyTorch: the CUDA 13.0 build when the NVIDIA driver is 580 or newer, the CPU build otherwise. uv is told to use only its own Pythons, its own cache and PyPI, and to ignore user config. |
 | `comfyui.js` | ComfyUI and ComfyUI-GGUF from pinned commit archives (a repin keeps `models/`, `output/`, `input/`, `user/`), their requirements with PyTorch held by a constraints file, then a detached headless start that must answer `/system_stats`. |
-| `models.js` + `models.json` | H3 weight sets from `Comfy-Org/MiniMax-H3-Image` at a fixed revision, plus a pinned FLUX.2 Klein 4B candidate. Each file has size and SHA256. The tier picks a primary set and up to two alternatives; when the student already has part of a set, the one with the least left to download comes first. "I already have the model files" hashes a folder and lists the folders of the matches in `ComfyUI/extra_model_paths.yaml`, so ComfyUI reads them in place (no copy, no write access needed). |
+| `models.js` + `models.json` | H3 weight sets from `Comfy-Org/MiniMax-H3-Image` at a fixed revision, plus a pinned FLUX.2 Klein 4B set. Each file has size and SHA256. The tier picks a primary set and up to two alternatives; when the student already has part of a set, the one with the least left to download comes first. "I already have the model files" hashes a folder and lists the folders of the matches in `ComfyUI/extra_model_paths.yaml`, so ComfyUI reads them in place (no copy, no write access needed). |
 | `smoke.js` | One 512px, 4-step image through the model profile's graph in `app.js` (tests check the node contracts), queued straight to ComfyUI. H3 and FLUX.2 profiles are covered without running weights in unit tests. |
 | `index.js` | The driver the page talks to: runs steps in order, stops at a failure, resumes from the state file, and builds Copy details. |
 
