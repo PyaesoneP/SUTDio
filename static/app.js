@@ -2016,6 +2016,9 @@ function updateBulk() {
 document.addEventListener('error', e => {
   if (e.target instanceof HTMLImageElement && e.target.closest('.card .thumb')) e.target.classList.add('broken');
 }, true);
+// True once ComfyUI has answered and lists no image model, in the desktop app, which can download one.
+const needsModel = () => Boolean(window.sutdio?.openModels && S.info.UNETLoader)
+  && ![...opts('UNETLoader', 'unet_name'), ...opts('UnetLoaderGGUF', 'unet_name')].some(isSupportedImageModelName);
 function renderGallery() {
   const host = $('#gallery'); host.innerHTML = '';
   const total = { all: S.runs.length, images: 0, videos: 0, failed: 0 };
@@ -2032,7 +2035,10 @@ function renderGallery() {
   S.gShown = shown;
   if (!shown.length) {
     const box = document.createElement('div'); box.className = 'gempty';
-    if (!S.runs.length) box.innerHTML = `<div class="ge-mark">${icon('wand', 'i')}</div><h3>Start with a <em>sentence</em></h3>
+    if (!S.runs.length && needsModel()) box.innerHTML = `<div class="ge-mark">${icon('blocks', 'i')}</div><h3>First, get a <em>model</em></h3>
+      <p>SUTDio needs an image model before it can make anything. The list shows each one's size and whether it suits this computer.</p>
+      <button type="button" class="accentbtn" data-open-models>Download a model</button>`;
+    else if (!S.runs.length) box.innerHTML = `<div class="ge-mark">${icon('wand', 'i')}</div><h3>Start with a <em>sentence</em></h3>
       <p>Describe a picture in the field below, then press <kbd>${KEY_MOD}</kbd> <kbd>↵</kbd>.<br>Every result lands here with the settings that made it.</p>`;
     else box.innerHTML = `<div class="ge-mark">${icon('search', 'i')}</div><h3>No matches</h3>
       <p>Nothing matches filter “${esc(S.gFilter)}”${S.gQ ? ` or search “${esc(S.gQ)}”` : ''}.</p>
@@ -2211,7 +2217,7 @@ async function heartbeat() {
     $('#stopComfy').classList.remove('hidden');
     if (!was) {
       await loadInfo(); applySnap(load('form.' + S.mode, null));
-      syncLastModel(); renderLoras(); refresh(); pollPending();
+      syncLastModel(); renderLoras(); refresh(); renderGallery(); pollPending();
     }
   } catch {
     S.online = false;
@@ -2443,9 +2449,9 @@ function init() {
   $$('.presets [data-mp]').forEach(b => b.onclick = () => { setVal('mp', b.dataset.mp); S.mpChosen = true; persistForm(); refresh(); });
   // The desktop app alone can change the models folder; a plain browser has no such bridge.
   if (window.sutdio?.openModels) {
-    $('#manageModels').classList.remove('hidden');
-    $('#manageModels').onclick = () => window.sutdio.openModels();
-    window.sutdio.onModelsChanged(async () => { if (S.online) { await loadInfo(); refresh(); } });
+    $$('[data-models]').forEach(el => el.classList.remove('hidden'));
+    document.addEventListener('click', e => { if (e.target.closest('[data-open-models]')) window.sutdio.openModels(); });
+    window.sutdio.onModelsChanged(async () => { if (S.online) { await loadInfo(); refresh(); renderGallery(); } });
   }
   initMossPanels();
   $('#dice').onclick = () => { setVal('seed', randSeed()); persistForm(); };

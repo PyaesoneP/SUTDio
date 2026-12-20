@@ -53,12 +53,12 @@ Black Forest Labs' own advice is in its [prompt reference](https://docs.bfl.ai/g
 
 ## Downloading and deleting models
 
-In the desktop app, open **Models & LoRAs ▸ Download or delete models**, or **Models** in the tray menu. The window lists the models SUTDio knows, with their size and what is already on this computer.
+In the desktop app, open **Models** in the sidebar. It is also under **Models & LoRAs** in the inspector and in the tray menu, and the start screen offers **Download a model** when you have none. The window lists the models SUTDio knows, with their size and what is already on this computer.
 
 - **Download** fetches only the files you are missing, from the official sources, and checks each one. You can pause, close the window or quit; the next download carries on where it stopped. New models appear in the app's menus without a restart.
 - **Delete** shows which files go and how much space that frees, then asks. Files that another installed model uses are kept. It waits for the queue to be empty. If a file is in use, stop ComfyUI from the connection menu and try again.
 
-SUTDio only deletes files it can download again. Your own copies, links to other folders, and different files with the same name are left alone, and other model files in the folder are not listed. Use **Open folder** for those. In a plain browser the button is not there, because only the desktop app can change files on your computer.
+SUTDio only deletes files it can download again. Your own copies, links to other folders, and different files with the same name are left alone, and other model files in the folder are not listed. Use **Open folder** for those. In a plain browser **Models** is not there, because only the desktop app can change files on your computer.
 
 ## MOSS-Image
 
