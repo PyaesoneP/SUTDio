@@ -23,6 +23,7 @@ function makeHarness(mode) {
     "form.t2i": { v: { ...values }, loras: [] },
   };
   const S = { mode, lastModel: H3, loras: [{ name: TURBO, strength: 0.38 }], sel: new Set() };
+  const toasts = [];
   const elements = {
     model: { tagName: "SELECT", options: [H3, FLUX].map((value) => ({ value })) },
     steps: { tagName: "INPUT" },
@@ -44,7 +45,7 @@ function makeHarness(mode) {
     trimH3LorasForFlux2: () => false,
     updateBulk: () => {},
     placeAllSegs: () => {},
-    toast: () => {},
+    toast: (...args) => { toasts.push(args); },
     document: { body: { classList: { remove: () => {} } }, getElementById: (id) => elements[id] },
     $$: () => [],
     $: () => null,
@@ -62,7 +63,7 @@ function makeHarness(mode) {
     return { setMode, applySnap, onFormInput, onFormChange };
   }`);
   const api = factory(sandbox);
-  return { api, S, values, forms };
+  return { api, S, values, forms, toasts };
 }
 
 function modelEvent() {
@@ -71,7 +72,7 @@ function modelEvent() {
 
 for (const mode of ["i2i", "multi"]) {
   test(`${mode} transition bounces before saving and applies FLUX.2 defaults`, () => {
-    const { api, S, values, forms } = makeHarness(mode);
+    const { api, S, values, forms, toasts } = makeHarness(mode);
     const event = modelEvent();
     values.model = FLUX;
     api.onFormInput(event);
@@ -80,6 +81,7 @@ for (const mode of ["i2i", "multi"]) {
 
     api.onFormChange(event);
     assert.equal(S.mode, "t2i");
+    assert.ok(toasts.some((args) => args[1] === "Text to Image only"));
     assert.equal(values.steps, 4);
     assert.equal(values.sampler, "euler");
     assert.equal(forms["form.t2i"].v.model, FLUX);
