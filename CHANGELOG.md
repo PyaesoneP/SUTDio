@@ -25,6 +25,8 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 
 ### Fixed
 
+- **Aspect ratio with MiniMax H3** is no longer empty when ComfyUI does not have the H3 Studio nodes, which the setup wizard does not install. Every picture came out square, and edits ignored the shape of the source picture.
+- **Video** no longer picks an image-only checkpoint when both kinds of MiniMax H3 model are installed.
 - **Pictures dragged from the results** into a picture slot are now measured, so `source image` follows their shape instead of falling back to a square.
 - **Start ComfyUI** no longer opens a console window on Windows. Through a venv's `python.exe`, ComfyUI showed a terminal for as long as it ran.
 - **Updates show up**: the page, `/static` and `/docs` are served with `Cache-Control: no-cache`. Without it the desktop window kept its stored copy of the old `app.js` and `style.css` after an update and showed the previous UI.
