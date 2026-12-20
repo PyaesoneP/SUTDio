@@ -1,5 +1,5 @@
 // Hardware preflight for the setup wizard (docs/wizard-spec.md phase 0, issue #55).
-// Reads GPU name and VRAM, system RAM and free disk, and maps them to one of six tier
+// Reads GPU name and VRAM, system RAM and free disk, and maps them to one of seven tier
 // keys for the model recommendation. Detection never blocks the wizard: every probe has a
 // timeout, every failure falls through to the next method, and the student can always
 // pick a tier by hand. Nothing here leaves the machine.
@@ -26,7 +26,8 @@ const TIERS = [
   { key: "vram8-ram32", vram: 7.5, ram: 30, label: "8 to 15 GB VRAM, 32 GB RAM or more" },
   { key: "vram8", vram: 7.5, ram: 0, ramBelow: 30, label: "8 to 23 GB VRAM, under 32 GB RAM" },
   { key: "vram6", vram: 5.5, ram: 0, label: "6 GB VRAM" },
-  { key: "low", vram: 0, ram: 0, label: "4 GB VRAM or less, or no NVIDIA GPU" },
+  { key: "vram4", vram: 3.5, ram: 0, label: "4 GB VRAM" },
+  { key: "low", vram: 0, ram: 0, label: "Under 4 GB VRAM, or no NVIDIA GPU" },
 ];
 // RAM is compared at 30 GiB: a "32 GB" machine reports about 31.4 GiB to the OS.
 

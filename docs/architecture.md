@@ -115,7 +115,7 @@ is one module per phase, all free of Electron so the tests run under plain Node:
 | Module | Job |
 |---|---|
 | `state.js` | `wizard.json` in userData: per-step status, pins, chosen model, last error. Written to a temp file and renamed, so a crash keeps the last good copy. A step left `running` reruns on the next launch. |
-| `detect.js` | `nvidia-smi` (name, VRAM, driver), then CIM on Windows, `system_profiler` on macOS, `lspci` on Linux; RAM from `os.totalmem`, free disk from `statfs`. Maps to one of six tier keys. A CIM `AdapterRAM` at the 4 GB ceiling is shown as "at least 4 GB". |
+| `detect.js` | `nvidia-smi` (name, VRAM, driver), then CIM on Windows, `system_profiler` on macOS, `lspci` on Linux; RAM from `os.totalmem`, free disk from `statfs`. Maps to one of seven tier keys. A CIM `AdapterRAM` at the 4 GB ceiling is shown as "at least 4 GB". |
 | `download.js` | The only downloader. HTTPS to allowlisted hosts, with host checks on every redirect and approved-repository checks for weight downloads; resumes `<file>.part` with a Range request; lands the file only after its pinned SHA256 matches. |
 | `runtime.js` + `pins.json` | Pinned uv binary, `uv python install 3.12 --no-bin`, a venv with aiohttp, then PyTorch: the CUDA 13.0 build when the NVIDIA driver is 580 or newer, the CPU build otherwise. uv is told to use only its own Pythons, its own cache and PyPI, and to ignore user config. |
 | `comfyui.js` | ComfyUI and ComfyUI-GGUF from pinned commit archives (a repin keeps `models/`, `output/`, `input/`, `user/`), their requirements with PyTorch held by a constraints file, then a detached headless start that must answer `/system_stats`. |

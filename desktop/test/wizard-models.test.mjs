@@ -35,7 +35,10 @@ test("every set names known files and says what it needs", () => {
     for (const f of m.files) assert.ok(M.MANIFEST.files[f], f);
     assert.ok(m.licenseUrl.startsWith("https://"));
     assert.ok(m.needs.length);
-    for (const n of m.needs) assert.ok(n.vram > 0 && n.ram >= 0);
+    for (const n of m.needs) {
+      assert.ok(n.vram > 0 && n.ram >= 0);
+      if (n.caution) assert.ok(M.MANIFEST.cautions[n.caution], n.caution);
+    }
   }
   const keys = TIERS.map((t) => t.key);
   for (const k of [...Object.keys(M.MANIFEST.warnings), ...Object.keys(M.MANIFEST.noFit)]) assert.ok(keys.includes(k), k);
@@ -56,17 +59,24 @@ test("each machine is offered the sets whose needs it meets, H3 first", () => {
   for (const vram of [16, 12, 8]) {
     assert.deepEqual(offered(vram, 32).ids, ["h3-w4a8", "h3-int8-nvfp4", FLUX], `${vram} GB`);
     assert.deepEqual(offered(vram, 16).ids, [FLUX], `${vram} GB`);
-    assert.deepEqual(offered(vram, 8).ids, [], `${vram} GB`);
+    assert.deepEqual(offered(vram, 8).ids, [FLUX], `${vram} GB`);
+    assert.deepEqual(offered(vram, 4).ids, [], `${vram} GB`);
   }
-  assert.deepEqual(offered(6, 32).ids, []);
-  assert.deepEqual(offered(4, 32).ids, []);
+  for (const ram of [32, 16, 8]) assert.deepEqual(offered(6, ram).ids, [FLUX], `6 GB, ${ram} GB RAM`);
+  for (const ram of [32, 16]) assert.deepEqual(offered(4, ram).ids, [FLUX], `4 GB, ${ram} GB RAM`);
+  assert.deepEqual(offered(4, 8).ids, []);             // only simulated; Windows may not leave enough
+  assert.deepEqual(offered(2, 32).ids, []);
 });
 
 test("the warning matches what is offered", () => {
   assert.equal(offered(24, 32).warning, null);
   assert.match(offered(12, 32).warning, /32 GB of system RAM/);
   assert.match(offered(16, 16).warning, /FLUX\.2 Klein is offered instead/);
-  for (const [vram, ram] of [[8, 8], [6, 32], [4, 32]]) assert.match(offered(vram, ram).warning, /add a model later/);
+  assert.doesNotMatch(offered(16, 16).warning, /slow|experimental/);
+  assert.match(offered(6, 16).warning, /^FLUX\.2 Klein may be slow/);
+  for (const [vram, ram] of [[6, 8], [4, 16]]) assert.match(offered(vram, ram).warning, /^FLUX\.2 Klein is experimental.*SSD/);
+  assert.match(offered(8, 8).warning, /offered instead.*experimental.*SSD/);
+  for (const [vram, ram] of [[8, 4], [6, 4], [4, 8], [2, 32]]) assert.match(offered(vram, ram).warning, /add a model later/);
 });
 
 test("a tier picked by hand decides, whatever was detected", () => {

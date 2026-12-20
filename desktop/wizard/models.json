@@ -117,7 +117,10 @@
         "vae": "flux2-vae.safetensors"
       },
       "needs": [
-        { "vram": 7.5, "ram": 15 }
+        { "vram": 7.5, "ram": 15 },
+        { "vram": 5.5, "ram": 15, "caution": "slow" },
+        { "vram": 5.5, "ram": 7, "caution": "experimental" },
+        { "vram": 3.5, "ram": 15, "caution": "experimental" }
       ],
       "note": "Smaller download, for text to image and image editing. Video still needs a MiniMax H3 set."
     }
@@ -126,9 +129,14 @@
     "vram8-ram32": "On 8 to 15 GB of VRAM, MiniMax H3 needs 32 GB of system RAM and heavy offloading, so each image takes much longer than on a bigger card. FLUX.2 Klein is smaller and faster here.",
     "vram8": "MiniMax H3 needs 32 GB of system RAM on a GPU this size, so FLUX.2 Klein is offered instead. It makes and edits images."
   },
+  "cautions": {
+    "slow": "FLUX.2 Klein may be slow on this computer. It passed a simulation of this much memory, but has not been tried on a real card this size.",
+    "experimental": "FLUX.2 Klein is experimental on this computer. It needs an SSD, because the model is read from disk again for each new prompt. Close other programs before generating."
+  },
   "noFit": {
-    "vram8": "The smallest model set needs 16 GB of system RAM. SUTDio can still install, and you can add a model later.",
-    "vram6": "The smallest model set needs at least 8 GB of VRAM and 16 GB of RAM. SUTDio can still install, and you can add a model later.",
-    "low": "The smallest model set needs an NVIDIA GPU with at least 8 GB of VRAM. SUTDio can still install, and you can add a model later."
+    "vram8": "The smallest model set needs 8 GB of system RAM. SUTDio can still install, and you can add a model later.",
+    "vram6": "The smallest model set needs 8 GB of system RAM. SUTDio can still install, and you can add a model later.",
+    "vram4": "The smallest model set needs 16 GB of system RAM on a GPU this size. SUTDio can still install, and you can add a model later.",
+    "low": "The smallest model set needs an NVIDIA GPU with at least 4 GB of VRAM. SUTDio can still install, and you can add a model later."
   }
 }

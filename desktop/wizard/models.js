@@ -65,8 +65,9 @@ function capacity(tier, ramBytes) {
 
 // A set's `needs` lists the machines it runs on; meeting any one entry is enough. H3 has two:
 // a big card holds either of its large files, a smaller one must offload into system RAM.
+// Entries go from roomy to tight; the first one met gives the `caution` to show, if any.
 function runsOn(model, { vram, ram }) {
-  return model.needs.some((n) => vram >= n.vram && ram >= n.ram);
+  return model.needs.find((n) => vram >= n.vram && ram >= n.ram);
 }
 
 // What the wizard shows for a tier: the primary pick, up to two alternatives, a warning
@@ -91,11 +92,14 @@ function recommend(tier, { ramBytes = 0, freeBytes = null, manifest = MANIFEST, 
     const best = started.reduce((a, b) => (b.remaining < a.remaining ? b : a));
     ids = [best, ...ids.filter((c) => c !== best)];
   }
+  const caution = ids.length && runsOn(manifest.models[ids[0].id], machine).caution;
+  const warnings = ids.length ? [manifest.warnings[tier], manifest.cautions[caution]]
+    : [manifest.noFit[tier] || manifest.noFit.low];
   return {
     tier,
     primary: ids[0] || null,
     alternatives: ids.slice(1, 3),
-    warning: (ids.length ? manifest.warnings[tier] : manifest.noFit[tier] || manifest.noFit.low) || null,
+    warning: warnings.filter(Boolean).join(" ") || null,
   };
 }
 

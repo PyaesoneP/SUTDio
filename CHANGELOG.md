@@ -16,7 +16,7 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 - **FLUX.2 hardware evidence**: the pinned distilled set was downloaded and SHA256-verified on the 12 GB reference machine, and passes on its GPU: 9 s for the first 512px image and 2.0 to 2.4 s per 1024px image once loaded. A simulated 8 GB card with 16 GB of RAM passes too; a real one is not tested. See `docs/hardware-qa.md`.
 - **Start ComfyUI** also recognizes the wizard's layout (`venv/` next to `ComfyUI/main.py`).
 
-- **Model minimums in the setup wizard**: each model set now states the VRAM and RAM it needs, instead of one list per hardware tier. FLUX.2 Klein 4B is offered on 8 and 12 GB cards, and is the pick on machines with 16 GB of RAM, which were offered nothing before. The full H3 int8 set now needs 32 GB of RAM on 24 GB cards too.
+- **Model minimums in the setup wizard**: each model set now states the VRAM and RAM it needs, instead of one list per hardware tier. FLUX.2 Klein 4B is offered on 8 and 12 GB cards, and is the pick on many machines that were offered nothing before: those with 16 GB of RAM, 6 GB cards (may be slow), and 4 GB cards or 8 GB of RAM (experimental, needs an SSD). The full H3 int8 set now needs 32 GB of RAM on 24 GB cards too.
 
 ### Fixed
 

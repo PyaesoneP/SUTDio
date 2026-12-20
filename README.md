@@ -75,7 +75,7 @@ The same window without a browser: on Windows, `SUTDio.exe` starts the server, w
 
 The image modes follow the official MiniMax H3-Image checkpoint (`h3_image` in the model filename) with a dedicated core-node graph path (tiled VAE decode); other checkpoints use the H3 Studio custom nodes (`H3StudioModels` / `H3StudioGenerate` / `H3StudioEdit` / `H3StudioRender`). Option lists (models, LoRAs, samplers, schedulers, aspect ratios) are read live from ComfyUI `/object_info`.
 
-FLUX.2 Klein 4B (FP8 distilled) is supported for Text to Image, Image to Image and Multi-image (up to four pictures), and the setup wizard offers it on cards with 8 GB of VRAM or more and 16 GB of RAM. MiniMax H3 stays the default where it fits. The prompt builder writes prompts in the style of whichever model is selected. If you renamed the checkpoint, pick its model in the prompt box.
+FLUX.2 Klein 4B (FP8 distilled) is supported for Text to Image, Image to Image and Multi-image (up to four pictures), and the setup wizard offers it on cards from 4 GB of VRAM, marked as slow or experimental on the smallest ones. MiniMax H3 stays the default where it fits. The prompt builder writes prompts in the style of whichever model is selected. If you renamed the checkpoint, pick its model in the prompt box.
 
 ## Features
 

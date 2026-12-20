@@ -7,8 +7,8 @@ away. Windows is the primary target, macOS and Linux follow the same flow.
 Status: implemented in `desktop/wizard/` (issues #18 to #22 and #55); see the
 desktop section of `docs/architecture.md`. MiniMax H3 sets remain the primary
 recommendations. FLUX.2 Klein 4B is offered next to them, and on its own where RAM rules
-H3 out; the evidence is in `docs/hardware-qa.md`. Machines under 8 GB of VRAM or 16 GB of
-RAM still get an honest no-fit message. SDXL-Lightning
+H3 out; the evidence is in `docs/hardware-qa.md`. Machines too small for
+it still get an honest no-fit message. SDXL-Lightning
 and SD 1.5 remain specification placeholders because the app has no graph paths for
 those families yet.
 
@@ -40,7 +40,7 @@ drive. Methods:
 
 Known pitfall: `AdapterRAM` in WMI caps at 4 GB on some drivers, so the
 `nvidia-smi` path comes first. Detection can never block the wizard. A manual
-dropdown (the six hardware tiers below) is always available.
+dropdown (the seven hardware tiers below) is always available.
 
 ### Phase 1. Runtime install (one click)
 
@@ -76,9 +76,11 @@ alternatives, each with a download button. The result per machine:
 | 24 GB VRAM, under 32 GB RAM | MiniMax H3 (w4a8) | H3 int8 with the nvfp4 encoder, FLUX.2 Klein 4B | The full int8 encoder is larger than the card, so it needs the RAM |
 | 8 to 16 GB VRAM, 32 GB+ RAM | MiniMax H3 (w4a8, offloading on smaller cards) | H3 int8 with the nvfp4 encoder, FLUX.2 Klein 4B | H3 remains the default; FLUX.2 is smaller and faster |
 | 8 to 16 GB VRAM, 16 GB RAM | FLUX.2 Klein 4B | None | Passed with 5.5 GB of free VRAM and ComfyUI held to 12 GB of RAM |
-| 8 GB+ VRAM, under 16 GB RAM | None yet | None yet | Not tested |
-| 6 GB VRAM | None yet | SDXL-Lightning or SD 1.5 after exact artifact and graph validation | FLUX.2 passed a simulation with no room to spare; needs a real card |
-| 4 GB VRAM or no GPU | None yet | CPU ComfyUI with SD 1.5 after validation | No current recommendation |
+| 6 GB VRAM, 16 GB+ RAM | FLUX.2 Klein 4B, "may be slow" | None | Passed in simulation; needs a run on a real card |
+| 6 GB+ VRAM, 8 GB RAM | FLUX.2 Klein 4B, "experimental" | None | Passed in simulation; needs an SSD, since the model is read again for each new prompt |
+| 4 GB VRAM, 16 GB+ RAM | FLUX.2 Klein 4B, "experimental" | None | Same |
+| 4 GB VRAM, 8 GB RAM | None yet | None yet | Passed in simulation, but Windows may not leave enough RAM; needs a real machine |
+| Under 4 GB VRAM or no GPU | None yet | CPU ComfyUI with SD 1.5 after validation | No current recommendation |
 
 RAM is stated next to the recommendation, not hidden. The 8 GB H3 path needs
 32 GB of system RAM, and the wizard says so before starting a 27 GB download,

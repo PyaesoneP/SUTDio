@@ -66,7 +66,8 @@ test("tiers follow the spec table", () => {
   assert.equal(t(8, 32), "vram8-ram32");
   assert.equal(t(8, 16), "vram8");
   assert.equal(t(6, 16), "vram6");
-  assert.equal(t(4, 16), "low");
+  assert.equal(t(4, 16), "vram4");
+  assert.equal(t(2, 16), "low");
   assert.equal(t(24, 64, false), "low");  // no CUDA driver, no GPU tier
 });
 
