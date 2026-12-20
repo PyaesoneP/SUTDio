@@ -6,7 +6,7 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ## [v0.4.0-beta.2]: 2026-12-21
 
-The first published 0.4.0 build. It has everything listed under v0.4.0-beta.1, and one change from trying that build on Windows.
+The first published 0.4.0 build. It has everything listed under v0.4.0-beta.1, and one change from trying that build on Windows. The full setup wizard worked in that trial, on one computer.
 
 ### Changed
 
