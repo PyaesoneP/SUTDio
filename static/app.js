@@ -55,6 +55,16 @@ const isCompactProfile = p => profileFamily(p) !== 'h3';
 const isProfileFamilyChange = (previousProfile, nextProfile) =>
   Boolean(previousProfile) && profileFamily(previousProfile) !== profileFamily(nextProfile);
 const isH3ModelName = name => /h3|fl2va|minimax/i.test(name);
+// The image-only checkpoints cannot make video, so Video never lists them.
+const isH3VideoModelName = name => /h3/i.test(name) && !/h3_image/i.test(name);
+/* The H3 Studio nodes' own shapes. ComfyUI's built-in H3 nodes take a plain width and height and
+   list none, and the setup wizard installs only those. */
+const H3_ASPECTS = ['1:1 square', '4:5 portrait', '3:4 portrait', '2:3 portrait', '9:16 portrait',
+  '16:9 landscape', '3:2 landscape', '4:3 landscape', '21:9 ultrawide', 'custom pixels'];
+const h3Aspects = m => {
+  const listed = opts(m === 't2i' ? 'H3StudioGenerate' : 'H3StudioEdit', 'aspect_ratio');
+  return listed.length ? listed : m === 't2i' ? H3_ASPECTS : ['source image', ...H3_ASPECTS];
+};
 const isSupportedImageModelName = name => isH3ModelName(name) || isFlux2KleinName(name) || isMossName(name);
 const isFlux2VaeName = name => /(?:^|\/)flux2-vae[^/]*\.safetensors$/i.test(name);
 const isH3VaeName = name => /minimax_h3/i.test(name);
@@ -198,8 +208,8 @@ function fillModeOptions({ applyDefaults = false } = {}) {
   fill('sampler', samplers, DEFAULTS[group(m)].sampler);
   fill('scheduler', schedulers, 'simple');
   if (m === 'video') {
-    const unet = opts('UNETLoader', 'unet_name').filter(n => /h3/i.test(n) && /minimax/i.test(n));
-    const gguf = opts('UnetLoaderGGUF', 'unet_name').filter(n => /h3/i.test(n));
+    const unet = opts('UNETLoader', 'unet_name').filter(n => isH3VideoModelName(n) && /minimax/i.test(n));
+    const gguf = opts('UnetLoaderGGUF', 'unet_name').filter(isH3VideoModelName);
     fill('model', [...unet, ...gguf], 'minimax_h3_fl2va_pruned_int8_convrot.safetensors');
     fill('te', opts('CLIPLoader', 'clip_name').filter(n => /minimax|qwen3vl/i.test(n)));
     const vaes = opts('VAELoader', 'vae_name');
@@ -250,7 +260,7 @@ function fillModeOptions({ applyDefaults = false } = {}) {
     const ratios = ['1:1', '16:9', '9:16', '4:3', '3:2', '2:3'];
     const follows = m !== 't2i' || (moss && (S.lists?.control?.length || S.lists?.regions?.length));
     const aspects = compact ? (follows ? ['source image', ...ratios] : ratios)
-      : m === 't2i' ? opts('H3StudioGenerate', 'aspect_ratio') : opts('H3StudioEdit', 'aspect_ratio');
+      : h3Aspects(m);
     fill('aspect', aspects, m !== 't2i' ? 'source image' : compact ? '1:1' : '1:1 square');
   }
   renderLoras();
@@ -300,7 +310,7 @@ function setMode(m) {
   const saved = load('form.' + m, null);
   applySnap(saved);
   // First visit to an edit tab with a compact model: keep the source picture's shape, not the last tab's ratio.
-  if (!saved && ['i2i', 'multi'].includes(m) && compactImage()) setVal('aspect', 'source image');
+  if (!saved && ['i2i', 'multi'].includes(m)) setVal('aspect', 'source image');
   if (m !== 'video' && +val('steps') === d.steps && val('sampler') === d.sampler) {
     if (compactImage()) {
       if (!isCompactProfile(prevProfile)) { S.prevH3Mp = +val('mp'); S.mpChosen = false; }
