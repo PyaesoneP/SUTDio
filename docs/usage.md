@@ -17,7 +17,7 @@ run.bat           # Windows
 The window has three panes under a toolbar, laid out like a macOS app:
 
 - **Sidebar** (left): **Create** lists the four modes; **Library** filters the results (All Results / Images / Videos / Failed, with counts).
-- **Stage** (centre): the results grid, with the **composer** floating at the bottom. The composer holds the mode's inputs (source pictures, frames or references), the prompt, **Prompt Builder** and the round **Generate** button. While a run is active, a slim strip above it shows progress and a **Stop** button.
+- **Stage** (centre): the results grid, with the **composer** floating at the bottom. The composer holds the mode's inputs (source pictures, frames or references), the prompt, the **model** menu (image modes), **Prompt Builder** and the round **Generate** button. While a run is active, a slim strip above it shows progress and a **Stop** button.
 - **Inspector** (right): every setting that shapes the run, in collapsible groups (Canvas, Sampling, Models & LoRAs, Output; video adds Canvas & Duration, References and Keyframe Guides). **Show API JSON** sits at the bottom.
 
 The toolbar buttons at either end show or hide the sidebar and inspector (remembered). On narrow windows both slide in over the results instead.
@@ -34,11 +34,22 @@ The toolbar also has the search field, the theme switch (system → light → da
 | Mode | Use for |
 |---|---|
 | Text to Image | New images from a prompt. |
-| Image to Image | One-source editing: upload exactly one Picture 1. `<Picture 1>` is auto-prepended to the prompt. |
-| Multi-image | Up to 9 Pictures (Picture 1 is the source); extra references are referenced as `<Picture 2>`…. The builder supports one card per Picture. |
+| Image to Image | One-source editing: upload exactly one Picture 1. With MiniMax H3, `<Picture 1>` is auto-prepended to the prompt. |
+| Multi-image | Up to 9 Pictures with MiniMax H3, up to 4 with FLUX.2 Klein (Picture 1 is the source). H3 refers to extra pictures as `<Picture 2>`…; FLUX.2 calls them `image 2`…. The builder supports one card per Picture. |
 | Video | Text → video, first/first+last frame, or reference-guided video (see below). |
 
-Each mode has separate persisted form state (`localStorage`, prefix `h3studio.`).
+Each mode has separate persisted form state (`localStorage`, prefix `h3studio.`), including its model, so Text to Image can stay on one model while Image to Image uses another.
+
+### Editing with FLUX.2 Klein
+
+Write the change as an instruction: what changes, and what it becomes. The pictures already carry the visual detail, so there is no need to describe them again.
+
+- One picture: "Change the mug's colour from red to deep cobalt blue."
+- Several pictures: give each one a role and say where things go. "Place the lamp from image 2 on the right side of the table in image 1, next to the books."
+
+Be exact about position. In testing, "on the table" alone put a lamp inside a mug. The result follows the shape of image 1 unless you pick another aspect ratio. The prompt builder writes H3 prompts, so it is hidden here, and **Refine** on a result card opens the picture in Image to Image with the cursor in the prompt box.
+
+Black Forest Labs' own advice is in its [prompt reference](https://docs.bfl.ai/guides/prompting_unified_reference) (see FLUX.2 [klein]) and [FLUX.2 image editing](https://docs.bfl.ai/flux_2/flux2_image_editing) pages.
 
 ## Prompt builder
 
@@ -93,7 +104,7 @@ Keyframe guides pin an image or audio anchor at a frame index (negative = count 
 
 - **Steps / Sampler / Scheduler**: read live from ComfyUI `/object_info`. Sampling presets render per mode: Text to Image shows official-checkpoint (6 steps, CFG 1, auto-selected for `h3_image` checkpoints) / Quality / Turbo / Preview / Final; Video shows Template / Turbo LoRA / Draft / Final. LoRA strength 0 or None is skipped.
 - **Seed**: number + dice randomizer; **After each run**: keep / increment / randomize (index 0 keeps the base seed); **Batch count**: 1–64 runs, with per-index seeds.
-- **Models & LoRAs**: diffusion model, text encoder, (image) VAE or (video) video VAE + audio VAE, weight dtype (video), and a multi-row LoRA stack. The turbo LoRA is detected from its filename.
+- **Models & LoRAs**: diffusion model, text encoder, (image) VAE or (video) video VAE + audio VAE, weight dtype (video), and a multi-row LoRA stack. The turbo LoRA is detected from its filename. For images, the model menu in the composer picks the matching file here; after renaming a checkpoint, choose its model in the menu and then its file in this list.
 - **Output**: filename prefix (with a video default `video/h3studio`) plus the video output options above.
 
 ## Results gallery
