@@ -4,7 +4,7 @@ Instructions for coding agents and contributors working in this repo.
 
 ## What this repo is
 
-H3 Studio is a local, browser-based frontend for MiniMax H3 in ComfyUI. It builds image and video
+SUTDio (the repo folder may still be called H3 Studio) is a local frontend for MiniMax H3, FLUX.2 Klein and MOSS-Image in ComfyUI. It builds image and video
 graphs, renders results in a gallery, applies a prompt builder, and logs every run as an AI-use record.
 
 - `server.py` serves `static/` and `docs/` at `127.0.0.1:8190`, proxies ComfyUI under `/comfy`
@@ -12,10 +12,11 @@ graphs, renders results in a gallery, applies a prompt builder, and logs every r
 - `static/` is the whole UI in one page (`index.html`, `app.js`, `style.css`).
 - `docs/` holds vendored prompt guides (MIT © MiniMax) plus project docs (usage, architecture, runs log).
 - `run.sh` and `run.bat` exec ComfyUI's venv Python with `server.py` (POSIX / Windows).
+- `desktop/` is the Electron shell for Windows, with the setup wizard and the model manager.
+- `site/` is the public website, deployed by GitHub Pages. Its download button serves the newest
+  published release, so it must not promise what that release does not have.
 
-The app is meant to become a desktop app for Windows for SUTD students. The server already runs on
-Linux, macOS and Windows (process discovery, the ComfyUI launcher, venv paths and the entry scripts
-are OS-aware); the Electron shell work starts on top of that.
+The desktop app is for SUTD students on Windows. The server also runs on Linux and macOS.
 
 ## Workflow: branch, PR, merge
 

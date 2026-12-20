@@ -1,8 +1,16 @@
 # Changelog
 
-All notable changes to H3 Studio are recorded here. This project is pre-release: tags move fast and the UI is not yet stable.
+All notable changes to SUTDio are recorded here. This project is pre-release: tags move fast and the UI is not yet stable.
 
 ## Unreleased
+
+### Changed
+
+- **Models** opens inside the SUTDio window instead of a separate one. It follows the app's light or dark theme, and the sidebar shows a running download's progress.
+
+## [v0.4.0-beta.1]: 2026-12-21
+
+SUTDio now sets itself up, and offers three image models instead of one.
 
 ### Added
 
@@ -20,11 +28,12 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 - **Prompt builder for FLUX.2**: the same steps and draft now write a prompt in the selected model's own style. FLUX.2 gets subject-first prose and direct edit instructions, its own examples, and writing notes based on Black Forest Labs' advice. Refine works with it too.
 - **FLUX.2 hardware evidence**: the pinned distilled set was downloaded and SHA256-verified on the 12 GB reference machine, and passes on its GPU: 9 s for the first 512px image and 2.0 to 2.4 s per 1024px image once loaded. A simulated 8 GB card with 16 GB of RAM passes too; a real one is not tested. See `docs/hardware-qa.md`.
 - **Start ComfyUI** also recognizes the wizard's layout (`venv/` next to `ComfyUI/main.py`).
-
 - **Model minimums in the setup wizard**: each model set now states the VRAM and RAM it needs, instead of one list per hardware tier. FLUX.2 Klein 4B is offered on 8 and 12 GB cards, and is the pick on many machines that were offered nothing before: those with 16 GB of RAM, 6 GB cards (may be slow), and 4 GB cards or 8 GB of RAM (experimental, needs an SSD). The full H3 int8 set now needs 32 GB of RAM on 24 GB cards too.
 
 ### Fixed
 
+- **Aspect ratio with MiniMax H3** is no longer empty when ComfyUI does not have the H3 Studio nodes, which the setup wizard does not install. Every picture came out square, and edits ignored the shape of the source picture.
+- **Video** no longer picks an image-only checkpoint when both kinds of MiniMax H3 model are installed.
 - **Pictures dragged from the results** into a picture slot are now measured, so `source image` follows their shape instead of falling back to a square.
 - **Start ComfyUI** no longer opens a console window on Windows. Through a venv's `python.exe`, ComfyUI showed a terminal for as long as it ran.
 - **Updates show up**: the page, `/static` and `/docs` are served with `Cache-Control: no-cache`. Without it the desktop window kept its stored copy of the old `app.js` and `style.css` after an update and showed the previous UI.
@@ -37,9 +46,15 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 - **Header**: shows only the SUTDio logo. The "MiniMax H3 · ComfyUI" tagline is gone, since the app is not meant to stay tied to one model.
 - **Prompt builder, What changes**: the chips name physical properties (light direction and colour, shadow direction, grain and sharpness) instead of "lighting and shadows match the original scene". The preview warns when a draft asks for the rest of the picture to stay unchanged alongside a change that touches all of it, such as rain, night or a painting style.
 
-## [v0.3.0-beta.1]: draft
+### Known limitations
 
-Status: **draft pre-release**. Milestone 3 (desktop shell and installer) has merged to `main`; this tag cuts that state. Publish only when the pilot is happy, per the release rules.
+- The setup wizard's parts are tested automatically, but the full run has not been tried on real student Windows computers.
+- FLUX.2 Klein on 4, 6 and 8 GB cards was only simulated on a 12 GB card.
+- Deleting a model while ComfyUI has it open has not been tried on Windows. If it fails, stop ComfyUI and try again.
+- Video has had much less testing than the image modes.
+- The installer is still unsigned, so SmartScreen warns on first run.
+
+## [v0.3.0-beta.1]: 2026-12-16
 
 SUTDio as a Windows desktop app: a native window, the tray, and an installer.
 
@@ -56,7 +71,7 @@ SUTDio as a Windows desktop app: a native window, the tray, and an installer.
 - The shell keeps its own browser profile, so the persisted gallery and settings are separate from a plain browser's at the same address.
 - The installer CI now installs silently, checks the packaged files inside the asar and launches the app against a real Python on a Windows runner. Tray behavior, notifications and the first-run SmartScreen prompt still need a once-over on pilot hardware (milestone 5).
 
-## [v0.2.0-beta.2]: draft
+## [v0.2.0-beta.2]: 2026-12-13
 
 Status: **draft pre-release**. Published once #47 and #48 are merged; the tag is created from `main` at that point.
 

@@ -1,6 +1,6 @@
-# H3 Studio: usage
+# SUTDio: usage
 
-H3 Studio is a local web frontend for MiniMax H3 running in ComfyUI. One aiohttp server serves the UI and proxies ComfyUI, so everything happens on `127.0.0.1` and no data leaves your machine.
+SUTDio is a local frontend for MiniMax H3, FLUX.2 Klein and MOSS-Image running in ComfyUI. One aiohttp server serves the UI and proxies ComfyUI, so everything happens on `127.0.0.1` and no data leaves your machine.
 
 ## Quick start
 
@@ -10,15 +10,15 @@ run.bat           # Windows
 # then the browser opens on http://127.0.0.1:8190
 ```
 
-`run.sh` and `run.bat` exec ComfyUI's venv Python (`~/comfyui/repo/venv/bin/python`, or `%USERPROFILE%\comfyui\repo\venv\Scripts\python.exe` on Windows, unless `COMFY_PY` is set), which is already assumed to have `aiohttp`. Nothing else needs installing. The browser opens on start; pass `--no-browser` to suppress that, and launching again while the server runs just re-opens the tab instead of failing.
+`run.sh` and `run.bat` exec ComfyUI's venv Python (`~/comfyui/repo/venv/bin/python`, or `%USERPROFILE%\comfyui\repo\venv\Scripts\python.exe` on Windows, unless `COMFY_PY` is set), which is already assumed to have `aiohttp`. Nothing else needs installing. The Windows desktop app starts the server for you, and its setup wizard can install ComfyUI and a model. The browser opens on start; pass `--no-browser` to suppress that, and launching again while the server runs just re-opens the tab instead of failing.
 
 ## The window
 
 The window has three panes under a toolbar, laid out like a macOS app:
 
-- **Sidebar** (left): **Create** lists the four modes; **Library** filters the results (All Results / Images / Videos / Failed, with counts).
-- **Stage** (centre): the results grid, with the **composer** floating at the bottom. The composer holds the mode's inputs (source pictures, frames or references), the prompt, the **model** menu (image modes), **Prompt Builder** and the round **Generate** button. While a run is active, a slim strip above it shows progress and a **Stop** button.
-- **Inspector** (right): every setting that shapes the run, in collapsible groups (Canvas, Sampling, Models & LoRAs, Output; video adds Canvas & Duration, References and Keyframe Guides). **Show API JSON** sits at the bottom.
+- **Sidebar** (left): **Create** lists the four modes; **Library** filters the results (All Results / Images / Videos / Failed, with counts). In the desktop app, **Manage** has **Models**, for [downloading and deleting them](#downloading-and-deleting-models).
+- **Stage** (centre): the results grid, with the **composer** floating at the bottom. The composer holds the mode's inputs (source pictures, frames or references), the prompt, the **model** menu (image modes), **Prompt Builder**, **Expand** where the model supports it, and the round **Generate** button. While a run is active, a slim strip above it shows progress and a **Stop** button.
+- **Inspector** (right): every setting that shapes the run, in collapsible groups (Canvas, Sampling, Models & LoRAs, Output; MOSS-Image adds Layout and Follow a Picture; video adds Canvas & Duration, References and Keyframe Guides). **Show API JSON** sits at the bottom.
 
 The toolbar buttons at either end show or hide the sidebar and inspector (remembered). On narrow windows both slide in over the results instead.
 
@@ -27,7 +27,7 @@ The toolbar also has the search field, the theme switch (system → light → da
 - **Start ComfyUI**: only shown when ComfyUI is unreachable (the composer also shows it, with a "ComfyUI isn't running" note). Runs `~/comfyui/launch.sh` (or, if that file does not exist, `repo/venv/bin/python main.py --disable-pinned-memory --fp16-intermediates --fast-disk --port <port>`) with output appended to `<comfy-dir>/comfyui.log`. On Windows the same button tries `launch.bat` first, then the ComfyUI portable layout (`python_embeded\python.exe` with `ComfyUI\main.py`), then `repo\venv\Scripts\python.exe`.
 - **Interrupt current run** and **Clear queue**.
 - **Free VRAM**: unloads models (`/free`).
-- **Stop ComfyUI**: confirms first; then stops every process listening on the ComfyUI port (SIGTERM on POSIX, a hard tree kill via `taskkill` on Windows; never H3 Studio itself).
+- **Stop ComfyUI**: confirms first; then stops every process listening on the ComfyUI port (SIGTERM on POSIX, a hard tree kill via `taskkill` on Windows; never SUTDio itself).
 
 ## Modes
 
@@ -65,7 +65,7 @@ To use another Qwen3.5 9B file, pick it under **Models & LoRAs ▸ Expand model*
 
 ## Downloading and deleting models
 
-In the desktop app, open **Models** in the sidebar. It is also under **Models & LoRAs** in the inspector and in the tray menu, and the start screen offers **Download a model** when you have none. The window lists the models SUTDio knows, with their size and what is already on this computer.
+In the desktop app, open **Models** in the sidebar. It is also under **Models & LoRAs** in the inspector and in the tray menu, and the start screen offers **Download a model** when you have none. The page opens in the same window and lists the models SUTDio knows, with their size and what is already on this computer. Pick a mode or a library filter to go back. A download keeps running, with its progress next to **Models** in the sidebar.
 
 - **Download** fetches only the files you are missing, from the official sources, and checks each one. You can pause, close the window or quit; the next download carries on where it stopped. New models appear in the app's menus without a restart.
 - **Delete** shows which files go and how much space that frees, then asks. Files that another installed model uses are kept. It waits for the queue to be empty. If a file is in use, stop ComfyUI from the connection menu and try again.
@@ -143,7 +143,7 @@ Builder examples are official-style briefs (potter photograph, sales dashboard f
 
 ## Canvas
 
-Image modes: aspect ratio (or `source image`, which follows Picture 1's geometry) + megapixels → width/height computed as `sqrt(area·ratio)`, rounded to 32 px. Aspect ratios come live from ComfyUI's node info. Custom width/height inputs are also available. With MiniMax H3 Image, the sampling presets include **Draft · 4 MP** and **Final · 16 MP**: small numerals and busy scenes came out cleaner at 16 MP, at two to five times the run time. Changing the size also changes the composition, even with the same seed.
+Image modes: aspect ratio (or `source image`, which follows Picture 1's geometry) + megapixels → width/height computed as `sqrt(area·ratio)`, rounded to 32 px. The shapes on offer depend on the model. Custom width/height inputs are also available. With MiniMax H3 Image, the sampling presets include **Draft · 4 MP** and **Final · 16 MP**: small numerals and busy scenes came out cleaner at 16 MP, at two to five times the run time. Changing the size also changes the composition, even with the same seed.
 
 Video modes: aspect (or `match first frame`, or `custom pixels`) with an area cap (768×1344) and a size preset (0.2 / 0.4 / 0.6 / 0.8 / native MP), then rounded to 32 px. Width/height inputs are also available.
 

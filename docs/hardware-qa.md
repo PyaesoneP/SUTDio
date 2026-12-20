@@ -149,4 +149,4 @@ profile from H3 sets `mp` to 1. Distilled only: the base variant was not run.
 ## Still to run
 
 1. The same set on a 16 GB card, with the ComfyUI version the wizard installs.
-2. An 8 GB card, before FLUX.2 is offered on `vram8` or `vram8-ram32`.
+2. Real 4, 6 and 8 GB cards. The wizard already offers FLUX.2 there, based on the simulation above.

@@ -57,6 +57,7 @@ function makeHarness(mode) {
   const factory = new Function("sandbox", `with (sandbox) {
     ${helperSource}
     ${applySnapSource}
+    const showModels = () => {};
     ${setModeSource}
     ${handlersSource}
     sandbox.refresh = () => {};

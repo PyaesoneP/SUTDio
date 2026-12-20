@@ -1,4 +1,4 @@
-# H3 Studio: architecture
+# SUTDio: architecture
 
 One process, two halves: an aiohttp server that serves the UI and proxies ComfyUI, and a single-page client that builds ComfyUI API graphs and renders results. There is no build step. Everything is plain HTML/JS/CSS served by the server.
 
@@ -55,8 +55,8 @@ The whole UI in one file. Key pieces:
     `pictureLimit()` caps Multi-image at four pictures and `pictureRef()` labels them
     "image 1" instead of `<Picture 1>`, both following BFL's documentation.
     The recommended FLUX.2 size is 1024x1024 (1 MP, 1:1): entering the profile from
-    H3 sets `mp` to 1. The wizard manifest marks the set `validated` and
-    offers it as a 16 GB alternative; H3 stays the primary pick.
+    H3 sets `mp` to 1. The setup wizard recommends it where H3 does not fit, and offers it
+    as an alternative on 8 to 16 GB cards where H3 does.
   - **MOSS-Image** (`buildMossImage()`): `UNETLoader` → LoRAs → `SkipLayerGuidanceDiTSimple` → `KSampler` with
     `CLIPLoader` (type `moss_image`) and the FLUX.2 VAE, following ComfyUI's official templates. `MOSS_TASKS` holds the
     settings per task. Text to Image encodes the prompt, or `mossLayoutPrompt()` when boxes exist, which writes the same
@@ -116,7 +116,8 @@ the run log, on Windows under `%APPDATA%\SUTDio`. One opt-in outbound call: with
 release, prereleases included, after the window is up and, when a release
 is newer, shows a notification that opens the release page. It is off by default, never
 delays startup, and every failure is silent. Icons under `desktop/build/` are generated from
-`assets/` with `npm run icons`. The shell bundles no Python and no model weights.
+`assets/` with `npm run icons`. The shell bundles no Python and no model weights. The only other downloads are the ones a
+student starts in the setup wizard or on the Models page.
 
 ### Setup wizard (`desktop/wizard/`)
 
@@ -133,7 +134,7 @@ is one module per phase, all free of Electron so the tests run under plain Node:
 | `comfyui.js` | ComfyUI and ComfyUI-GGUF from pinned commit archives (a repin keeps `models/`, `output/`, `input/`, `user/`), their requirements with PyTorch held by a constraints file, then a detached headless start that must answer `/system_stats`. |
 | `models.js` + `models.json` | H3 weight sets from `Comfy-Org/MiniMax-H3-Image` at a fixed revision, plus a pinned FLUX.2 Klein 4B set. Each file has size and SHA256. Each set lists the VRAM and RAM it needs; the first one the machine can run is the primary pick, with up to two alternatives. When the student already has part of a set, the one with the least left to download comes first. "I already have the model files" hashes a folder and lists the folders of the matches in `ComfyUI/extra_model_paths.yaml`, so ComfyUI reads them in place (no copy, no write access needed). |
 | `smoke.js` | One 512px, 4-step image through the model profile's graph in `app.js` (tests check the node contracts), queued straight to ComfyUI. H3 and FLUX.2 profiles are covered without running weights in unit tests. |
-| `library.js` | The model manager behind `models.html`. Lists every set in `models.json`, including those marked `setup: false`, which setup never offers. Downloads through `models.js` under the wizard's lock. Deletes only a regular file inside the models folder with the manifest's name and size, never a link, a recognized own copy, or a file another complete set uses. |
+| `library.js` | The model manager behind the app's Models page. `main.js` answers it only for the app's own page at `/`, not for a ComfyUI page opened under `/comfy`, and the delete question is a native dialog. Lists every set in `models.json`, including those marked `setup: false`, which setup never offers. Downloads through `models.js` under the wizard's lock. Deletes only a regular file inside the models folder with the manifest's name and size, never a link, a recognized own copy, or a file another complete set uses. |
 | `index.js` | The driver the page talks to: runs steps in order, stops at a failure, resumes from the state file, and builds Copy details. |
 
 Everything lands in `%LOCALAPPDATA%\SUTDio` (`~/Library/Application Support/SUTDio` on macOS,
@@ -157,8 +158,10 @@ native dialog built in the main process.
 | `static/app.js` | all client logic: state, graph builders, prompt builder, video/guides, results, persistence |
 | `static/style.css` | the two-palette (light / system-dark / dark) design |
 | `static/fonts/` | Instrument Serif (OFL 1.1, licence in `OFL.txt`), subset to Latin-1, for headings only |
-| `desktop/` | Electron shell: `main.js` (spawn, wait/error/setup pages, tray), `wizard/` (setup wizard), `scripts/make-icon.mjs`, generated icons |
-| `docs/` | this file, `usage.md`, `runs-log.md`, and the vendored official prompt guides (`prompt-guide-t2i.md`, `prompt-guide-edit.md`; MIT © MiniMax) |
+| `desktop/` | Electron shell: `main.js` (spawn, wait/error/setup/models pages, tray), `wizard/` (setup wizard and model manager), `scripts/make-icon.mjs`, generated icons |
+| `docs/` | this file, `usage.md`, `runs-log.md`, `wizard-spec.md`, `hardware-qa.md`, our FLUX.2 and MOSS-Image prompt notes, the README screenshots, and the vendored official prompt guides (`prompt-guide-t2i.md`, `prompt-guide-edit.md`; MIT © MiniMax) |
+| `site/` | the public website: plain HTML, CSS and one script, deployed by GitHub Pages |
+| `tests/` · `desktop/test/` | pytest for `server.py`, Node tests for the app code, shell and wizard |
 | `runs.jsonl` | the append-only AI-use record (git-ignored) |
 
 ## Notes & limits
@@ -166,5 +169,5 @@ native dialog built in the main process.
 - `runs.jsonl` is written server-side; the UI call is fire-and-forget (a failed log POST is swallowed). The log is the durable record. Runs started from the desktop shell log to `%APPDATA%\SUTDio\runs.jsonl` instead, since the install folder is not writable.
 - The desktop shell keeps its own browser profile, so `localStorage` state (persisted gallery, settings) is separate from a plain browser's at the same address.
 - The persisted gallery keeps the last 200 runs, with graphs stripped; the full graph lives only in the logged record.
-- The video path has no logged runs in the default log yet; the image paths have.
-- There is no LICENSE file. Vendored guides are MIT © MiniMax; the rest of the repo is unlicensed.
+- Video has had much less testing than the image modes.
+- Licence: Apache-2.0 (`LICENSE`), except the vendored guides, which are MIT © MiniMax.
