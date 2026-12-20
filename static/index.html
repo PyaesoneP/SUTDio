@@ -178,8 +178,8 @@
           <option value="moss">MOSS-Image</option>
         </select></label>
         <button type="button" class="plain small" id="bldBtn" data-show="t2i i2i multi" aria-controls="builder"><svg class="i"><use href="#i-wand"/></svg>Prompt Builder</button>
-        <button type="button" class="plain small" id="expandBtn" data-moss="t2i" title="Turn a short idea into a detailed prompt, using MOSS-Image's own text encoder"><svg class="i"><use href="#i-text"/></svg><span>Expand</span></button>
-        <button type="button" class="plain small hidden" id="undoExpand" data-moss="t2i">Undo</button>
+        <button type="button" class="plain small" id="expandBtn" title="Turn a short idea into a detailed prompt, using a language model on this computer"><svg class="i"><use href="#i-text"/></svg><span>Expand</span></button>
+        <button type="button" class="plain small hidden" id="undoExpand">Undo</button>
         <span class="cm-hint" id="promptHint"></span>
         <span class="cm-count" id="promptCount"></span>
         <button type="button" id="go" class="send" aria-label="Generate"><svg class="i"><use href="#i-arrow-up"/></svg></button>
@@ -332,6 +332,8 @@
         <label>VAE <select id="vae" data-persist></select></label>
       </div>
       <p class="muted" data-show="t2i i2i multi">The model menu in the prompt box picks the matching file. If you renamed a checkpoint, choose its model there, then its file here.</p>
+      <label class="hidden" id="expandPick">Expand model <select id="expandModel"></select>
+        <small class="muted">Writes the prompt when you press Expand, in every mode that has the button. Any Qwen3.5 9B <code>.safetensors</code> file in <code>models/text_encoders</code> whose name starts with <code>qwen3.5_9b</code> is listed.</small></label>
       <div class="grid3" data-show="video">
         <label>Audio VAE <select id="avae" data-persist></select></label>
         <label>Weight dtype <select id="dtype" data-persist></select></label>
