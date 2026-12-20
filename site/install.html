@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install SUTDio: the student guide</title>
-<meta name="description" content="Install SUTDio on Windows, connect it to ComfyUI, add a MiniMax H3 model, and fix the common failures. The one-page guide for the pilot cohort.">
+<meta name="description" content="Install SUTDio on Windows, let it set up ComfyUI and a model for your GPU, and fix the common failures. The one-page guide for the pilot cohort.">
 <link rel="canonical" href="https://pyaesonep.github.io/SUTDio/install.html">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="assets/favicon.png" type="image/png">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="SUTDio">
 <meta property="og:title" content="Install SUTDio: the student guide">
-<meta property="og:description" content="Install the app, point it at ComfyUI, add a model, and fix the common failures. About fifteen minutes, most of it the model download.">
+<meta property="og:description" content="Install the app, press Start setup, pick a model, and fix the common failures. Most of the time is downloading.">
 <meta property="og:url" content="https://pyaesonep.github.io/SUTDio/install.html">
 <meta property="og:image" content="https://pyaesonep.github.io/SUTDio/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -59,8 +59,8 @@
   <section class="hero wrap">
     <span class="kicker">Guide</span>
     <h1 style="max-width:22ch">Install <em>SUTDio</em>.</h1>
-    <p class="lead">Four steps, about fifteen minutes, and most of that is the model download. If you already run
-      ComfyUI, skip to step 1 and you will be generating in two minutes.</p>
+    <p class="lead">Four steps. The app does the work; most of the wait is downloading. If you already have ComfyUI, you
+      can use it instead of installing a second copy.</p>
     <div class="cta-row">
       <a class="btn" href="{{DOWNLOAD_URL}}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5v12m0 0 4.5-4.5M12 15.5 7.5 11M4 19.5h16"/></svg>
@@ -69,8 +69,8 @@
       <a class="btn-quiet" href="#troubleshooting">Something went wrong</a>
     </div>
     <p class="note"><span class="dot warn"></span>
-      <span>This version does not install ComfyUI or the models for you. That is the v1.0 setup wizard; for now the
-        steps below are the deal.</span>
+      <span>You can close the window or lose the connection during setup. Open SUTDio again and it carries on where
+        it stopped.</span>
     </p>
   </section>
 
@@ -79,17 +79,11 @@
       <span class="kicker">Checklist</span>
       <h2 class="h-sm">Before you start</h2>
       <ul class="clean tick" style="margin-top:22px">
-        <li><strong>Windows 10 or 11</strong>, and about 50 GB of free disk if you want the full model. The app
-          itself is 260 MB.</li>
-        <li><strong>A GPU with at least 8 GB of memory and 32 GB of system RAM</strong> for a MiniMax H3 model.
-          The <a href="index.html#requirements">requirements table</a> says what each card can carry.</li>
-        <li><strong>ComfyUI</strong>, current enough to include the MiniMax H3 nodes. Not installed yet?
-          <a href="https://docs.comfy.org/installation">ComfyUI's own install docs</a> are good, and step 2 points
-          at the two ways students usually do it.</li>
-        <li><strong>A model file</strong>, from the official
-          <a href="https://github.com/MiniMax-AI/MiniMax-H3-Image">MiniMax H3</a> release or
-          <a href="https://huggingface.co/Comfy-Org">Comfy-Org's repackaged sets</a>. Step 3 lists where each file
-          goes.</li>
+        <li><strong>Windows 10 or 11</strong>, with at least 25 GB free for the smallest model or 45 GB for MiniMax
+          H3. An SSD helps a lot.</li>
+        <li><strong>An NVIDIA GPU</strong>, ideally with 8 GB of memory or more, and an up-to-date driver. The
+          <a href="index.html#requirements">requirements table</a> says which model suits each card.</li>
+        <li><strong>A good connection.</strong> The models are 12.5 GB and up, so avoid a phone hotspot.</li>
       </ul>
     </div>
   </section>
@@ -114,31 +108,29 @@
       <li class="reveal">
         <span class="n">02</span>
         <div>
-          <h3>Have ComfyUI running somewhere</h3>
-          <p>SUTDio talks to ComfyUI on <code>127.0.0.1:8188</code>. It does not download it.</p>
-          <p>Two routes students use: <code>git clone</code> the
-            <a href="https://github.com/comfyanonymous/ComfyUI">ComfyUI repository</a> and create a venv with its
-            requirements, or take the portable Windows zip. Either way, check that
-            <code>http://127.0.0.1:8188</code> opens in a browser before continuing.</p>
+          <h3>Press Start setup</h3>
+          <p>The first time, SUTDio opens a setup window. It installs Python, PyTorch and ComfyUI into
+            <code>%LOCALAPPDATA%\SUTDio</code>. It needs no admin rights and leaves any Python you already have alone.</p>
+          <p>Already have ComfyUI? Open <strong>Advanced</strong> and choose its folder. You can also point at a
+            folder of model files you have, so they are not downloaded again.</p>
         </div>
       </li>
       <li class="reveal">
         <span class="n">03</span>
         <div>
-          <h3>Put model files in the right folders</h3>
-          <p>ComfyUI reads its <code>models/</code> folder, so the file has to sit in the right subfolder. See
-            <a href="#models">Where each file goes</a> below.</p>
+          <h3>Pick a model</h3>
+          <p>Setup reads your GPU and RAM, recommends a model, and shows its size and licence. Choose
+            <strong>Download</strong>. You can add or delete models later under <strong>Models</strong> in the
+            sidebar.</p>
         </div>
       </li>
       <li class="reveal">
         <span class="n">04</span>
         <div>
-          <h3>Connect and generate</h3>
-          <p>Open SUTDio. The pill in the toolbar shows the connection. If it says ComfyUI is not reachable, open
-            Settings and point <strong>ComfyUI folder</strong> at the folder that holds your ComfyUI; the pill then
-            offers <strong>Start ComfyUI</strong>, which launches it and stops it for you.</p>
-          <p>Type a prompt, press Generate. The card shows the queue position, then the image, then a strip with
-            the model, steps and time.</p>
+          <h3>Check the test image, then generate</h3>
+          <p>Setup makes one small picture to prove everything works, then opens the app.</p>
+          <p>Type a prompt and press the round arrow. The card shows progress, then the image with its seed, time
+            and settings. If the app says ComfyUI is not running, press <strong>Start ComfyUI</strong>.</p>
         </div>
       </li>
     </ol>
@@ -148,34 +140,35 @@
     <header class="sec-head reveal">
       <span class="kicker">Models</span>
       <div>
-        <h2>Where each file <em>goes</em>.</h2>
-        <p class="sub">All paths are relative to your ComfyUI folder. Reload the model list in SUTDio's Settings
-          after adding a file.</p>
+        <h2>Adding files by <em>hand</em>.</h2>
+        <p class="sub">You only need this if you run from source or use a file SUTDio does not list. Paths are
+          relative to your ComfyUI folder. Reload SUTDio after adding a file.</p>
       </div>
     </header>
     <div class="card tbl-card reveal">
       <div class="tbl-wrap">
         <table>
-          <caption>A MiniMax H3 set is a diffusion model, a text encoder and a VAE. Video adds two more VAEs.</caption>
+          <caption>Every model is a diffusion model, a text encoder and a VAE. Open the file list under a model in the
+            Models page to see the exact names.</caption>
           <thead>
             <tr><th scope="col">File</th><th scope="col">Folder</th><th scope="col">Size</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">H3 diffusion model</th><td><code>models/diffusion_models/</code></td><td>27 to 38 GB</td></tr>
-            <tr><th scope="row">Text encoder</th><td><code>models/text_encoders/</code></td><td>varies by set</td></tr>
-            <tr><th scope="row">Image VAE</th><td><code>models/vae/</code></td><td>a few hundred MB</td></tr>
-            <tr><th scope="row">Video and audio VAE</th><td><code>models/vae/</code></td><td>video mode only</td></tr>
+            <tr><th scope="row">Diffusion model</th><td><code>models/diffusion_models/</code></td><td>4 to 21 GB</td></tr>
+            <tr><th scope="row">Text encoder</th><td><code>models/text_encoders/</code></td><td>7 to 27 GB</td></tr>
+            <tr><th scope="row">Image VAE</th><td><code>models/vae/</code></td><td>0.3 to 1.2 GB</td></tr>
+            <tr><th scope="row">Video and audio VAE</th><td><code>models/vae/</code></td><td>5.8 GB, video mode only</td></tr>
             <tr><th scope="row">LoRAs, if you use them</th><td><code>models/loras/</code></td><td>MB to GB</td></tr>
           </tbody>
         </table>
       </div>
     </div>
     <p class="sub reveal" style="margin-top:28px">
-      Take the files from the official sources: the
-      <a href="https://github.com/MiniMax-AI/MiniMax-H3-Image">MiniMax H3 repository</a> for the release and its
-      licence, and <a href="https://huggingface.co/Comfy-Org">Comfy-Org on Hugging Face</a> for the repackaged
-      quantized sets that the app's default graph expects. SUTDio never downloads weights: the setup wizard will
-      fetch them from those same official repositories, on your machine, only when you ask.
+      Take the files from the official sources: <a href="https://huggingface.co/Comfy-Org">Comfy-Org on Hugging
+      Face</a> for MiniMax H3, MOSS-Image and the text encoders, and
+      <a href="https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8">Black Forest Labs</a> for FLUX.2
+      Klein. <a href="https://github.com/PyaesoneP/SUTDio/blob/main/docs/usage.md#moss-image">The usage guide</a>
+      lists every file MOSS-Image needs.
     </p>
   </section>
 
@@ -214,31 +207,30 @@
       <details>
         <summary>SUTDio says it cannot find ComfyUI</summary>
         <div class="a">
-          <p>Open Settings and check the ComfyUI folder and the ComfyUI URL. The default folder is
-            <code>%USERPROFILE%\comfyui</code> on Windows and <code>~/comfyui</code> elsewhere; the default URL is
-            <code>http://127.0.0.1:8188</code>.</p>
-          <p>If ComfyUI runs on a non-standard port, change the URL and restart SUTDio. If it is on another
-            machine, SUTDio cannot drive it yet: it expects localhost.</p>
+          <p>Press <strong>Start ComfyUI</strong>. If the button is not there or does nothing, right-click the tray icon
+            and choose <strong>Run setup</strong>. Setup repairs its own copy, or lets you choose an existing one under
+            <strong>Advanced</strong>.</p>
+          <p>SUTDio expects ComfyUI on this computer, at <code>http://127.0.0.1:8188</code>. It cannot use one on
+            another machine.</p>
         </div>
       </details>
       <details>
         <summary>ComfyUI will not start from the app</summary>
         <div class="a">
-          <p>Start it yourself once, the way you normally would. If it starts, the app's launcher is looking in the
-            wrong place: it tries <code>launch.bat</code> or <code>launch.sh</code> in the ComfyUI folder, then the
-            portable <code>python_embeded</code> layout, then <code>repo\venv\Scripts\python.exe</code>.</p>
-          <p>If it does not start at all, read its console. A missing CUDA driver or a failed <code>pip
-            install</code> both look like this from the outside.</p>
+          <p>Read the end of <code>comfyui.log</code>. If SUTDio installed ComfyUI, it is in
+            <code>%LOCALAPPDATA%\SUTDio</code>. An old NVIDIA driver is the first thing to rule out: update it, then
+            choose <strong>Run setup</strong> in the tray menu.</p>
+          <p>If you use your own ComfyUI, start it the way you normally would. If that works, SUTDio is looking in the
+            wrong place: choose the folder again under <strong>Advanced</strong> in setup.</p>
         </div>
       </details>
       <details>
         <summary>The model list is empty</summary>
         <div class="a">
-          <p>SUTDio reads live from ComfyUI. An empty list means ComfyUI is not answering, or the file is not in a
-            folder ComfyUI scans. Open <code>http://127.0.0.1:8188</code>, load the model there, then reload the
-            list in SUTDio's Settings.</p>
-          <p>The image modes only offer checkpoints with <code>h3</code> and <code>minimax</code> in the filename,
-            which is the official naming. A file renamed by hand will not show up.</p>
+          <p>Open <strong>Models</strong> in the sidebar and download one. If it already says the model is on this
+            computer, check that ComfyUI is running, because the menus are read from it.</p>
+          <p>Renamed a file? Choose its model in the prompt box first, then pick the file under
+            <strong>Models &amp; LoRAs</strong>.</p>
         </div>
       </details>
       <details>
@@ -246,9 +238,8 @@
         <div class="a">
           <p>Close the browser tabs and games you do not need, then use <strong>Free VRAM</strong> in the connection
             popover to unload the current model.</p>
-          <p>If it still fails, the model is too big for the card: an int8 GGUF set in
-            <code>models/diffusion_models/</code> is the usual fix at 8 GB, and a smaller canvas helps at
-            any size.</p>
+          <p>If it still fails, lower <strong>Megapixels</strong> under Canvas, or switch to FLUX.2 Klein, which is the
+            smallest model SUTDio offers.</p>
         </div>
       </details>
       <details>
@@ -263,9 +254,9 @@
       <details>
         <summary>Antivirus deletes or blocks the app</summary>
         <div class="a">
-          <p>Unsigned binaries plus a bundled interpreter tripping heuristics is a known pilot problem. Add
-            <code>%LOCALAPPDATA%\Programs\SUTDio</code> as an exclusion, or run the installer again after pausing
-            the scan.</p>
+          <p>Some antivirus programs distrust apps that are not code-signed. Compare the installer's SHA-256 with the
+            one on the <a href="index.html">download page</a> first. If it matches, you can add
+            <code>%LOCALAPPDATA%\Programs\sutdio-desktop</code> as an exclusion.</p>
           <p>Tell us on the <a href="https://github.com/PyaesoneP/SUTDio/issues">issue tracker</a> which product
             flagged it, and what it called the file. That is how this list gets shorter.</p>
         </div>

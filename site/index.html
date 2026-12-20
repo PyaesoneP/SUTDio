@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SUTDio: free local image generation for SUTD students</title>
-<meta name="description" content="SUTDio is a free, local image studio for MiniMax H3 in ComfyUI: text to image, image edits, multi-reference and video in one window. No account, no cloud, no telemetry. Windows installer available.">
+<meta name="description" content="SUTDio is a free, local image studio for Windows: text to image, image edits, multi-reference and video in one window. It sets up ComfyUI and a model that fits your GPU. No account, no telemetry.">
 <link rel="canonical" href="https://pyaesonep.github.io/SUTDio/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="assets/favicon.png" type="image/png">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SUTDio">
 <meta property="og:title" content="SUTDio: free local image generation for SUTD students">
-<meta property="og:description" content="Text to image, image edits, multi-reference and video in one window. Runs on your own machine, with your own ComfyUI. No account, no telemetry.">
+<meta property="og:description" content="Text to image, image edits, multi-reference and video in one window. Runs on your own machine and sets itself up. No account, no telemetry.">
 <meta property="og:url" content="https://pyaesonep.github.io/SUTDio/">
 <meta property="og:image" content="https://pyaesonep.github.io/SUTDio/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -60,8 +60,8 @@
     <div class="hero-copy">
       <span class="badge"><span class="badge-dot" aria-hidden="true"></span>Free for Windows. Built at SUTD.</span>
       <h1>Make images on your <em>own</em> machine.</h1>
-      <p class="lead">SUTDio is a free Windows app for MiniMax H3 in ComfyUI. Text to image, edits from a photo,
-        multi-reference and video in one window. No account, no cloud, nothing uploaded.</p>
+      <p class="lead">SUTDio is a free Windows app for making and editing images with MiniMax H3, FLUX.2 Klein or MOSS-Image.
+        It sets up ComfyUI and suggests a model for your GPU. No account, no cloud, nothing uploaded.</p>
       <div class="cta-row">
         <a class="btn" href="{{DOWNLOAD_URL}}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5v12m0 0 4.5-4.5M12 15.5 7.5 11M4 19.5h16"/></svg>
@@ -72,18 +72,18 @@
       <p class="hero-alt">Windows 10 or later. On Linux or macOS, <a href="install.html#source">run it in the browser</a>.
         Windows may warn on first run: <a href="#first-run">here is what to click</a>.</p>
       <p class="note"><span class="dot"></span>
-        <span>In v1.0, setup gets shorter: one click installs ComfyUI and picks a model that fits your GPU.
-        <a href="https://github.com/PyaesoneP/SUTDio/issues/22">Follow it</a></span>
+        <span>You need an NVIDIA GPU with at least 4 GB of memory.
+          <a href="#requirements">Check your laptop first</a></span>
       </p>
     </div>
     <figure class="stage">
       <div class="shot">
         <picture data-theme-src>
           <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/window-dark.webp">
-          <img src="assets/screenshots/window-light.webp" width="2880" height="1800" decoding="async" fetchpriority="high" alt="The SUTDio window: a sidebar of modes and library filters on the left, a gallery of generated images in the middle, a prompt composer at the bottom, and a settings inspector on the right.">
+          <img src="assets/screenshots/window-light.webp" width="2880" height="1800" decoding="async" fetchpriority="high" alt="The SUTDio window: a sidebar of modes and library filters on the left, a gallery of generated images in the middle, a prompt box with a model menu at the bottom, and a settings inspector on the right.">
         </picture>
       </div>
-      <figcaption class="meta">Four modes, one composer, one gallery. Light and dark follow your system.</figcaption>
+      <figcaption class="meta">The results shown are the renders from the gallery below. Light and dark follow your system.</figcaption>
     </figure>
 
     <div class="ledger">
@@ -206,13 +206,15 @@
       <div class="clip-copy reveal">
         <span class="kicker">The prompt builder</span>
         <h2>Plain words in, a <em>model-ready</em> prompt out.</h2>
-        <p class="sub">H3 does its best work from concrete choices: what is in the frame, how it is lit, which words
-          appear. The builder asks for those in six plain questions, offers phrases you can tap, and writes the
-          sentences in the shape the official MiniMax guide describes, with a live token count.</p>
+        <p class="sub">Image models do their best work from concrete choices: what is in the frame, how it is lit, which words
+        appear. The builder asks for those in six plain questions, offers phrases you can tap, and writes the
+        prompt in the style of the model you picked.</p>
         <ul class="clean tick">
           <li><strong>Pick, then edit.</strong> Every chip lands as words you can change.</li>
           <li><strong>One preview.</strong> The finished prompt updates as you type.</li>
           <li><strong>The same builder for edits.</strong> Describe each picture and the result you want.</li>
+          <li><strong>In a hurry?</strong> Press <strong>Expand</strong> and a language model on your own computer
+            turns one line into a full prompt. Read it before you generate.</li>
         </ul>
       </div>
       <figure class="clip reveal" style="--i:1">
@@ -235,8 +237,8 @@
       <span class="kicker">Getting started</span>
       <div>
         <h2>Three steps to a <em>first image</em>.</h2>
-        <p class="sub">Need the whole path written down? <a href="install.html">The install guide</a> covers ComfyUI,
-          model files and the Windows warning on first run.</p>
+        <p class="sub">Need the whole path written down? <a href="install.html">The install guide</a> covers
+          each screen, the Windows warning on first run and the usual problems.</p>
       </div>
     </header>
     <ol class="steps">
@@ -272,17 +274,18 @@
       <li class="reveal" style="--i:1">
         <span class="n">02</span>
         <div>
-          <h3>Point it at ComfyUI</h3>
-          <p>Pick your ComfyUI folder once, in Settings. If ComfyUI is not running, the connection pill starts it
-            for you.</p>
+          <h3>Let it set itself up</h3>
+            <p>Press <strong>Start setup</strong>. SUTDio installs ComfyUI and everything it needs in your own
+              profile, suggests a model for your GPU and shows the size before it downloads. Already have
+              ComfyUI? Choose it under Advanced.</p>
         </div>
       </li>
       <li class="reveal" style="--i:2">
         <span class="n">03</span>
         <div>
           <h3>Write a prompt, generate</h3>
-          <p>The builder turns plain answers into a model-ready prompt. Token estimates and memory use update as
-            you type.</p>
+          <p>Type an idea, or answer the builder's questions. The picture lands in the gallery with the
+              settings that made it.</p>
         </div>
       </li>
     </ol>
@@ -300,21 +303,21 @@
     <div class="bento reveal">
       <article class="cell">
         <span class="cell-idx">01</span>
-        <h3>Four modes, one window</h3>
-        <p>Text to image, image to image, multi-reference edits and video share one composer and one gallery.
-          Switching modes keeps your settings.</p>
+        <h3>Three image models, one window</h3>
+          <p>MiniMax H3 for detail, FLUX.2 Klein for speed and smaller cards, MOSS-Image for words and layout.
+            Switch in the prompt box; each mode remembers its own model. Video uses MiniMax H3.</p>
       </article>
       <article class="cell">
         <span class="cell-idx">02</span>
         <h3>A builder that knows the model</h3>
-        <p>Numbered steps in plain words, phrase chips, and sentence assembly built on the official MiniMax prompt
-          guides. Both guides are bundled and readable offline.</p>
+        <p>Numbered steps in plain words and phrase chips. The same answers are written differently for each
+            model, and the official MiniMax guides are bundled for reading offline.</p>
       </article>
       <article class="cell">
         <span class="cell-idx">03</span>
         <h3>Live, not guessed</h3>
-        <p>Models, LoRAs, samplers and schedulers are read from your running ComfyUI. Token estimates, VRAM and
-          queue depth update while you work.</p>
+        <p>Models, LoRAs, samplers and schedulers are read from your running ComfyUI. Free GPU memory and the
+            queue stay in view while you work.</p>
       </article>
       <article class="cell cell-3">
         <span class="cell-idx">In use</span>
@@ -322,7 +325,7 @@
           <div class="shot">
             <picture data-theme-src>
               <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/builder-dark.webp">
-              <img src="assets/screenshots/builder-light.webp" width="2056" height="1680" loading="lazy" decoding="async" alt="The prompt builder sheet: numbered steps asking for image type, subject, layout, lettering and lighting, with a live assembled prompt preview on the right.">
+              <img src="assets/screenshots/builder-light.webp" width="1960" height="1584" loading="lazy" decoding="async" alt="The prompt builder sheet: numbered steps asking for image type, subject, layout, lettering and lighting, with a live assembled prompt preview on the right.">
             </picture>
           </div>
           <figcaption>The builder: plain questions in, a model-ready prompt out.</figcaption>
@@ -334,17 +337,35 @@
           <div class="shot">
             <picture data-theme-src>
               <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/video-dark.webp">
-              <img src="assets/screenshots/video-light.webp" width="2880" height="1800" loading="lazy" decoding="async" alt="The video mode: a prompt, frame count and fps fields, guide images anchored at frame indexes, and a rendered clip in the gallery.">
+              <img src="assets/screenshots/video-light.webp" width="2880" height="1800" loading="lazy" decoding="async" alt="Video mode: two reference pictures and a prompt in the composer, with size, duration and reference settings in the inspector.">
             </picture>
           </div>
-          <figcaption>Video mode with image and audio guides anchored to frames.</figcaption>
+          <figcaption>Video mode with two reference pictures.</figcaption>
+        </figure>
+      </article>
+      <article class="cell cell-wide">
+        <div>
+          <span class="cell-idx">New</span>
+          <h3>Models you can add and remove</h3>
+          <p>Open <strong>Models</strong> in the sidebar to see each one's size and whether it suits your computer.
+            Downloads come from the official sources, are checked, and can be paused. Deleting shows what goes and how
+            much space comes back.</p>
+        </div>
+        <figure>
+          <div class="shot">
+            <picture data-theme-src>
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/models-dark.webp">
+              <img src="assets/screenshots/models-light.webp" width="2240" height="1680" loading="lazy" decoding="async" alt="The Models page: FLUX.2 Klein listed as on this computer with a Delete button, and MiniMax H3 sets below it with Download buttons and sizes.">
+            </picture>
+          </div>
+          <figcaption>The Models page, on a computer with one model installed.</figcaption>
         </figure>
       </article>
       <article class="cell">
         <span class="cell-idx">04</span>
         <h3>A gallery that stays home</h3>
-        <p>Outputs land in your ComfyUI output folder and stay there. Filter by mode or model, open a lightbox,
-          download, or delete a batch.</p>
+        <p>Outputs land in your ComfyUI output folder and stay there. Search by prompt or seed, compare results
+            full size, and send any of them back for another edit.</p>
       </article>
       <article class="cell">
         <span class="cell-idx">05</span>
@@ -366,19 +387,19 @@
       <span class="kicker">Requirements</span>
       <div>
         <h2>What you need before the <em>first image</em>.</h2>
-        <p class="sub">SUTDio drives an existing ComfyUI; it does not download one yet. If that sentence is new to
-          you, work through the <a href="install.html">install guide</a> and you will be fine.</p>
+        <p class="sub">A Windows computer with an NVIDIA GPU, and free disk space. Setup installs the rest. The
+          <a href="install.html">install guide</a> shows each step.</p>
       </div>
     </header>
     <div class="reveal">
       <ul class="clean prose">
         <li><strong>Windows 10 or later</strong> for the installer. On Linux or macOS, <a href="install.html#source">run it from source</a> with Python 3.12 or newer and open it in a browser.</li>
-        <li><strong>ComfyUI</strong> that supports MiniMax H3, either the current release with the built-in H3 nodes or the H3 Studio custom nodes.</li>
-        <li><strong>A model file.</strong> A MiniMax H3 checkpoint, from about 27 GB for the quantized sets to
-          38 GB for the full one. This version runs H3 checkpoints only; models for 4 and 6 GB cards arrive
-          with v1.0.</li>
-        <li><strong>Disk.</strong> About 260 MB for the app, around 2 GB for ComfyUI, then the model. Leave 50 GB
-          free if you plan to generate video.</li>
+        <li><strong>An NVIDIA GPU</strong> with at least 4 GB of memory. Setup still works without one, but has no
+          model to suggest.</li>
+        <li><strong>A model.</strong> Setup downloads the one you pick: FLUX.2 Klein is 12.5 GB and MiniMax H3 is 29 to
+          49 GB. You can add MOSS-Image (14.4 GB) or H3 video (37.5 GB) later, under Models.</li>
+        <li><strong>Disk.</strong> About 260 MB for the app, roughly 7 GB for ComfyUI and PyTorch, then the model. An SSD makes
+          loading much faster.</li>
       </ul>
     </div>
     <div class="card checker reveal" id="checker" hidden>
@@ -388,33 +409,36 @@
           <fieldset><legend>GPU memory</legend><div class="seg"><label class="seg-opt"><input type="radio" name="vram" value="0"><span>None or under 4 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="4"><span>4 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="6"><span>6 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="8"><span>8 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="12"><span>12 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="16"><span>16 GB</span></label><label class="seg-opt"><input type="radio" name="vram" value="24"><span>24 GB or more</span></label></div></fieldset>
           <fieldset><legend>System RAM</legend><div class="seg"><label class="seg-opt"><input type="radio" name="ram" value="8"><span>8 GB</span></label><label class="seg-opt"><input type="radio" name="ram" value="16"><span>16 GB</span></label><label class="seg-opt"><input type="radio" name="ram" value="32"><span>32 GB</span></label><label class="seg-opt"><input type="radio" name="ram" value="64"><span>64 GB or more</span></label></div></fieldset>
           <p class="checker-how" id="checker-how">Not sure? On Windows, open Task Manager, then Performance. Under GPU,
-            read <strong>Dedicated GPU memory</strong>; under Memory, read the total at the top right.</p>
+            read <strong>Dedicated GPU memory</strong>; under Memory, read the total at the top right. The answer assumes an NVIDIA card.</p>
         </form>
         <output class="verdict" data-tone="idle" aria-live="polite">
           <span class="verdict-k">Your answer</span>
           <span class="verdict-h">Pick your GPU memory and RAM.</span>
-          <span class="verdict-p">The answer follows the table below, and every H3 set also needs 27 to 38 GB of free disk.</span>
+          <span class="verdict-p">The answer follows the same rules as the setup wizard.</span>
           <a class="btn verdict-cta" href="{{DOWNLOAD_URL}}" hidden>Download for Windows</a>
-          <a class="btn-quiet verdict-alt" href="https://github.com/PyaesoneP/SUTDio/issues/22" hidden>Follow the v1.0 work</a>
+          <a class="btn-quiet verdict-alt" href="https://github.com/PyaesoneP/SUTDio/blob/main/docs/hardware-qa.md" hidden>See what was tested</a>
         </output>
       </div>
     </div>
     <details class="card tbl-card tbl-more reveal" open>
-      <summary>Every GPU, in one table</summary>
+      <summary>Every NVIDIA GPU, in one table</summary>
       <div class="tbl-wrap">
         <table>
-          <caption>What each GPU can carry today. H3 wants 8 GB or more; v1.0 adds models for smaller cards.</caption>
+          <caption>What setup suggests. Results for cards under 12 GB were simulated on a 12 GB laptop, not measured on
+              real ones.</caption>
           <thead>
             <tr><th scope="col">GPU memory</th><th scope="col">System RAM</th><th scope="col">What to run</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">24 GB</th><td>32 GB+</td><td>Full precision H3, batches, video at 720p</td></tr>
-            <tr><th scope="row">16 GB</th><td>32 GB+</td><td>H3 quantized, comfortable headroom</td></tr>
-            <tr><th scope="row">12 GB</th><td>32 GB+</td><td>H3 pruned int8, the setup the gallery was made on</td></tr>
-            <tr><th scope="row">8 GB</th><td>32 GB+</td><td>H3 GGUF int8 or fp8, the common student laptop</td></tr>
-            <tr><th scope="row">8 GB</th><td>under 32 GB</td><td>Expect heavy paging; a smaller model is the faster choice</td></tr>
-            <tr><th scope="row">6 GB</th><td>16 GB+</td><td>No H3 set fits, smaller models arrive in v1.0</td></tr>
-            <tr><th scope="row">4 GB or none</th><td>16 GB+</td><td>No H3 path today, v1.0 targets these machines</td></tr>
+            <tr><th scope="row">24 GB</th><td>32 GB+</td><td>MiniMax H3, every set</td></tr>
+            <tr><th scope="row">24 GB</th><td>under 32 GB</td><td>MiniMax H3, the 4-bit set</td></tr>
+            <tr><th scope="row">8 to 16 GB</th><td>32 GB+</td><td>MiniMax H3, or FLUX.2 Klein for speed</td></tr>
+            <tr><th scope="row">8 to 16 GB</th><td>16 GB</td><td>FLUX.2 Klein</td></tr>
+            <tr><th scope="row">6 GB</th><td>16 GB+</td><td>FLUX.2 Klein, may be slow</td></tr>
+            <tr><th scope="row">6 to 16 GB</th><td>8 GB</td><td>FLUX.2 Klein, experimental</td></tr>
+            <tr><th scope="row">4 GB</th><td>16 GB+</td><td>FLUX.2 Klein, experimental</td></tr>
+            <tr><th scope="row">4 GB</th><td>8 GB</td><td>No model fits yet</td></tr>
+            <tr><th scope="row">Under 4 GB, or not NVIDIA</th><td>any</td><td>No model fits yet</td></tr>
           </tbody>
         </table>
       </div>
@@ -427,8 +451,8 @@
         <div>
           <span class="kicker">Privacy</span>
           <h2 class="h-sm" style="margin-top:16px">Nothing leaves your <em>machine</em>.</h2>
-          <p class="sub">SUTDio has no server. The only requests it makes are the ones you start, to your own
-            ComfyUI on your own machine.</p>
+          <p class="sub">Your prompts and pictures go to ComfyUI on your own computer and nowhere else. SUTDio goes online
+            only when you ask it to install something or download a model.</p>
         </div>
         <ul class="clean tick">
           <li><strong>No account.</strong> No sign-in, no licence key, no quota.</li>
@@ -443,9 +467,8 @@
       <div class="roadmap">
         <span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 18h4l3-9 3 6 2-3h4"/></svg></span>
         <p style="margin:0;color:var(--dim);font-size:15.5px;line-height:1.55">
-          <strong style="color:var(--ink)">The v1.0 goal.</strong> Setup becomes one click: SUTDio installs ComfyUI,
-          adds the right nodes, and picks a model that fits your GPU and RAM, with sizes stated before anything
-          downloads. It is being built now, in the open.
+          <strong style="color:var(--ink)">Still a pilot.</strong> Next is testing on real student laptops, above all
+          the smaller ones. <a href="known-issues.html">Known issues</a> says what has not been tried yet.
         </p>
       </div>
     </div>
@@ -492,9 +515,9 @@
       <details>
         <summary>Do I need ComfyUI first?</summary>
         <div class="a">
-          <p>Yes, for this version. SUTDio is a front end: it needs a working ComfyUI with a MiniMax H3 model to
-            talk to. The <a href="install.html">install guide</a> is ten minutes of following steps.</p>
-          <p>Removing that step is the whole point of the v1.0 setup wizard, which is in progress now.</p>
+          <p>No. SUTDio installs its own copy the first time you open it, in your user profile and without admin
+            rights. If you already have ComfyUI, choose it under <strong>Advanced</strong> on the setup screen and
+            nothing is installed twice.</p>
         </div>
       </details>
       <details id="smartscreen">
@@ -503,8 +526,7 @@
           <p>Pilot builds are not code-signed yet, so SmartScreen shows a warning the first time. On the dialog
             choose <strong>More info</strong>, then <strong>Run anyway</strong>
             (<a href="#first-run">see the two steps</a>).</p>
-          <p>If you would rather check the file first, compare its SHA-256 with the one printed on this page, or
-            download the <code>SUTDio-SHA256.txt</code> file attached to the CI run that built it. The
+          <p>If you would rather check the file first, compare its SHA-256 with the one printed on this page, or with <code>SUTDio-SHA256.txt</code> on the release page. The
             <a href="https://github.com/PyaesoneP/SUTDio">source is public</a> and the build runs in CI, so you can
             read exactly what ships.</p>
         </div>
@@ -512,8 +534,8 @@
       <details>
         <summary>Do I need an internet connection?</summary>
         <div class="a">
-          <p>To download the installer and the model files, yes. After that, generation is entirely local: prompts,
-            images and video never leave the machine.</p>
+          <p>For the installer, setup and model downloads, yes. After that you can generate offline: prompts, images
+            and video never leave the machine.</p>
         </div>
       </details>
       <details>
@@ -521,6 +543,7 @@
         <div class="a">
           <ul>
             <li>Images and video: your ComfyUI <code>output/</code> folder, where ComfyUI puts everything it makes.</li>
+            <li>ComfyUI and the models, if SUTDio installed them: <code>%LOCALAPPDATA%\SUTDio</code>.</li>
             <li>Settings: <code>%APPDATA%\SUTDio\config.json</code>.</li>
             <li>Run log: <code>%APPDATA%\SUTDio\runs.jsonl</code>, kept when you uninstall.</li>
           </ul>
@@ -529,7 +552,8 @@
       <details>
         <summary>Can I use this in coursework?</summary>
         <div class="a">
-          <p>Yes. SUTDio is Apache-2.0, free for any use. The run log exists so you can declare exactly which model
+          <p>Yes. SUTDio itself is Apache-2.0, free for any use. Each model has its own licence, linked next to its
+            download button. The run log exists so you can declare exactly which model
             and settings produced a given image, which is usually what a submission asks for.
             <a href="#coursework">See what one record looks like</a>.</p>
         </div>
@@ -537,9 +561,9 @@
       <details>
         <summary>How much disk space does it take?</summary>
         <div class="a">
-          <p>About 260 MB for the app, roughly 2 GB for ComfyUI and its Python environment, then 27 to 38 GB for the
-            MiniMax H3 set you choose. The smaller models on the roadmap are 9 GB and 2.1 GB, which is exactly why
-            the setup wizard will state the size before it downloads anything.</p>
+          <p>About 260 MB for the app, roughly 7 GB for ComfyUI and PyTorch, then 12.5 GB for FLUX.2 Klein or 29 to
+            49 GB for MiniMax H3. Every size is shown before a download starts, and <strong>Models</strong> in the
+            sidebar deletes the ones you no longer need.</p>
         </div>
       </details>
       <details>

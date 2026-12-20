@@ -203,15 +203,17 @@
      picked here leaves the page. */
   var checker = document.getElementById('checker');
   if (checker) {
-    var DISK = ' Leave 27 to 38 GB free for the model set.';
+    /* The same minimums as desktop/wizard/models.json, for an NVIDIA card. */
     var answer = function (vram, ram) {
-      if (vram < 6) return ['wait', 'Not with H3 today.', 'No H3 set fits under 6 GB of GPU memory. v1.0 targets these machines with smaller models, and states their sizes before anything downloads.'];
-      if (vram < 8) return ['wait', 'Not yet.', 'No H3 set fits in 6 GB. Smaller models for 6 GB cards arrive with v1.0.'];
-      if (ram < 32) return ['maybe', 'It runs, slowly.', 'Every H3 set assumes 32 GB of system RAM. With less, expect heavy paging; a smaller model from v1.0 will be the faster choice.' + DISK];
-      if (vram < 12) return ['go', 'Yes: H3 GGUF int8 or fp8.', 'This is the common student laptop.' + DISK];
-      if (vram < 16) return ['go', 'Yes: H3 pruned int8.', 'Every image in the gallery was made this way, on a 12 GB laptop GPU, up to 16.8 MP.' + DISK];
-      if (vram < 24) return ['go', 'Yes, with headroom.', 'H3 quantized runs with room to spare.' + DISK];
-      return ['go', 'Yes, all of it.', 'Full precision H3, batches, and video at 720p.' + DISK];
+      var FLUX = ' It is a 12.5 GB download and makes and edits images.';
+      if (vram < 4) return ['wait', 'Not yet.', 'The smallest model needs an NVIDIA GPU with at least 4 GB of memory.'];
+      if (vram < 6 && ram < 16) return ['wait', 'Not yet.', 'On a 4 GB card, the smallest model needs 16 GB of system RAM.'];
+      if (vram < 6 || (vram < 24 && ram < 16)) return ['maybe', 'Maybe: FLUX.2 Klein, experimental.', 'It passed a simulation of this much memory, not a test on a real computer. You need an SSD, and should close other programs.' + FLUX];
+      if (vram < 8) return ['maybe', 'Yes, but it may be slow: FLUX.2 Klein.', 'It passed a simulation of a 6 GB card, not a test on a real one.' + FLUX];
+      if (vram < 24 && ram < 32) return ['go', 'Yes: FLUX.2 Klein.', 'MiniMax H3 needs 32 GB of system RAM on this card.' + FLUX];
+      if (vram < 24) return ['go', 'Yes: MiniMax H3.', 'Leave 29 to 38 GB free for it. FLUX.2 Klein is smaller and faster if you would rather not wait.'];
+      if (ram < 32) return ['go', 'Yes: MiniMax H3, the 4-bit set.', 'Leave 29 to 38 GB free for it. The largest set needs 32 GB of system RAM.'];
+      return ['go', 'Yes: every MiniMax H3 set.', 'Leave 29 to 49 GB free, depending on the set.'];
     };
     var out = checker.querySelector('.verdict');
     var pick = function (name) {

@@ -76,36 +76,39 @@
 
   <section class="section-tight wrap">
     <div class="card reveal" style="overflow:hidden">
-      <article class="issue" id="setup-manual">
-        <span class="chip planned">Planned for v1.0</span>
-        <h3>Setup is manual</h3>
-        <p>SUTDio does not install ComfyUI, the custom nodes or the model files yet, so a first run on a clean
-          machine means following the <a href="install.html">install guide</a> by hand. This is the biggest rough
-          edge in the pilot, and removing it is what the setup wizard is for: one click, with sizes stated before
-          anything downloads.</p>
-        <p class="meta">Tracked in <a href="https://github.com/PyaesoneP/SUTDio/issues/22">#22</a> and the five
-          issues under it.</p>
+      <article class="issue" id="setup-windows">
+        <span class="chip open">Open</span>
+        <h3>Setup is new, and needs testing on student laptops</h3>
+        <p>The setup wizard installs ComfyUI and a model for you. The whole run has worked on
+          one real Windows computer so far, and its parts are tested automatically. If a step fails, press
+          <strong>Copy details</strong> and paste that into a report. <strong>Try again</strong> keeps what was
+          already downloaded.</p>
+        <p class="meta">Tracked in <a href="https://github.com/PyaesoneP/SUTDio/issues/26">#26</a>.</p>
+      </article>
+      <article class="issue" id="delete-in-use">
+        <span class="chip open">Open</span>
+        <h3>Deleting a model while ComfyUI is using it</h3>
+        <p>Windows can refuse to delete a file that is open. SUTDio should then ask you to stop ComfyUI first, but
+          this has not been tried on a real Windows computer. If a delete fails, stop ComfyUI from the connection
+          menu and try again.</p>
       </article>
       <article class="issue" id="signing">
         <span class="chip open">Open</span>
         <h3>SmartScreen warns on the first run</h3>
         <p>Pilot installers are not code-signed, so Windows says the app is from an unknown publisher and hides the
-          Run button until you choose <strong>More info</strong>. That is expected for every build up to
-          <code>v0.3.0-beta.1</code>; signing is scheduled for the public release.</p>
-        <p>If you want proof the file is the one CI built, take its SHA-256 with
-          <code>Get-FileHash .\SUTDio-Setup-0.3.0-beta.1.exe</code> and compare it with
-          <code>SUTDio-SHA256.txt</code> attached to that build's workflow run, or with the value shown on the
+          Run button until you choose <strong>More info</strong>. That is expected for every pilot build.</p>
+        <p>If you want proof the file is the one CI built, take its SHA-256 with <code>Get-FileHash</code> in PowerShell and compare it with
+          <code>SUTDio-SHA256.txt</code> on the release page, or with the value shown on the
           <a href="index.html">download page</a>.</p>
-        <p class="meta">Tracked in <a href="https://github.com/PyaesoneP/SUTDio/issues/14">#14</a>.</p>
+
       </article>
       <article class="issue" id="weak-gpus">
-        <span class="chip planned">Planned for v1.0</span>
-        <h3>6 GB of VRAM or less cannot run H3</h3>
-        <p>The image modes need a MiniMax H3 checkpoint, and the smallest useful set wants 8 GB of memory and 32 GB
-          of RAM. On a 4 or 6 GB card there is nothing to pick today, and the model list stays empty.</p>
-        <p>Smaller models for those cards, FLUX.2 [klein] 4B, SDXL-Lightning and SD 1.5, arrive together with the
-          app support that can run them.</p>
-        <p class="meta">Tracked in <a href="https://github.com/PyaesoneP/SUTDio/issues/20">#20</a>.</p>
+        <span class="chip open">Open</span>
+        <h3>Small GPUs are offered a model nobody has tried on one</h3>
+        <p>Cards with 4 or 6 GB of memory, and computers with 8 GB of RAM, are offered FLUX.2 Klein. It passed a
+          simulation of that much memory on a 12 GB laptop, so setup calls it slow or experimental. MiniMax H3 still
+          needs 8 GB of GPU memory and 32 GB of RAM. Tell us how it runs on yours.</p>
+        <p class="meta">Tracked in <a href="https://github.com/PyaesoneP/SUTDio/issues/95">#95</a>.</p>
       </article>
       <article class="issue" id="two-profiles">
         <span class="chip open">Open</span>
@@ -127,8 +130,8 @@
       <article class="issue" id="video">
         <span class="chip open">Open</span>
         <h3>Video mode is hungrier than the image tabs</h3>
-        <p>A short clip decodes video and audio at the end, so it wants more free memory than a still and takes
-          longer. If a run dies near the end, close other GPU work, use <strong>Free VRAM</strong> in the connection
+        <p>Video has had much less testing than images. A 5-second clip took about four minutes on a 12 GB laptop.
+          It decodes video and audio at the end, so it wants more free memory than a still. If a run dies near the end, close other GPU work, use <strong>Free VRAM</strong> in the connection
           popover, and try fewer frames before you call it a bug.</p>
       </article>
       <article class="issue" id="no-mac-linux">
@@ -184,7 +187,7 @@
         <div class="prose">
           <h3>Four lines that save a day</h3>
           <ol>
-            <li>The version, from the bottom of Settings, and whether you installed or ran from source.</li>
+            <li>The version, from the installer's file name, and whether you installed or ran from source.</li>
             <li>Your GPU and how much memory it has, plus system RAM.</li>
             <li>What you expected, what happened, and whether Retry did anything.</li>
             <li>The last few lines of the ComfyUI console, or of the server output. Paste what you have: you choose
