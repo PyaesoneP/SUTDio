@@ -24,7 +24,7 @@ function app_({ mode = "t2i", values = {}, lists = {}, layout = [], loras = LORA
     imgCanvas: () => [1248, 832], loaderName: (a) => a.filename,
     opts: (node) => node === "LoadMoGeModel" ? moge : node === "CLIPLoader" ? encoders : loras };
   const api = new Function(...Object.keys(scope), `${helpers}\n${graphFn}\n${builders}\n${taskSync}\n${expand}
-    return { build: (seed) => buildMossImage(Graph(), seed), mossErrors, mossLayoutPrompt, setMossDefaults, syncMossTask, buildExpand, canExpand, expandEncoder, missingWords,
+    return { build: (seed) => buildMossImage(Graph(), seed), mossErrors, mossLayoutPrompt, setMossDefaults, syncMossTask, buildExpand, expandInstructions, canExpand, expandEncoder, missingWords,
       samplingProfileForProfiles, isProfileFamilyChange, profileForName, textEncoderFamily };`)(...Object.values(scope));
   return { ...api, v, S };
 }
@@ -137,12 +137,12 @@ test("switching models recognises MOSS-Image as its own family", () => {
 });
 
 test("Expand sends the idea to the text encoder and notices lost wording", () => {
-  const a = app_(), g = a.buildExpand('A poster that says "OPEN DAY"', pic("idea.png"), 5);
+  const a = app_(), g = a.buildExpand('A poster that says "OPEN DAY"', [pic("idea.png")], 5, "be brief");
   const t = one(g, "TextGenerateV2");
   assert.equal(t.prompt, 'A poster that says "OPEN DAY"');
   assert.equal(t["sampling_mode.seed"], 5);
   assert.ok(t["images.image1"]);
-  assert.equal(one(a.buildExpand("x", null, 5), "TextGenerateV2")["images.image1"], undefined);
+  assert.equal(one(a.buildExpand("x", [], 5, "be brief"), "TextGenerateV2")["images.image1"], undefined);
   assert.deepEqual(a.missingWords('"OPEN DAY" and “Hall 2”', 'It reads "OPEN\nDAY" in red.'), ["Hall 2"]);
 });
 
@@ -182,12 +182,15 @@ test("Undo is offered only while the prompt box still holds the expanded text", 
 
 test("H3 expands with Qwen3.5, not with its own encoder, and never sends MOSS-Image's picture settings", () => {
   const h3 = { model: "minimax_h3_image_pruned_nvfp4.safetensors", te: "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors" };
-  const a = app_({ values: h3 }), g = a.buildExpand("a cat", null, 5);
+  const a = app_({ values: h3 }), g = a.buildExpand("a cat", [], 5, "be brief");
   assert.deepEqual([one(g, "CLIPLoader").clip_name, one(g, "CLIPLoader").type], [TE, "minimax"]);
-  assert.notEqual(one(g, "PrimitiveStringMultiline").value, one(app_().buildExpand("a cat", null, 5), "PrimitiveStringMultiline").value);
+  assert.equal(one(g, "PrimitiveStringMultiline").value, "be brief");
   assert.equal(a.canExpand(), true);
   assert.equal(app_({ values: h3, encoders: [h3.te] }).expandEncoder(), undefined);
-  assert.equal(app_({ values: h3, mode: "i2i" }).canExpand(), false);
+  for (const mode of ["i2i", "multi"]) {
+    assert.equal(app_({ values: h3, mode }).canExpand(), true);
+    assert.equal(app_({ mode }).canExpand(), false); // MOSS-Image edits have not been tested with it
+  }
   assert.equal(app_({ mode: "video" }).canExpand(), false);
   assert.equal(app_({ values: { model: "flux-2-klein-4b-fp8.safetensors" } }).canExpand(), false);
 });
@@ -196,4 +199,19 @@ test("a quote split into separate lines is not reported as lost, but a changed o
   const { missingWords } = app_(), before = 'A notice: "Blue, wooden handle. Return to Block 5"';
   assert.deepEqual(missingWords(before, 'It reads "Blue, wooden handle." and, below, "Return to Block 5".'), []);
   assert.deepEqual(missingWords(before, 'It reads "Blue, wooden handle." and, below, "Return to Block 6".'), ["Blue, wooden handle. Return to Block 5"]);
+});
+
+test("H3 edits are expanded with the whole MIT-licensed edit guide and every picture in order", async (t) => {
+  const h3 = { model: "minimax_h3_image_pruned_nvfp4.safetensors" }, asked = [];
+  const guide = fs.readFileSync(new URL("../../docs/prompt-guide-edit.md", import.meta.url), "utf8");
+  t.mock.method(globalThis, "fetch", async (url) => { asked.push(url); return { ok: true, text: async () => guide }; });
+  const a = app_({ values: h3, mode: "multi" }), system = await a.expandInstructions();
+  assert.deepEqual(asked, ["/docs/prompt-guide-edit.md"]);
+  assert.ok(system.startsWith("# Reference-image edit prompt writing guide")); // the provenance note is for people
+  assert.ok(system.includes("### A new poster with exact property transfer") && system.includes("Reply with the prompt only"));
+  const g = a.buildExpand("put the cat next to the mug", [pic("mug.png"), pic("cat.png")], 5, system), n = one(g, "TextGenerateV2");
+  const file = (k) => g[g[n[k][0]].inputs.image[0]].inputs.image;
+  assert.deepEqual([file("images.image1"), file("images.image2"), n["images.image3"]], ["mug.png", "cat.png", undefined]);
+  const t2i = app_({ values: h3 });
+  assert.notEqual(await t2i.expandInstructions(), await app_().expandInstructions());
 });

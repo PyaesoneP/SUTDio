@@ -1413,7 +1413,16 @@ Reply with the description only: no title, notes, options, markdown or questions
 - Choose concrete materials, colours and textures over words like "premium", "stunning" or "8k". Respect a minimal design instead of filling it.
 - Write 150 to 350 words of flowing prose. Every sentence must add something visible.`;
 const EXPAND = { moss: { type: 'moss_image', system: MOSS_EXPAND, top_k: 64, min_p: 0.05 }, h3: { type: 'minimax', system: H3_EXPAND, top_k: 20, min_p: 0 } };
-const canExpand = () => S.mode === 't2i' && !!EXPAND[imageFamily()];
+const isEditMode = () => ['i2i', 'multi'].includes(S.mode);
+const canExpand = () => S.mode === 't2i' ? !!EXPAND[imageFamily()] : isEditMode() && imageFamily() === 'h3';
+// H3 edits follow MiniMax's whole edit guide: in blind tests it beat a condensed version of it.
+async function expandInstructions() {
+  if (!isEditMode()) return EXPAND[imageFamily()].system;
+  const r = await fetch('/docs/prompt-guide-edit.md');
+  if (!r.ok) throw new Error('the edit guide could not be read');
+  const guide = await r.text();
+  return guide.slice(guide.indexOf('\n# ') + 1).trim() + `\n\n## Your task\n\nLook at the supplied pictures and turn the user's request into one complete edit prompt in English, following the guide. Reply with the prompt only: no title, notes, options, markdown or questions.`;
+}
 const expandEncoder = () => mossImage() ? val('te') : opts('CLIPLoader', 'clip_name').find(isMossTextEncoderName);
 const quotedWords = text => [...text.matchAll(/"([^"]+)"|“([^”]+)”/g)].map(m => (m[1] || m[2]).trim()).filter(Boolean);
 function missingWords(before, after) {
@@ -1422,15 +1431,15 @@ function missingWords(before, after) {
   const kept = w => text.includes(flat(w)) || w.split(/[.!?]\s+|\n/).map(flat).filter(Boolean).every(part => text.includes(part));
   return [...new Set(quotedWords(before))].filter(w => !kept(w));
 }
-function buildExpand(prompt, picture, seed) {
+function buildExpand(prompt, pictures, seed, system) {
   const g = Graph(), how = EXPAND[imageFamily()];
   const clip = g.add('CLIPLoader', { clip_name: expandEncoder(), type: how.type, device: 'default' });
   const inputs = { clip: L(clip), prompt, max_length: 2048, thinking: false, use_default_template: true, mtp: 'auto',
-    system_prompt: L(g.add('PrimitiveStringMultiline', { value: how.system })),
+    system_prompt: L(g.add('PrimitiveStringMultiline', { value: system })),
     sampling_mode: 'on', 'sampling_mode.temperature': 0.7, 'sampling_mode.top_k': how.top_k, 'sampling_mode.top_p': 0.95, 'sampling_mode.min_p': how.min_p,
     'sampling_mode.repetition_penalty': 1, 'sampling_mode.presence_penalty': 0, 'sampling_mode.seed': seed };
-  if (picture) inputs['images.image1'] = L(g.add('ImageScaleToTotalPixels', {
-    image: L(g.add('LoadImage', { image: loaderName(picture) })), upscale_method: 'lanczos', megapixels: 1, resolution_steps: 32 }));
+  pictures.forEach((a, i) => { inputs[`images.image${i + 1}`] = L(g.add('ImageScaleToTotalPixels', {
+    image: L(g.add('LoadImage', { image: loaderName(a) })), upscale_method: 'lanczos', megapixels: 1, resolution_steps: 32 })); });
   g.add('PreviewAny', { source: L(g.add('TextGenerateV2', inputs)) });
   return g.p;
 }
@@ -1451,18 +1460,21 @@ async function waitForText(id) {
 }
 async function expandPrompt() {
   const before = val('prompt'), family = imageFamily(), btn = $('#expandBtn');
-  const picture = family === 'moss' && val('ctlKind') === 'idea' ? S.lists.control[0] : null;
+  const sources = () => isEditMode() ? S.lists[S.mode] : family === 'moss' && val('ctlKind') === 'idea' ? S.lists.control.slice(0, 1) : [];
+  const pictures = [...sources()], mode = S.mode;
   showErr('');
-  if (!before.trim() && !picture) return showErr('Write a short idea first, then expand it.');
+  if (isEditMode() && !pictures.length) return showErr('Add the picture to edit first, so Expand can look at it.');
+  if (!before.trim() && (isEditMode() || !pictures.length)) return showErr(`Write a short ${isEditMode() ? 'instruction' : 'idea'} first, then expand it.`);
   if (!S.info.TextGenerateV2) return showErr('Expand needs a newer ComfyUI. Update it, then reload this page.');
   if (!expandEncoder()) return showErr('Expand needs a text model: put qwen3.5_9b_w4a8_gptq.safetensors (7.3 GB, from Comfy-Org/Qwen3.5 on Hugging Face) in models/text_encoders, then reload this page.');
   btn.disabled = true; $('span', btn).textContent = 'Expanding…';
   try {
-    const { prompt_id } = await post('prompt', { prompt: buildExpand(before.trim() || 'Describe this picture.', picture, randSeed()), client_id: CID });
+    const { prompt_id } = await post('prompt', { prompt: buildExpand(before.trim() || 'Describe this picture.', pictures, randSeed(), await expandInstructions()), client_id: CID });
     const text = await waitForText(prompt_id);
     if (!text) throw new Error('ComfyUI returned no text');
-    if (val('prompt') !== before || imageFamily() !== family || !canExpand())
-      return toast('warn', 'Prompt left as it is', 'You changed it or moved to another tab while it was being expanded.');
+    const now = sources(), samePictures = now.length === pictures.length && now.every((a, i) => a === pictures[i]);
+    if (val('prompt') !== before || imageFamily() !== family || S.mode !== mode || !samePictures)
+      return toast('warn', 'Prompt left as it is', 'You changed it, its pictures or the tab while it was being expanded.');
     setVal('prompt', text); S.expanded = { before, after: val('prompt') }; S.promptSource = 'expanded';
     persistForm(); refresh();
     const lost = missingWords(before, text);
