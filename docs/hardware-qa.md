@@ -14,7 +14,7 @@ not flip a status.
   `~/comfyui/repo`, PyTorch 2.15.0+cu132
 - Tier by `desktop/wizard/detect.js`: `vram8-ram32` (12 GiB VRAM, 32 GB RAM class),
   not `vram16`. A clean pass here would therefore be evidence for the 8 to 15 GB
-  class as well as for 16 GB, but no tier text is changed until such a run exists.
+  class as well as for 16 GB.
 - GPU occupancy during the first session: the agent server (`basalt`, PID 440054) held
   9,888 MiB of the card, leaving about 2,055 MiB free. It was not stopped.
 
@@ -47,8 +47,6 @@ sampled about every 200 ms and is the total for the card.
 
 - Output quality: the product and portrait images were clean, including hands. Text is less
   reliable: one of two posters doubled a letter and ran off the edge of the sheet.
-- The `vram8`, `vram6` and `low` tiers still return no model and their warning, checked
-  through `recommend()`.
 - The app graph came from the real `buildFlux2KleinImage` in `static/app.js`, queued directly
   to ComfyUI. The browser UI was not clicked through.
 
@@ -71,11 +69,51 @@ own run times, which are taken after the model is loaded.
   said "on the table"; the two-picture prompt named a spot and was placed correctly.
 - Not tested: the base variant, LoRAs with edits, and editing photos of people.
 
+### Less memory, simulated
+
+Same machine and ComfyUI, started with the flags the wizard and Start ComfyUI use
+(`--disable-pinned-memory --fp16-intermediates --fast-disk`). A second process held VRAM so
+that only 7,500 or 5,500 MiB was free. For the 16 GB RAM rows, a cgroup held ComfyUI to 12 GB
+of RAM, file cache included, with no swap. Model files were dropped from the cache before each
+column. Times are wall seconds, one run each.
+
+| Run | 12 GB card | 7.5 GB free | 7.5 GB free, 12 GB RAM | 5.5 GB free, 12 GB RAM |
+| --- | --- | --- | --- | --- |
+| FLUX.2 smoke test, 512x512, first load | 9.8 | 10.1 | 9.8 | 10.3 |
+| FLUX.2 1024x1024, new prompt (2 runs) | 2.7, 2.7 | 3.1, 3.0 | 4.2, 8.2 | 10.1, 9.5 |
+| FLUX.2 edit, 1 picture | 5.1 | 5.5 | 11.5 | 12.5 |
+| FLUX.2 edit, 4 pictures | 16.0 | 16.5 | 22.5 | 23.0 |
+| H3 `h3-int8-nvfp4` smoke test, after FLUX.2 | 25.8 | 43.4 | 44.2 | not run |
+| H3 `h3-int8-nvfp4` 1024x1024, 6 steps | 24.3 | 56.5 | 53.9 | not run |
+
+- No run failed. Images made with a fixed seed looked the same in every column.
+- H3 also passed on the full card with 12 GB of RAM (37.4 s smoke, 42.9 s at 1024x1024), and
+  its smoke test passed with 5.5 GB free and normal RAM (25.2 s).
+
+FLUX.2 again with less of both, same method:
+
+| Run | 5.5 GB free, 5 GB RAM | 3.5 GB free, 12 GB RAM | 3.5 GB free, 5 GB RAM |
+| --- | --- | --- | --- |
+| Smoke test, 512x512, first load | 10.4 | 10.2 | 11.2 |
+| 1024x1024, new prompt (2 runs) | 9.5, 9.7 | 10.3, 10.1 | 9.5, 9.5 |
+| Edit, 1 picture | 12.9 | 12.4 | 13.0 |
+| Edit, 4 pictures | 25.0 | 22.1 | 22.5 |
+
+- These also passed, and the fixed-seed images were identical to the full card's.
+- With little memory, most of the time is probably disk reads: the encoder and image model are
+  about 11 GiB, and this SSD reads 1.7 GB/s. A SATA SSD or hard disk would be much slower.
+- The wizard offers FLUX.2 without a caution from 8 GB of VRAM and 16 GB of RAM, where the 5.5 GB
+  run leaves room for Windows and other programs. Below that it says "may be slow" (6 GB cards)
+  or "experimental" (8 GB of RAM, or 4 GB cards). 4 GB of VRAM with 8 GB of RAM is not offered.
+- H3's minimums are unchanged. These runs suggest 32 GB of RAM is stricter than it has to be,
+  but they used `h3-int8-nvfp4`, not the recommended `h3-w4a8`, and no real 16 GB machine.
+
 Limits of this evidence:
 
 - ComfyUI loads weights dynamically and fills most of the card, so these peaks are not
-  minimum requirements. They say nothing about an 8 GB card.
-- The card has 12 GB. The pass is taken to cover 16 GB, but no 16 GB card was tested.
+  minimum requirements.
+- The 8 GB and 16 GB RAM results are simulated. ComfyUI still saw a 12 GB card, and the GPU
+  and SSD are faster than in many laptops with less memory. No real 4, 6, 8 or 16 GB card was tested.
 - The wizard pins ComfyUI v0.49.0. This run used 0.46.0.
 - The first load may have been helped by files already cached in RAM.
 

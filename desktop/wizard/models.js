@@ -1,13 +1,14 @@
 // Model recommendation and download for the setup wizard (docs/wizard-spec.md phase 2,
 // issue #20). models.json pins every file by URL (an official repo at a fixed revision),
-// SHA256, size and ComfyUI subfolder. The tier from detect.js picks a primary set and at
-// most two alternatives. Downloads go through download.js, so the allowlist, resume and
+// SHA256, size and ComfyUI subfolder, and gives each set the VRAM and RAM it needs. The
+// first set that fits is the primary pick, with at most two alternatives. Downloads go through download.js, so the allowlist, resume and
 // checksum rules apply to every byte. Nothing is fetched until the student picks a model.
 "use strict";
 
 const fs = require("fs");
 const path = require("path");
 const { download, hashFile, WEIGHT_REPOS } = require("./download");
+const { TIERS } = require("./detect");
 const MANIFEST = require("./models.json");
 
 const GIB = 1024 ** 3;
@@ -54,35 +55,52 @@ function describe(id, manifest = MANIFEST) {
            bytes: setBytes(id, manifest), files: m.files.length };
 }
 
+// The VRAM and RAM to size for, in GiB. VRAM and the least RAM come from the tier, so a tier
+// picked by hand counts; RAM above that is what the machine really has.
+function capacity(tier, ramBytes) {
+  const t = TIERS.find((x) => x.key === tier) || TIERS.at(-1);
+  const ram = Math.max(t.ram, (ramBytes || 0) / GIB);
+  return { vram: t.vram, ram: t.ramBelow ? Math.min(ram, t.ramBelow - 1) : ram };
+}
+
+// A set's `needs` lists the machines it runs on; meeting any one entry is enough. H3 has two:
+// a big card holds either of its large files, a smaller one must offload into system RAM.
+// Entries go from roomy to tight; the first one met gives the `caution` to show, if any.
+function runsOn(model, { vram, ram }) {
+  return model.needs.find((n) => vram >= n.vram && ram >= n.ram);
+}
+
 // What the wizard shows for a tier: the primary pick, up to two alternatives, a warning
 // stated before any download, and whether the drive has room for what is left to fetch.
 // `remaining(id)` gives the bytes still missing for a set; when the student already has
-// part of a set the tier allows, the set with the least left to download becomes the
-// primary pick. `primary` is null when no set fits; setup can still finish without one.
-function recommend(tier, { freeBytes = null, manifest = MANIFEST, remaining = null } = {}) {
-  const t = manifest.tiers[tier] || manifest.tiers.low;
+// part of a set that fits, the set with the least left to download becomes the primary
+// pick; otherwise the order in models.json decides. `primary` is null when no set fits;
+// setup can still finish without one.
+function recommend(tier, { ramBytes = 0, freeBytes = null, manifest = MANIFEST, remaining = null } = {}) {
+  const machine = capacity(tier, ramBytes);
   const left = (id) => (remaining ? remaining(id) : setBytes(id, manifest));
   const card = (id) => {
     const d = describe(id, manifest);
     const r = left(id);
     return { ...d, remaining: r, have: d.bytes - r, fits: freeBytes == null || freeBytes >= r + DISK_MARGIN };
   };
-  const eligible = (id) => {
-    const model = manifest.models[id];
-    return model && model.status !== "candidate";
-  };
-  let ids = [t.primary, ...(t.alternatives || [])].filter((id) => id && eligible(id)).map(card);
+  let ids = Object.entries(manifest.models)
+    .filter(([, m]) => m.status !== "candidate" && runsOn(m, machine))
+    .map(([id]) => card(id));
   const started = ids.filter((c) => c.have > 0);
   if (started.length) {
     const best = started.reduce((a, b) => (b.remaining < a.remaining ? b : a));
     ids = [best, ...ids.filter((c) => c !== best)];
   }
-  const primaryBlocked = t.primary && !eligible(t.primary);
+  ids = ids.slice(0, 3);
+  const cautions = new Set(ids.map((c) => runsOn(manifest.models[c.id], machine).caution));
+  const warnings = ids.length ? [manifest.warnings[tier], ...[...cautions].map((c) => manifest.cautions[c])]
+    : [manifest.noFit[tier] || manifest.noFit.low];
   return {
     tier,
-    primary: primaryBlocked ? null : ids[0] || null,
-    alternatives: primaryBlocked ? ids.slice(0, 2) : ids.slice(1, 3),
-    warning: t.warning || null,
+    primary: ids[0] || null,
+    alternatives: ids.slice(1),
+    warning: warnings.filter(Boolean).join(" ") || null,
   };
 }
 

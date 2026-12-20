@@ -1,5 +1,5 @@
 // Model manifest and recommendation: every pinned file is an official, allowlisted,
-// checksummed URL; tiers map to sets per the spec; downloads resume per file; and an
+// checksummed URL; sets are offered by the VRAM and RAM they need; downloads resume per file; and an
 // existing weights folder is recognized by hash instead of downloaded.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const M = require("../wizard/models.js");
 const { allowed, WEIGHT_REPOS } = require("../wizard/download.js");
-const { TIERS } = require("../wizard/detect.js");
+const { TIERS, tierFor } = require("../wizard/detect.js");
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "sutdio-models-"));
 const GIB = 1024 ** 3;
@@ -30,28 +30,66 @@ test("every manifest file is pinned, checksummed and from an official repo", () 
   }
 });
 
-test("every set names known files and every tier from detect.js has an entry", () => {
+test("every set names known files and says what it needs", () => {
   for (const m of Object.values(M.MANIFEST.models)) {
     for (const f of m.files) assert.ok(M.MANIFEST.files[f], f);
     assert.ok(m.licenseUrl.startsWith("https://"));
+    assert.ok(m.needs.length);
+    for (const n of m.needs) {
+      assert.ok(n.vram > 0 && n.ram >= 0);
+      if (n.caution) assert.ok(M.MANIFEST.cautions[n.caution], n.caution);
+    }
   }
-  for (const t of TIERS) {
-    const entry = M.MANIFEST.tiers[t.key];
-    assert.ok(entry, t.key);
-    for (const id of [entry.primary, ...entry.alternatives].filter(Boolean)) assert.ok(M.MANIFEST.models[id], id);
-    if (!entry.primary) assert.ok(entry.warning, `${t.key} has no model and no explanation`);
-  }
+  const keys = TIERS.map((t) => t.key);
+  for (const k of [...Object.keys(M.MANIFEST.warnings), ...Object.keys(M.MANIFEST.noFit)]) assert.ok(keys.includes(k), k);
 });
 
-test("recommendation: H3 on big GPUs, the RAM warning up front on 8 GB", () => {
-  const big = M.recommend("vram24", { freeBytes: 500 * GIB });
-  assert.equal(big.primary.id, "h3-w4a8");
-  assert.ok(big.primary.fits);
-  assert.ok(big.alternatives.length <= 2);
-  const mid = M.recommend("vram8-ram32");
-  assert.match(mid.warning, /32 GB of system RAM/);
-  assert.equal(M.recommend("low").primary, null);
-  assert.equal(M.recommend("nonsense").tier, "nonsense");
+// What a real machine is offered, from detection to the cards. RAM is the nominal size less
+// what firmware keeps, as the OS reports it.
+const offered = (vramGb, ramGb, opts = {}) => {
+  const ramBytes = (ramGb - 0.6) * GIB;
+  const r = M.recommend(tierFor({ vramMb: vramGb * 1024 - 100, ramBytes, cuda: true }), { ramBytes, ...opts });
+  return { ids: [r.primary, ...r.alternatives].filter(Boolean).map((c) => c.id), warning: r.warning };
+};
+const FLUX = "flux2-klein-4b-fp8";
+
+test("each machine is offered the sets whose needs it meets, H3 first", () => {
+  assert.deepEqual(offered(24, 32).ids, ["h3-w4a8", "h3-int8-nvfp4", "h3-int8"]);
+  assert.deepEqual(offered(24, 16).ids, ["h3-w4a8", "h3-int8-nvfp4", FLUX]); // its 25 GB encoder needs the RAM
+  for (const vram of [16, 12, 8]) {
+    assert.deepEqual(offered(vram, 32).ids, ["h3-w4a8", "h3-int8-nvfp4", FLUX], `${vram} GB`);
+    assert.deepEqual(offered(vram, 16).ids, [FLUX], `${vram} GB`);
+    assert.deepEqual(offered(vram, 8).ids, [FLUX], `${vram} GB`);
+    assert.deepEqual(offered(vram, 4).ids, [], `${vram} GB`);
+  }
+  for (const ram of [32, 16, 8]) assert.deepEqual(offered(6, ram).ids, [FLUX], `6 GB, ${ram} GB RAM`);
+  for (const ram of [32, 16]) assert.deepEqual(offered(4, ram).ids, [FLUX], `4 GB, ${ram} GB RAM`);
+  assert.deepEqual(offered(4, 8).ids, []);             // only simulated; Windows may not leave enough
+  assert.deepEqual(offered(2, 32).ids, []);
+});
+
+test("the warning matches what is offered", () => {
+  assert.equal(offered(24, 32).warning, null);
+  assert.match(offered(12, 32).warning, /32 GB of system RAM/);
+  assert.match(offered(16, 16).warning, /FLUX\.2 Klein is offered instead/);
+  assert.doesNotMatch(offered(16, 16).warning, /slow|experimental/);
+  assert.match(offered(6, 16).warning, /^FLUX\.2 Klein may be slow/);
+  for (const [vram, ram] of [[6, 8], [4, 16]]) assert.match(offered(vram, ram).warning, /^FLUX\.2 Klein is experimental.*SSD/);
+  assert.match(offered(8, 8).warning, /offered instead.*experimental.*SSD/);
+  assert.equal(offered(24, 16).warning, null);
+  for (const ram of [12, 8]) {                          // FLUX.2 is only an alternative here
+    assert.deepEqual(offered(24, ram).ids, ["h3-w4a8", "h3-int8-nvfp4", FLUX]);
+    assert.match(offered(24, ram).warning, /^FLUX\.2 Klein is experimental.*SSD/);
+  }
+  for (const [vram, ram] of [[8, 4], [6, 4], [4, 8], [2, 32]]) assert.match(offered(vram, ram).warning, /add a model later/);
+});
+
+test("a tier picked by hand decides, whatever was detected", () => {
+  const ids = (tier, ramGb) => { const r = M.recommend(tier, { ramBytes: ramGb * GIB }); return [r.primary, ...r.alternatives].filter(Boolean).map((c) => c.id); };
+  assert.deepEqual(ids("vram8", 64), [FLUX]);          // "under 32 GB RAM" on a 64 GB machine
+  assert.equal(ids("vram16", 8)[0], "h3-w4a8");        // "32 GB RAM or more" on a misread one
+  assert.deepEqual(ids("low", 64), []);
+  assert.deepEqual(ids("nonsense", 64), []);
 });
 
 test("recommendation says when the drive is too small", () => {
@@ -59,31 +97,14 @@ test("recommendation says when the drive is too small", () => {
   assert.equal(r.primary.fits, false);
 });
 
-test("validated FLUX.2 is offered only as a 16 GB alternative, never as the primary", () => {
-  const id = "flux2-klein-4b-fp8";
-  assert.equal(M.MANIFEST.models[id].status, "validated");
-  assert.equal(M.MANIFEST.models[id].graph, "flux2-klein-4b");
-  assert.equal(M.setBytes(id), 12451817860);
-  for (const tier of TIERS) {
-    const r = M.recommend(tier.key);
-    assert.notEqual(r.primary && r.primary.id, id, `${tier.key} replaces its primary with FLUX.2`);
-    assert.equal(r.alternatives.some((card) => card.id === id), tier.key === "vram16", tier.key);
-  }
-});
-
 test("candidate status blocks recommendations until validation is recorded", () => {
-  const id = "flux2-klein-4b-fp8";
+  assert.equal(M.MANIFEST.models[FLUX].status, "validated");
   const manifest = JSON.parse(JSON.stringify(M.MANIFEST));
-  manifest.models[id].status = "candidate";
-  let r = M.recommend("vram16", { manifest });
-  assert.ok(![r.primary, ...r.alternatives].filter(Boolean).some((card) => card.id === id));
-  manifest.tiers.vram16.primary = id;
-  r = M.recommend("vram16", { manifest });
-  assert.equal(r.primary, null);
-  manifest.tiers.vram16.primary = "h3-w4a8";
-  manifest.models[id].status = "validated";
-  r = M.recommend("vram16", { manifest });
-  assert.ok([r.primary, ...r.alternatives].filter(Boolean).some((card) => card.id === id));
+  manifest.models[FLUX].status = "candidate";
+  assert.ok(!offered(16, 32, { manifest }).ids.includes(FLUX));
+  const none = offered(8, 16, { manifest });
+  assert.deepEqual(none.ids, []);
+  assert.match(none.warning, /add a model later/);
 });
 
 // a small fake manifest so downloads and adoption run without real weights
@@ -98,7 +119,6 @@ function fakeManifest() {
                          sha256: sha(body.b), size: body.b.length, subfolder: "vae" },
     },
     models: { set: { label: "Set", files: ["a.safetensors", "b.safetensors"], license: "x", licenseUrl: "https://x" } },
-    tiers: { low: { primary: "set", alternatives: [] } },
   };
   const requests = [];
   const fetchImpl = async (url) => {
