@@ -43,7 +43,7 @@ complete and on the allowlist.
 
 ## Models
 
-**Models** in the app's sidebar or the tray menu opens `models.html`:
+**Models** in the app's sidebar or the tray menu opens a page in the same window (`static/app.js`):
 every set in `wizard/models.json`, with Download, Pause and Delete. It uses the models folder of the
 ComfyUI the app runs. A set marked `"setup": false` is offered here but not by the setup wizard.
 
@@ -59,7 +59,7 @@ ComfyUI the app runs. A set marked `"setup": false` is offered here but not by t
 - `updateCheck`: when `true`, the shell asks GitHub Releases once per launch (after the
   window is up) whether a newer version exists, and offers it as a notification. Off by
   default; it never blocks startup and stays silent on any failure. The only other
-  outbound calls are downloads a student starts in the setup wizard or the Models window.
+  outbound calls are downloads a student starts in the setup wizard or on the Models page.
 - The desktop run log lives at `%APPDATA%\SUTDio\runs.jsonl`, in app data rather than the
   install folder, so it survives upgrades and an uninstall that keeps the student's records.
   Browser runs keep logging to the repo folder.

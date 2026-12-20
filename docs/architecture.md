@@ -117,7 +117,7 @@ release, prereleases included, after the window is up and, when a release
 is newer, shows a notification that opens the release page. It is off by default, never
 delays startup, and every failure is silent. Icons under `desktop/build/` are generated from
 `assets/` with `npm run icons`. The shell bundles no Python and no model weights. The only other downloads are the ones a
-student starts in the setup wizard or the Models window.
+student starts in the setup wizard or on the Models page.
 
 ### Setup wizard (`desktop/wizard/`)
 
@@ -134,7 +134,7 @@ is one module per phase, all free of Electron so the tests run under plain Node:
 | `comfyui.js` | ComfyUI and ComfyUI-GGUF from pinned commit archives (a repin keeps `models/`, `output/`, `input/`, `user/`), their requirements with PyTorch held by a constraints file, then a detached headless start that must answer `/system_stats`. |
 | `models.js` + `models.json` | H3 weight sets from `Comfy-Org/MiniMax-H3-Image` at a fixed revision, plus a pinned FLUX.2 Klein 4B set. Each file has size and SHA256. Each set lists the VRAM and RAM it needs; the first one the machine can run is the primary pick, with up to two alternatives. When the student already has part of a set, the one with the least left to download comes first. "I already have the model files" hashes a folder and lists the folders of the matches in `ComfyUI/extra_model_paths.yaml`, so ComfyUI reads them in place (no copy, no write access needed). |
 | `smoke.js` | One 512px, 4-step image through the model profile's graph in `app.js` (tests check the node contracts), queued straight to ComfyUI. H3 and FLUX.2 profiles are covered without running weights in unit tests. |
-| `library.js` | The model manager behind `models.html`. Lists every set in `models.json`, including those marked `setup: false`, which setup never offers. Downloads through `models.js` under the wizard's lock. Deletes only a regular file inside the models folder with the manifest's name and size, never a link, a recognized own copy, or a file another complete set uses. |
+| `library.js` | The model manager behind the app's Models page. `main.js` answers it only for the app's own page at `/`, not for a ComfyUI page opened under `/comfy`, and the delete question is a native dialog. Lists every set in `models.json`, including those marked `setup: false`, which setup never offers. Downloads through `models.js` under the wizard's lock. Deletes only a regular file inside the models folder with the manifest's name and size, never a link, a recognized own copy, or a file another complete set uses. |
 | `index.js` | The driver the page talks to: runs steps in order, stops at a failure, resumes from the state file, and builds Copy details. |
 
 Everything lands in `%LOCALAPPDATA%\SUTDio` (`~/Library/Application Support/SUTDio` on macOS,

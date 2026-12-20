@@ -210,11 +210,22 @@ test("setup's own choices do not change with the sets only the manager offers", 
   }
 });
 
-test("only the app's own pages can change models; the served page can only open the window", () => {
+test("only the app's page can change models, and setup stays with the shell's own pages", () => {
   const main = fs.readFileSync(new URL("../main.js", import.meta.url), "utf8");
-  assert.match(main, /ipcMain\.handle\("models", \(e, action, arg\) => \(fromShellPage\(e\) \? modelsAction/);
-  const page = fs.readFileSync(new URL("../../static/app.js", import.meta.url), "utf8");
-  assert.doesNotMatch(page, /sutdio\??\.(models|wizard)\(/);
+  assert.match(main, /ipcMain\.handle\("models", \(e, action, arg\) => \(library && fromApp\(e\) \? modelsAction/);
+  assert.match(main, /ipcMain\.handle\("wizard", \(e, action, arg\) => \(fromShellPage\(e\) \? wizardAction/);
+  const src = main.slice(main.indexOf("function fromApp(e)"), main.indexOf("async function pickFolder"));
+  const app = {}, origin = () => "http://127.0.0.1:8190";
+  const fromApp = new Function("win", "origin", `${src}; return fromApp;`)({ webContents: app }, origin);
+  const call = (url, more = {}) => fromApp({ sender: app, senderFrame: { url, parent: null }, ...more });
+  assert.equal(call(`${origin()}/`), true);
+  assert.equal(call(`${origin()}/#x`), true);
+  for (const url of [`${origin()}/comfy/`, `${origin()}/comfy/extensions/a.html`, "http://127.0.0.1:8188/", "http://127.0.0.1:8191/", "file:///wait.html"]) {
+    assert.equal(call(url), false, url);
+  }
+  assert.equal(call(`${origin()}/`, { senderFrame: { url: `${origin()}/`, parent: {} } }), false, "a frame inside the page");
+  assert.equal(call(`${origin()}/`, { sender: {} }), false, "another window");
+  assert.equal(call(`${origin()}/`, { senderFrame: null }), false, "a page that is gone");
 });
 
 test("with two ComfyUI copies the manager uses the one Start ComfyUI runs", () => {

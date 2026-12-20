@@ -4,6 +4,10 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ## Unreleased
 
+### Changed
+
+- **Models** opens inside the SUTDio window instead of a separate one. It follows the app's light or dark theme, and the sidebar shows a running download's progress.
+
 ## [v0.4.0-beta.1]: 2026-12-21
 
 SUTDio now sets itself up, and offers three image models instead of one.

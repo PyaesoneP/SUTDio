@@ -1,4 +1,4 @@
-// The model manager behind models.html: which model sets are on this computer, downloading
+// The model manager behind the app's Models page: which model sets are on this computer, downloading
 // one, and deleting one to free space. It works on the models folder of the ComfyUI the app
 // uses. Downloads go through models.js, so the source allowlist, resume and checksum rules
 // apply. Deleting only ever touches files models.json can fetch again, at the exact path and

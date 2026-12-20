@@ -65,7 +65,7 @@ To use another Qwen3.5 9B file, pick it under **Models & LoRAs ▸ Expand model*
 
 ## Downloading and deleting models
 
-In the desktop app, open **Models** in the sidebar. It is also under **Models & LoRAs** in the inspector and in the tray menu, and the start screen offers **Download a model** when you have none. The window lists the models SUTDio knows, with their size and what is already on this computer.
+In the desktop app, open **Models** in the sidebar. It is also under **Models & LoRAs** in the inspector and in the tray menu, and the start screen offers **Download a model** when you have none. The page opens in the same window and lists the models SUTDio knows, with their size and what is already on this computer. Pick a mode or a library filter to go back. A download keeps running, with its progress next to **Models** in the sidebar.
 
 - **Download** fetches only the files you are missing, from the official sources, and checks each one. You can pause, close the window or quit; the next download carries on where it stopped. New models appear in the app's menus without a restart.
 - **Delete** shows which files go and how much space that frees, then asks. Files that another installed model uses are kept. It waits for the queue to be empty. If a file is in use, stop ComfyUI from the connection menu and try again.

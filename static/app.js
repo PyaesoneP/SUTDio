@@ -295,6 +295,7 @@ const persistForm = () => save('form.' + S.mode, snap());
 const persistAssets = () => save('assets', { lists: S.lists, guides: S.guides });
 
 function setMode(m) {
+  showModels(false);
   persistForm();
   S.mode = m;
   save('mode', m);
@@ -1490,7 +1491,7 @@ async function expandPrompt() {
   if (isEditMode() && !pictures.length) return showErr('Add the picture to edit first, so Expand can look at it.');
   if (!before.trim() && (isEditMode() || !pictures.length)) return showErr(`Write a short ${isEditMode() ? 'instruction' : 'idea'} first, then expand it.`);
   if (!S.info.TextGenerateV2) return showErr('Expand needs a newer ComfyUI. Update it, then reload this page.');
-  if (!expandEncoder()) return showErr(window.sutdio?.openModels
+  if (!expandEncoder()) return showErr(window.sutdio?.models
     ? 'Expand needs a text model (7.3 GB). Open Models in the sidebar and download "Expand text model".'
     : 'Expand needs a text model: put qwen3.5_9b_w4a8_gptq.safetensors (7.3 GB, from Comfy-Org/Qwen3.5 on Hugging Face) in models/text_encoders, then reload this page.');
   btn.disabled = true; $('span', btn).textContent = 'Expanding…';
@@ -2062,6 +2063,7 @@ function runMatches(r) {
 const saveGFilter = () => save('galleryFilter', { f: S.gFilter, q: S.gQ });
 const LIB_TITLE = { all: 'All Results', images: 'Images', videos: 'Videos', failed: 'Failed' };
 function setGalleryFilter(f) {
+  showModels(false);
   S.gFilter = f;
   $$('.gfilter .fbtn').forEach(b => { b.classList.toggle('on', b.dataset.filter === f); b.setAttribute('aria-pressed', b.dataset.filter === f); });
   $('#libTitle').textContent = LIB_TITLE[f];
@@ -2079,8 +2081,101 @@ document.addEventListener('error', e => {
   if (e.target instanceof HTMLImageElement && e.target.closest('.card .thumb')) e.target.classList.add('broken');
 }, true);
 // True once ComfyUI has answered and lists no image model, in the desktop app, which can download one.
-const needsModel = () => Boolean(window.sutdio?.openModels && S.info.UNETLoader)
+const needsModel = () => Boolean(window.sutdio?.models && S.info.UNETLoader)
   && ![...opts('UNETLoader', 'unet_name'), ...opts('UnetLoaderGGUF', 'unet_name')].some(isSupportedImageModelName);
+
+/* ───────── Models page: the desktop app's model manager (desktop/wizard/library.js) ───────── */
+let MV = null;   // the last view the shell sent
+const modelsOpen = () => document.body.classList.contains('models-open');
+const gb = b => `${(b / 1e9).toFixed(1)} GB`;   // decimal, as Hugging Face lists sizes
+const FILE_STATE = { installed: 'on this computer', own: 'your own copy, never deleted', offline: 'link to a missing file',
+                     different: 'another file has this name', missing: 'not downloaded' };
+
+function showModels(on) {
+  if (on === modelsOpen()) return;
+  document.body.classList.toggle('models-open', on);
+  $('#modelsView').classList.toggle('hidden', !on);
+  $('#sbModels').classList.toggle('on', on); $('#sbModels').setAttribute('aria-current', on ? 'page' : 'false');
+  if (!on) { placeAllSegs(); return; }
+  document.body.classList.remove('sb-open', 'insp-open'); syncPaneToggles();
+  $('#modelsTitle').focus();
+  modelsDo('view');
+}
+async function modelsDo(action, id) {
+  const v = await window.sutdio.models(action, id);
+  if (v) { MV = v; renderModels(); }
+}
+const modelsPct = job => job.total ? Math.min(100, Math.floor(job.done / job.total * 100)) : 0;
+const modelsProgress = job => `<div class="mprog" id="modelsProgress">
+  <div class="bar" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${modelsPct(job)}"><div style="width:${modelsPct(job)}%"></div></div>
+  <div class="row between muted small"><span>${job.total ? `${gb(job.done)} of ${gb(job.total)}` : 'Starting…'}</span><span>${job.checking ? 'Checking the file…' : esc(job.file)}</span></div></div>`;
+// The sidebar keeps the progress in sight while the student works elsewhere in the app.
+const syncModelsCount = () => { $('#fc-models').textContent = MV?.job?.kind === 'download' ? `${modelsPct(MV.job)}%` : ''; };
+
+function modelCard(s) {
+  const busy = Boolean(MV.job) || MV.setupBusy, mine = MV.job?.id === s.id;
+  const btn = (act, label, off, cls = '') => `<button type="button" class="${cls}" data-mact="${act}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
+  const notes = [];
+  if (!s.complete && s.advice) notes.push(['warn', s.advice]);
+  for (const b of s.blocked) notes.push(['warn', b.state === 'offline'
+    ? `${b.name} is a link to a file that cannot be found. If it is on another drive, connect that drive.`
+    : `A different file named ${b.name} is already in the models folder. Move or rename it to download this model.`]);
+  if (!s.complete && !s.fits) notes.push(['bad', `Not enough free disk space: this needs ${gb(s.remaining)} plus 5 GB of room to work.`]);
+  if (MV.error?.id === s.id) notes.push(['bad', MV.error.message]);
+  let acts;
+  if (mine) acts = MV.job.kind === 'download' ? `${modelsProgress(MV.job)}<div class="macts">${btn('cancel', 'Pause')}</div>` : '<p class="muted">Deleting…</p>';
+  else acts = `<div class="macts">
+    ${s.complete ? '' : btn('download', `Download ${s.remaining < s.bytes ? 'the missing ' : ''}${gb(s.remaining)}`, busy || !s.fits || s.blocked.length)}
+    ${s.deletes.length ? btn('delete', `Delete${s.complete ? '' : ' leftovers'}, free ${gb(s.frees)}…`, busy) : ''}
+    ${s.complete && !s.deletes.length ? `<span class="muted small">${s.files.some(f => f.usedBy.length)
+      ? 'Other models on this computer use these files.' : 'These are your own files, so SUTDio does not delete them.'}</span>` : ''}
+    ${btn('license', `License: ${s.license}`, false, 'plain small')}</div>`;
+  return `<section class="mcard" data-set="${esc(s.id)}">
+    <div class="row between"><h3>${esc(s.label)}</h3><span class="muted">${gb(s.bytes)}</span></div>
+    <p>${esc(s.note)}</p>${notes.map(([c, t]) => `<p class="${c}"${c === 'bad' ? ' role="alert"' : ''}>${esc(t)}</p>`).join('')}${acts}
+    <details><summary>${s.files.length} file${s.files.length > 1 ? 's' : ''}</summary><ul>${s.files.map(f =>
+      `<li>${esc(f.name)}, ${gb(f.size)}: ${FILE_STATE[f.state]}${f.usedBy.length ? `, also used by ${esc(f.usedBy.join(' and '))}` : ''}</li>`).join('')}</ul></details></section>`;
+}
+function renderModels() {
+  syncModelsCount();
+  const head = $('#modelsHead'), list = $('#modelsList');
+  if (!MV.dir) {
+    head.innerHTML = `<p>SUTDio did not find a ComfyUI folder to keep models in. Run setup to install ComfyUI, or to point at the one you have.</p>
+      <button type="button" class="accentbtn" data-mact="setup">Open setup</button>`;
+    list.innerHTML = '';
+    return;
+  }
+  const open = $$('details[open]', list).map(d => d.closest('[data-set]').dataset.set);
+  const act = document.activeElement?.dataset.mact, set = document.activeElement?.closest('[data-set]')?.dataset.set;
+  head.innerHTML = `<p>Download models from their official sources, or delete ones you no longer need.</p>
+    <p class="muted small">${MV.hardware ? `${esc(MV.hardware)}. ` : ''}Folder: <code>${esc(MV.dir)}</code> <button type="button" class="plain small" data-mact="folder">Open folder</button></p>
+    ${MV.setupBusy ? '<p class="warn">Setup is working. Wait for it to finish before changing models.</p>' : ''}`;
+  // The model being worked on comes first, so its progress is in view however long the list is.
+  const now = MV.sets.filter(s => MV.job?.id === s.id), rest = MV.sets.filter(s => !now.includes(s));
+  list.innerHTML = [[MV.job?.kind === 'delete' ? 'Deleting' : 'Downloading', now], ['On this computer', rest.filter(s => s.complete)],
+                    ['Available to download', rest.filter(s => !s.complete)]]
+    .map(([title, sets]) => sets.length ? `<h4>${title}</h4>${sets.map(modelCard).join('')}` : '').join('');
+  for (const id of open) { const d = $(`[data-set="${id}"] details`, list); if (d) d.open = true; }
+  if (act) $(`${set ? `[data-set="${set}"] ` : ''}[data-mact="${act}"]`, $('#modelsView'))?.focus();
+}
+function initModels() {
+  document.addEventListener('click', e => { if (e.target.closest('[data-open-models]')) showModels(true); });
+  $('#modelsView').addEventListener('click', e => {
+    const b = e.target.closest('[data-mact]');
+    if (b) modelsDo(b.dataset.mact, b.closest('[data-set]')?.dataset.set);
+  });
+  window.sutdio.onShowModels(() => showModels(true));
+  window.sutdio.onModels((event, payload) => {
+    if (event === 'view') { MV = payload; renderModels(); return; }
+    if (!MV) return;
+    MV.job = payload; syncModelsCount();
+    const bar = $('#modelsProgress');
+    if (bar) bar.outerHTML = modelsProgress(payload); else renderModels();
+  });
+  window.addEventListener('focus', () => { if (modelsOpen()) modelsDo('view'); });   // files may have changed in the meantime
+  modelsDo('view');   // after a reload, a download may already be running
+}
+
 function renderGallery() {
   const host = $('#gallery'); host.innerHTML = '';
   const total = { all: S.runs.length, images: 0, videos: 0, failed: 0 };
@@ -2510,9 +2605,9 @@ function init() {
   $('#tagChips').onclick = e => { const t = e.target.dataset.tag; if (t) insertAtCursor(t); };
   $$('.presets [data-mp]').forEach(b => b.onclick = () => { setVal('mp', b.dataset.mp); S.mpChosen = true; persistForm(); refresh(); });
   // The desktop app alone can change the models folder; a plain browser has no such bridge.
-  if (window.sutdio?.openModels) {
+  if (window.sutdio?.models) {
     $$('[data-models]').forEach(el => el.classList.remove('hidden'));
-    document.addEventListener('click', e => { if (e.target.closest('[data-open-models]')) window.sutdio.openModels(); });
+    initModels();
     window.sutdio.onModelsChanged(async () => { if (S.online) { await loadInfo(); refresh(); renderGallery(); } });
   }
   initMossPanels();
@@ -2550,7 +2645,7 @@ function init() {
       e.preventDefault();
       // while writing in the builder, the same shortcut applies the draft instead of generating
       const inBld = bldOpen() && e.target.closest('#bldBody');
-      if (inBld) applyBld(false); else generate();
+      if (inBld) applyBld(false); else if (!modelsOpen()) generate();
       return;
     }
     if (e.key === 'Escape') {
@@ -2569,7 +2664,7 @@ function init() {
   });
   document.addEventListener('paste', async e => {
     const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
-    if (!files.length) return;
+    if (!files.length || modelsOpen()) return;
     const key = { i2i: 'i2i', multi: 'multi' }[S.mode] || (S.mode === 'video' && radio('vmode') === 'ref' ? 'refImg' : S.mode === 'video' && radio('vmode') !== 't2v' ? 'first' : null);
     if (key) { e.preventDefault(); addFiles(key, files); }
   });
@@ -2629,7 +2724,7 @@ function init() {
   };
 
   /* gallery filter, search, bulk actions, theme */
-  $('#gSearch').oninput = e => { S.gQ = e.target.value.trim(); saveGFilter(); renderGallery(); };
+  $('#gSearch').oninput = e => { showModels(false); S.gQ = e.target.value.trim(); saveGFilter(); renderGallery(); };
   $$('.gfilter .fbtn').forEach(b => b.onclick = () => setGalleryFilter(b.dataset.filter));
   $('#bulkClear').onclick = () => { S.sel.clear(); renderGallery(); };
   $('#bulkDel').onclick = async () => {

@@ -170,7 +170,7 @@ resumes; cancel and retry are always available; reset means deleting one file.
 
 - Auto-update (issue #16 stays separate).
 - H3 video weights, MOSS-Image and the Expand text model. The wizard recommends
-  image models only; the app's Models window offers these after setup.
+  image models only; the app's Models page offers these after setup.
 - Multi-GPU machines; the first detected GPU wins.
 - Silent network installs on managed campus machines with proxy auth. Known
   corporate proxies may need the advanced folder picker; documented, not

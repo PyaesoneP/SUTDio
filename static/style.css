@@ -1084,3 +1084,33 @@ html { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transpar
 
 /* Models & LoRAs: the desktop app's button to its model manager */
 #manageModels { margin-bottom: 12px; }
+
+/* Models page: takes the stage over from the results, the composer and the inspector. */
+body.models-open .app { --insp-w: 0px; }
+body.models-open .inspector { display: none; }
+body.models-open #inspToggle { visibility: hidden; }
+body.models-open .stage::after, body.models-open .composer, body.models-open .stage-scroll:not(#modelsView) { display: none; }
+body.models-open .sb-list .on:not(#sbModels) { background: none; border-color: transparent; box-shadow: none; color: inherit; font-weight: inherit; }
+body.models-open .sb-list .on:not(#sbModels)::before { display: none; }
+body.models-open .sb-list .on:not(#sbModels) :is(.i, .fcount) { color: var(--dim); }
+#modelsView { padding-bottom: 48px; }
+#modelsView > * { max-width: 760px; margin-inline: auto; }
+#modelsTitle { outline: none; }
+#modelsView p { margin: 0 0 10px; line-height: 1.5; }
+#modelsView .warn { color: var(--warn); }
+#modelsView .bad { color: var(--err); font-weight: 500; }
+#modelsView code { font: 12px var(--mono); overflow-wrap: anywhere; }
+#modelsList h4 { margin: 28px 0 0; font-size: 13px; font-weight: 600; color: var(--dim); }
+.mcard { margin: 12px 0; padding: 16px 18px; background: var(--bg2); border: 1px solid var(--hairline); border-radius: var(--r-xl); box-shadow: var(--shadow-sm); }
+.mcard h3 { margin: 0; font: 400 23px/1.15 var(--display); }
+.mcard .between { align-items: baseline; }
+.mcard .between > .muted { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#modelsView .mcard p { margin: 6px 0 0; }
+.macts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.mcard details { margin-top: 10px; font-size: 12.5px; color: var(--dim); }
+.mcard summary { cursor: pointer; }
+.mcard ul { margin: 6px 0 0; padding-left: 18px; }
+.mcard li { overflow-wrap: anywhere; }
+.mprog { margin-top: 14px; font-variant-numeric: tabular-nums; }
+.mprog .bar { height: 6px; margin-bottom: 8px; border-radius: 999px; background: var(--inset); overflow: hidden; }
+.mprog .bar > div { height: 100%; border-radius: inherit; background: var(--accent); }
