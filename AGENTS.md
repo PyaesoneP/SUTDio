@@ -36,7 +36,7 @@ are OS-aware); the Electron shell work starts on top of that.
 - Never commit user data. `runs.jsonl` is private and git-ignored. It holds prompts, inputs and outputs.
   Do not commit it, and do not paste its contents into a PR, issue, or doc.
 - Do not bundle or redistribute model weights. The repo, releases and installers stay weight-free.
-  The setup wizard may fetch weights at runtime, on the student's explicit request, from official
+  The setup wizard and the model manager may fetch weights at runtime, on the student's explicit request, from official
   upstream repositories only (for example Comfy-Org, MiniMax and Black Forest Labs on Hugging Face),
   and only onto the student's own machine. Never commit weights. Never add a link to a weights
   mirror: an official source is the owner's own repo, not a copy.

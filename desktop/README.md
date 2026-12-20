@@ -41,6 +41,12 @@ To bump a pin, edit `wizard/pins.json` or `wizard/models.json` with the new vers
 SHA256 the upstream release or Hugging Face lists for it; `npm test` checks that every pin is
 complete and on the allowlist.
 
+## Models
+
+**Models** in the tray menu, or the button under Models & LoRAs in the app, opens `models.html`: every
+set in `wizard/models.json`, with Download, Pause and Delete. It uses the models folder of the ComfyUI
+the app runs. A set marked `"setup": false` is offered here but not by the setup wizard.
+
 ## Settings
 
 `config.json` next to the run log (on Windows: `%APPDATA%\SUTDio\config.json`):

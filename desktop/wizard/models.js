@@ -66,6 +66,7 @@ function capacity(tier, ramBytes) {
 // A set's `needs` lists the machines it runs on; meeting any one entry is enough. H3 has two:
 // a big card holds either of its large files, a smaller one must offload into system RAM.
 // Entries go from roomy to tight; the first one met gives the `caution` to show, if any.
+// Sets with `setup: false` are offered only by the model manager (library.js) and may leave `needs` out.
 function runsOn(model, { vram, ram }) {
   return model.needs.find((n) => vram >= n.vram && ram >= n.ram);
 }
@@ -85,7 +86,7 @@ function recommend(tier, { ramBytes = 0, freeBytes = null, manifest = MANIFEST, 
     return { ...d, remaining: r, have: d.bytes - r, fits: freeBytes == null || freeBytes >= r + DISK_MARGIN };
   };
   let ids = Object.entries(manifest.models)
-    .filter(([, m]) => m.status !== "candidate" && runsOn(m, machine))
+    .filter(([, m]) => m.setup !== false && m.status !== "candidate" && runsOn(m, machine))
     .map(([id]) => card(id));
   const started = ids.filter((c) => c.have > 0);
   if (started.length) {
@@ -204,6 +205,6 @@ function completeSets(modelsDir, manifest = MANIFEST, files = {}) {
 }
 
 module.exports = {
-  MANIFEST, EXTRA_PATHS, setFiles, setBytes, remainingBytes, recommend, downloadSet,
+  MANIFEST, EXTRA_PATHS, DISK_MARGIN, capacity, runsOn, setFiles, setBytes, remainingBytes, recommend, downloadSet,
   adoptFolder, completeSets, extraPathsYaml, writeExtraPaths,
 };

@@ -1081,3 +1081,6 @@ html { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transpar
 .laycard .bcardhead select { flex: 1; min-width: 0; }
 .laycard label { margin-bottom: 7px; }
 .laypos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+
+/* Models & LoRAs: the desktop app's button to its model manager */
+#manageModels { margin-bottom: 12px; }

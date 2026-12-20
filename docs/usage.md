@@ -51,11 +51,20 @@ Be exact about position. In testing, "on the table" alone put a lamp inside a mu
 
 Black Forest Labs' own advice is in its [prompt reference](https://docs.bfl.ai/guides/prompting_unified_reference) (see FLUX.2 [klein]) and [FLUX.2 image editing](https://docs.bfl.ai/flux_2/flux2_image_editing) pages.
 
+## Downloading and deleting models
+
+In the desktop app, open **Models & LoRAs ▸ Download or delete models**, or **Models** in the tray menu. The window lists the models SUTDio knows, with their size and what is already on this computer.
+
+- **Download** fetches only the files you are missing, from the official sources, and checks each one. You can pause, close the window or quit; the next download carries on where it stopped. New models appear in the app's menus without a restart.
+- **Delete** shows which files go and how much space that frees, then asks. Files that another installed model uses are kept. It waits for the queue to be empty. If a file is in use, stop ComfyUI from the connection menu and try again.
+
+SUTDio only deletes files it can download again. Your own copies, links to other folders, and different files with the same name are left alone, and other model files in the folder are not listed. Use **Open folder** for those. In a plain browser the button is not there, because only the desktop app can change files on your computer.
+
 ## MOSS-Image
 
 MOSS-Image is the strongest of the three at words and layout: posters, notices and infographics. Pick it in the model menu in the prompt box. Still proofread the result, because it does make spelling mistakes.
 
-The setup wizard does not install it yet. Download these files from [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image) into ComfyUI's `models` folder:
+The desktop app can [download it for you](#downloading-and-deleting-models). To do it by hand, put these files from [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image) in ComfyUI's `models` folder:
 
 | File | Folder | For |
 |---|---|---|

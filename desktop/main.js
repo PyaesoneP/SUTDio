@@ -11,6 +11,7 @@ const path = require("path");
 const { resolveInterpreter } = require("./interpreters");
 const { pickLatest } = require("./update.js");
 const { Wizard } = require("./wizard/index.js");
+const { Library, deleteQuestion } = require("./wizard/library.js");
 const comfyui = require("./wizard/comfyui.js");
 const { runCmd } = require("./wizard/runtime.js");
 
@@ -22,6 +23,7 @@ const PROBE_TIMEOUT_MS = 700;
 const STDERR_TAIL = 4000; // chars of server stderr kept for the error page
 
 let win = null;
+let modelsWin = null; // the model manager, open only while the student uses it
 let tray = null;
 let server = null; // the child we spawned, null while attached to one that was already running
 let serverStopped = null; // { code, signal } once the child is gone
@@ -31,6 +33,7 @@ let booting = false; // one boot at a time, so a Retry click cannot double-start
 let port = DEFAULT_PORT;
 let stderrTail = "";
 let wizard = null; // the setup wizard driver; its state lives in userData/wizard.json
+let library = null; // the model manager behind models.html
 
 // server.py and its folders: copied to resources/ by electron-builder when packaged
 // (they must stay outside the asar so Python can read them), repo root in a checkout.
@@ -282,6 +285,62 @@ function openUI() {
   checkForUpdate(); // off by default, async, and cannot delay the line above
 }
 
+// The model manager has its own window, so the app keeps its place and its running queue.
+// Closing it does not stop a download.
+function showModels() {
+  if (modelsWin) {
+    modelsWin.show();
+    modelsWin.focus();
+    return;
+  }
+  modelsWin = new BrowserWindow({
+    width: 820, height: 860, minWidth: 560, minHeight: 480, title: "Models",
+    icon: path.join(BUILD, ON_WINDOWS ? "icon.ico" : "icon.png"), autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, "preload.js"), sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  modelsWin.on("closed", () => { modelsWin = null; });
+  modelsWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  modelsWin.webContents.on("will-navigate", (e) => e.preventDefault());
+  modelsWin.loadFile(path.join(__dirname, "models.html"));
+}
+
+// The folder server.py looks for ComfyUI in: what setup chose, else server.py's default.
+function comfyDir() {
+  const target = wizard.launchTarget();
+  return target ? target.comfyDir : path.join(os.homedir(), "comfyui");
+}
+
+function modelsEvent(event, payload) {
+  if (event === "changed") {
+    if (win && win.webContents.getURL().startsWith(origin() + "/")) win.webContents.send("models-changed");
+  } else if (modelsWin) {
+    modelsWin.webContents.send("models-event", event, payload);
+  }
+}
+
+// Downloads and deletes run in the background and report through models-event. The delete
+// question is a native dialog with the list main.js worked out, so no page can skip it.
+async function modelsAction(action, arg) {
+  const set = library.set(String(arg || ""));
+  switch (action) {
+    case "view": library.open(); break;
+    case "download": if (set) library.download(set.id); break;
+    case "cancel": library.cancel(); break;
+    case "delete": {
+      if (!set || !set.deletes.length || wizard.busy()) break;
+      const r = await dialog.showMessageBox(modelsWin, { type: "warning", buttons: ["Cancel", "Delete"],
+        defaultId: 0, cancelId: 0, noLink: true, ...deleteQuestion(set) });
+      if (r.response === 1) library.remove(set.id);
+      break;
+    }
+    case "license": if (set && set.licenseUrl.startsWith("https://huggingface.co/")) openExternal(set.licenseUrl); break;
+    case "folder": { const { dir } = library.view(); if (dir) shell.openPath(dir); break; }
+    case "setup": if (modelsWin) modelsWin.close(); showWizard(); return null;
+    default: return null;
+  }
+  return library.view();
+}
+
 // ---------------------------------------------------------------------------- tray
 function createTray() {
   try {
@@ -293,6 +352,7 @@ function createTray() {
   tray.setToolTip("SUTDio");
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open SUTDio", click: showWin },
+    { label: "Models\u2026", click: showModels },
     { label: "Run setup\u2026", click: showWizard },
     { type: "separator" },
     { label: "Quit SUTDio", click: () => app.quit() },
@@ -423,6 +483,8 @@ if (!app.requestSingleInstanceLock()) {
   });
   ipcMain.on("open-setup", (e) => { if (fromShellPage(e)) showWizard(); });
   ipcMain.handle("wizard", (e, action, arg) => (fromShellPage(e) ? wizardAction(action, arg) : null));
+  ipcMain.on("open-models", () => { if (library) showModels(); });
+  ipcMain.handle("models", (e, action, arg) => (fromShellPage(e) ? modelsAction(action, arg) : null));
   app.whenReady().then(async () => {
     createTray();
     createWindow();
@@ -432,6 +494,7 @@ if (!app.requestSingleInstanceLock()) {
         if (win && win.webContents.getURL().startsWith("file:")) win.webContents.send("wizard-event", event, payload);
       },
     });
+    library = new Library({ wizard, comfyDir, emit: modelsEvent });
     const p = resolvePort();
     if (p.error) return showError("bad-config", p.error);
     port = p.port;

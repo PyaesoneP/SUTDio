@@ -2441,6 +2441,12 @@ function init() {
   $$('[data-form]').forEach(r => { r.addEventListener('input', onFormInput); r.addEventListener('change', onFormChange); });
   $('#tagChips').onclick = e => { const t = e.target.dataset.tag; if (t) insertAtCursor(t); };
   $$('.presets [data-mp]').forEach(b => b.onclick = () => { setVal('mp', b.dataset.mp); S.mpChosen = true; persistForm(); refresh(); });
+  // The desktop app alone can change the models folder; a plain browser has no such bridge.
+  if (window.sutdio?.openModels) {
+    $('#manageModels').classList.remove('hidden');
+    $('#manageModels').onclick = () => window.sutdio.openModels();
+    window.sutdio.onModelsChanged(async () => { if (S.online) { await loadInfo(); refresh(); } });
+  }
   initMossPanels();
   $('#dice').onclick = () => { setVal('seed', randSeed()); persistForm(); };
   $('#addLora').onclick = () => { S.loras.push({ name: compactImage() ? 'None' : turboLora() || 'None', strength: S.mode === 'video' ? 1 : 0.38 }); renderLoras(); persistForm(); };
