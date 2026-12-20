@@ -59,6 +59,7 @@ function makeHarness(currentModel) {
       if (values.vae !== vae) values.vae = vae;
     },
     renderLoras: () => {},
+    renderLayout: () => {},
     changed: () => {},
     updateBulk: () => {},
     placeAllSegs: () => {},

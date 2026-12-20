@@ -15,12 +15,12 @@ The server adds the `logged` timestamp and owns the file (`--log`, default `./ru
 | `video_mode` | `t2v` \| `first` \| `firstlast` \| `ref` \| `null` | `null` for non-video |
 | `prompt` | string | the exact prompt sent |
 | `seed` | int | |
-| `prompt_source` | `"builder"` \| `"raw"` | `"builder"` means the prompt was assembled by the prompt builder; absent in legacy records |
+| `prompt_source` | `"builder"` \| `"expanded"` \| `"raw"` | `"builder"` means the prompt was assembled by the prompt builder, `"expanded"` that MOSS-Image's text encoder wrote it from a shorter one (Expand); absent in legacy records |
 | `settings` | string | e.g. `2048×1536 · 6 steps · euler/simple` (video: `<vmode> · <WxH> · <N>f · steps · sampler/scheduler`) |
 | `model` | string | diffusion model filename |
 | `loras` | string[] | e.g. `["minimax_h3_turbo_v4 @0.38"]`; may be empty |
 | `run_info` | string | joined text output from the graph (may be empty) |
-| `inputs` | string[] | keyed by slot group: `i2i:<name>`, `multi:<name>`, `first:<name>`, `last:<name>`, `refImg:<name>`, `refVid:<name>`, `refAud:<name>`, `guide@<frame>:<name>` |
+| `inputs` | string[] | keyed by slot group: `i2i:<name>`, `multi:<name>`, `control:<name>`, `regions:<name>` (the picture and colour map MOSS-Image followed), `first:<name>`, `last:<name>`, `refImg:<name>`, `refVid:<name>`, `refAud:<name>`, `guide@<frame>:<name>` |
 | `outputs` | string[] | `SaveImage`/`CreateVideo` filenames (`[output]` suffix stripped) |
 | `seconds` | string | elapsed seconds, e.g. `"151.3"` |
 | `graph` | object | the full ComfyUI API graph: nested `1: {class_type, inputs}, 2: …` |

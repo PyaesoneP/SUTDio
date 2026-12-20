@@ -12,9 +12,9 @@ const source = app.slice(app.indexOf("const BLD_TYPES"), app.indexOf("function r
 
 function builder(family, mode, draft = {}, pictures = mode === "multi" ? 2 : 1) {
   const S = { mode, bld: {}, lists: { i2i: Array(pictures).fill({}), multi: Array(pictures).fill({}) } };
-  const api = new Function("S", "flux2Klein4B", "IMG_MODES", `${source}
-    return { assemblePrompt, bldBlank, bldVariant, bldExamples, bldConflict, bldMissingPicture };`)(
-    S, () => family === "flux2", ["t2i", "i2i", "multi"]);
+  const api = new Function("S", "flux2Klein4B", "mossImage", "IMG_MODES", "MOSS_NEGATIVE", `${source}
+    return { assemblePrompt, mossNegative, bldBlank, bldVariant, bldExamples, bldConflict, bldMissingPicture };`)(
+    S, () => family === "flux2", () => family === "moss", ["t2i", "i2i", "multi"], "worst quality");
   S.bld[mode] = { ...api.bldBlank(api.bldVariant()), ...draft };
   return { ...api, draft: S.bld[mode], write: () => api.assemblePrompt(), S };
 }
@@ -74,7 +74,7 @@ test("cards for pictures that were removed are not written", () => {
 });
 
 test("every example writes a clean prompt and only asks for pictures the mode can hold", () => {
-  for (const family of ["h3", "flux2"]) for (const mode of ["t2i", "i2i", "multi"]) {
+  for (const family of ["h3", "flux2", "moss"]) for (const mode of ["t2i", "i2i", "multi"]) {
     const { bldExamples } = builder(family, mode);
     const list = bldExamples();
     assert.ok(list.length, `${family} ${mode}`);
@@ -82,7 +82,7 @@ test("every example writes a clean prompt and only asks for pictures the mode ca
       const b = builder(family, mode, example), text = b.write();
       assert.ok(text.length > 20, example.label);
       assert.doesNotMatch(text, /undefined|null|\.\.|  /, example.label);
-      if (family === "flux2") {
+      if (family !== "h3") {
         assert.doesNotMatch(text, /[<>]|target image/i, example.label);
         if (mode === "i2i") assert.doesNotMatch(text, /image 2/, example.label);
         if (mode !== "t2i") assert.equal(b.bldConflict(b.draft), null, example.label);
@@ -114,8 +114,24 @@ test("the conflict warning reads the instruction under FLUX.2", () => {
 });
 
 test("each model-specific part of the sheet names a known family", () => {
-  const families = [...html.matchAll(/data-family="([^"]*)"/g)].map((m) => m[1]);
-  assert.ok(families.includes("h3") && families.includes("flux2"));
-  assert.deepEqual(families.filter((f) => !["h3", "flux2"].includes(f)), []);
-  assert.ok(fs.existsSync(path.join(ROOT, "docs", "prompt-notes-flux2.md")));
+  const families = [...html.matchAll(/data-family="([^"]*)"/g)].flatMap((m) => m[1].split(" "));
+  assert.deepEqual([...new Set(families)].sort(), ["flux2", "h3", "moss"]);
+  for (const name of ["flux2", "moss"]) assert.ok(fs.existsSync(path.join(ROOT, "docs", `prompt-notes-${name}.md`)));
+});
+
+test("MOSS-Image captions the finished picture and leaves things out through the negative prompt", () => {
+  const b = builder("moss", "t2i", { ...SCENE, exclude: "watermarks or frames" });
+  assert.equal(b.write(), "A naturalistic photograph of a potter shaping a bowl. A medium shot. Soft window light.");
+  assert.equal(b.mossNegative(b.draft), "worst quality, text, lettering, watermarks, frames");
+  assert.equal(b.mossNegative({}), "worst quality");
+});
+
+test("MOSS-Image edits use the wording its adapter was trained on", () => {
+  const red = { what: "the red cup", rel: "partial", detail: "from red to blue" };
+  assert.equal(write("moss", "i2i", { subs: [red] }), "Change only the red cup from red to blue. Keep everything else unchanged.");
+  assert.equal(write("moss", "i2i", { subs: [red], changes: "the table and framing remain the same" }),
+    "Change only the red cup from red to blue. The table and framing remain the same.");
+  // Two changes are not "only" one, and several pictures keep their numbers.
+  assert.equal(write("moss", "multi", { subs: [red, { what: "vase", rel: "partial", detail: "to green" }] }),
+    "Change the red cup in image 1 from red to blue. Change the vase in image 2: to green.".replace(": to", " to"));
 });

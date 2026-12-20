@@ -11,14 +11,14 @@ const helperSource = app.slice(app.indexOf("const isFlux2KleinName"), app.indexO
 const helpers = new Function(`${helperSource}\nreturn {
   isSupportedImageModelName, isFlux2VaeName, isH3LoraName, isH3TextEncoderName, isFlux2TextEncoderName,
 };`)();
-const trimSource = app.slice(app.indexOf("function trimH3LorasForFlux2"), app.indexOf("function renderLoras"));
+const trimSource = app.slice(app.indexOf("function trimForeignLoras"), app.indexOf("function renderLoras"));
 
-function trim(loras, flux2 = true) {
+function trim(loras, model = "flux-2-klein-4b-fp8.safetensors") {
   const S = { loras: loras.map((l) => ({ ...l })) };
   let renders = 0;
-  const run = new Function("S", "flux2Klein4B", "renderLoras", "isH3LoraName",
-    `${trimSource}\nreturn trimH3LorasForFlux2();`);
-  const changed = run(S, () => flux2, () => { renders++; }, helpers.isH3LoraName);
+  S.mode = "t2i";
+  const run = new Function("S", "val", "renderLoras", `${helperSource}\n${trimSource}\nreturn trimForeignLoras();`);
+  const changed = run(S, (id) => ({ model, profile: "auto" })[id], () => { renders++; });
   return { S, changed, renders };
 }
 
@@ -48,8 +48,15 @@ test("FLUX.2 trims H3 LoRAs and preserves other entries", () => {
   assert.deepEqual(result.S.loras, [{ name: "flux-style.safetensors", strength: 1 }]);
 });
 
+test("MOSS-Image drops H3 LoRAs and the adapters its graph loads by itself", () => {
+  const names = ["minimax_h3_turbo_v4.safetensors", "moss_image_edit_lora_rank_64_bf16.safetensors",
+    "moss_image_color_depth_control.safetensors", "moss_image_ink_style.safetensors"];
+  const result = trim(names.map((name) => ({ name, strength: 1 })), "moss_image_sft_int8_convrot.safetensors");
+  assert.deepEqual(result.S.loras.map((l) => l.name), ["moss_image_ink_style.safetensors"]);
+});
+
 test("non-FLUX.2 mode leaves the LoRA stack unchanged", () => {
-  const result = trim([{ name: "minimax_h3_turbo_v4.safetensors", strength: 0.38 }], false);
+  const result = trim([{ name: "minimax_h3_turbo_v4.safetensors", strength: 0.38 }], "minimax_h3_image_pruned_int8_convrot.safetensors");
   assert.equal(result.changed, false);
   assert.equal(result.renders, 0);
   assert.equal(result.S.loras.length, 1);

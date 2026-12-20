@@ -77,6 +77,8 @@ The image modes follow the official MiniMax H3-Image checkpoint (`h3_image` in t
 
 FLUX.2 Klein 4B (FP8 distilled) is supported for Text to Image, Image to Image and Multi-image (up to four pictures), and the setup wizard offers it on cards from 4 GB of VRAM, marked as slow or experimental on the smallest ones. MiniMax H3 stays the default where it fits. The prompt builder writes prompts in the style of whichever model is selected. If you renamed the checkpoint, pick its model in the prompt box.
 
+MOSS-Image is supported too, and is the best of the three at words and layout. Besides the three image modes it has a layout editor, an Expand button that writes a detailed prompt from a short idea, and a way to follow the depth of a picture. The setup wizard does not install it yet; [docs/usage.md](docs/usage.md#moss-image) lists the files.
+
 ## Features
 
 - **Prompt builder** (Text to Image and the edit modes): a sheet of short numbered steps with a live preview, following the official H3-Image writing guides. Phrase chips under each step add common wording in one click (framing, light, exclusions, what stays unchanged). Text to Image: kind of image → subject → framing → words in the image (or none) → light and look → what to leave out and the shape (optionally synced to Canvas). Editing: one card per picture saying what it shows and what happens to it (keep as is, keep but change, borrow a property, loose inspiration), then the result, anything new to add (where it goes, its size against something in the picture, how it takes the scene's light) and what changes. Examples load from the preview column; runs logged from the builder carry `prompt_source: "builder"` in `runs.jsonl`.

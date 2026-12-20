@@ -8,6 +8,7 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 
 - **Prompt builder, Something new**: a new edit step for an object that is in none of the pictures. Each card asks where it goes and what it touches, its size compared with something already in the picture, and how it takes the scene's light, with chips for contact shadows and matching grain. A cat-on-a-bench example shows it filled in.
 - **Refine** on image result cards: makes the result Picture 1 in Image to Image and opens the builder on a follow-up draft for one change, so a nearly-right image gets fixed one thing per round instead of being regenerated.
+- **MOSS-Image**: a third image model, strongest at words and layout, for Text to Image, Image to Image and Multi-image (up to four pictures). It adds a **Layout** editor for placing text and objects with boxes, **Expand** to turn a short idea into a detailed prompt, and **Follow a Picture** to keep a picture's depth or outline. Settings follow ComfyUI's official workflows, and the prompt builder writes in its style. Its files are downloaded by hand for now (see docs/usage.md).
 - **Draft and Final sizes for H3 Image**: the sampling presets now offer 4 MP and 16 MP, and the Canvas section says that 16 MP gives the finest detail. The default stays at 3 MP. Size presets also leave custom pixels, which used to ignore them.
 - **Setup wizard** in the desktop shell (#18 to #22, #55): on a machine with no usable Python, SUTDio opens a setup page instead of an error. It detects the GPU, VRAM, RAM and free disk, installs uv, a private Python 3.12, PyTorch (CUDA 13.0 with NVIDIA driver 580 or newer, CPU otherwise) and ComfyUI v0.49.0 with ComfyUI-GGUF into `%LOCALAPPDATA%\SUTDio`, recommends an official MiniMax H3 weight set for the hardware, downloads it with resume and checksum checks, and makes one test image. No admin rights, nothing on PATH, and downloads only from an allowlist of official sources. Progress survives a closed window or a crash.
 - **FLUX.2 Klein 4B**: pinned FP8 distilled files and a text-to-image graph, offered by the setup wizard. H3 stays the default where it fits.
@@ -24,6 +25,7 @@ All notable changes to H3 Studio are recorded here. This project is pre-release:
 - **Pictures dragged from the results** into a picture slot are now measured, so `source image` follows their shape instead of falling back to a square.
 - **Start ComfyUI** no longer opens a console window on Windows. Through a venv's `python.exe`, ComfyUI showed a terminal for as long as it ran.
 - **Updates show up**: the page, `/static` and `/docs` are served with `Cache-Control: no-cache`. Without it the desktop window kept its stored copy of the old `app.js` and `style.css` after an update and showed the previous UI.
+- **Switching back to MiniMax H3** always picks an H3 text encoder. It could pick another model's when one sorted first in the list.
 
 ### Changed
 
