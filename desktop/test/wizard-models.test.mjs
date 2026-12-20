@@ -76,6 +76,11 @@ test("the warning matches what is offered", () => {
   assert.match(offered(6, 16).warning, /^FLUX\.2 Klein may be slow/);
   for (const [vram, ram] of [[6, 8], [4, 16]]) assert.match(offered(vram, ram).warning, /^FLUX\.2 Klein is experimental.*SSD/);
   assert.match(offered(8, 8).warning, /offered instead.*experimental.*SSD/);
+  assert.equal(offered(24, 16).warning, null);
+  for (const ram of [12, 8]) {                          // FLUX.2 is only an alternative here
+    assert.deepEqual(offered(24, ram).ids, ["h3-w4a8", "h3-int8-nvfp4", FLUX]);
+    assert.match(offered(24, ram).warning, /^FLUX\.2 Klein is experimental.*SSD/);
+  }
   for (const [vram, ram] of [[8, 4], [6, 4], [4, 8], [2, 32]]) assert.match(offered(vram, ram).warning, /add a model later/);
 });
 

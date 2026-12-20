@@ -92,13 +92,14 @@ function recommend(tier, { ramBytes = 0, freeBytes = null, manifest = MANIFEST, 
     const best = started.reduce((a, b) => (b.remaining < a.remaining ? b : a));
     ids = [best, ...ids.filter((c) => c !== best)];
   }
-  const caution = ids.length && runsOn(manifest.models[ids[0].id], machine).caution;
-  const warnings = ids.length ? [manifest.warnings[tier], manifest.cautions[caution]]
+  ids = ids.slice(0, 3);
+  const cautions = new Set(ids.map((c) => runsOn(manifest.models[c.id], machine).caution));
+  const warnings = ids.length ? [manifest.warnings[tier], ...[...cautions].map((c) => manifest.cautions[c])]
     : [manifest.noFit[tier] || manifest.noFit.low];
   return {
     tier,
     primary: ids[0] || null,
-    alternatives: ids.slice(1, 3),
+    alternatives: ids.slice(1),
     warning: warnings.filter(Boolean).join(" ") || null,
   };
 }
