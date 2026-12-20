@@ -18,12 +18,13 @@ const PROBE_MS = 8000;
 const ADAPTER_RAM_CEILING = 4293918720;
 
 // Ordered best first. `vram` and `ram` are the minimums in GiB; the first tier a machine
-// meets wins. A 12 GB card sits in the 8 GB tiers: the next tier up needs 16.
+// meets wins. A 12 GB card sits in the 8 GB tiers: the next tier up needs 16. `ramBelow`
+// keeps a hand-picked "under 32 GB" honest on a machine that has more.
 const TIERS = [
   { key: "vram24", vram: 22, ram: 0, label: "24 GB VRAM or more" },
   { key: "vram16", vram: 15, ram: 30, label: "16 GB VRAM, 32 GB RAM or more" },
   { key: "vram8-ram32", vram: 7.5, ram: 30, label: "8 to 15 GB VRAM, 32 GB RAM or more" },
-  { key: "vram8", vram: 7.5, ram: 0, label: "8 to 15 GB VRAM, under 32 GB RAM" },
+  { key: "vram8", vram: 7.5, ram: 0, ramBelow: 30, label: "8 to 23 GB VRAM, under 32 GB RAM" },
   { key: "vram6", vram: 5.5, ram: 0, label: "6 GB VRAM" },
   { key: "low", vram: 0, ram: 0, label: "4 GB VRAM or less, or no NVIDIA GPU" },
 ];

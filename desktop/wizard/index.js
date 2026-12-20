@@ -76,6 +76,7 @@ class Wizard {
       tier,
       tiers: detect.TIERS.map(({ key, label }) => ({ key, label })),
       recommendation: tier ? models.recommend(tier, {
+        ramBytes: hw ? hw.ramBytes : 0,
         freeBytes: hw ? hw.freeBytes : null,
         remaining: (id) => models.remainingBytes(id, this.modelsDir(), models.MANIFEST, s.files),
       }) : null,

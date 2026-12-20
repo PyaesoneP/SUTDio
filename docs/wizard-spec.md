@@ -6,9 +6,9 @@ away. Windows is the primary target, macOS and Linux follow the same flow.
 
 Status: implemented in `desktop/wizard/` (issues #18 to #22 and #55); see the
 desktop section of `docs/architecture.md`. MiniMax H3 sets remain the primary
-recommendations. FLUX.2 Klein 4B is validated for text to image and offered as a
-16 GB alternative; the evidence is in `docs/hardware-qa.md`. The
-8 GB under-RAM, 6 GB and low tiers still get an honest no-fit message. SDXL-Lightning
+recommendations. FLUX.2 Klein 4B is offered next to them, and on its own where RAM rules
+H3 out; the evidence is in `docs/hardware-qa.md`. Machines under 8 GB of VRAM or 16 GB of
+RAM still get an honest no-fit message. SDXL-Lightning
 and SD 1.5 remain specification placeholders because the app has no graph paths for
 those families yet.
 
@@ -65,18 +65,19 @@ State, logs and a retry point are written after every step (issue #22).
 
 ### Phase 2. Model recommendation, one-click download
 
-The tier table decides the primary recommendation from VRAM and RAM together.
-The wizard shows the primary pick with honest numbers (download size, rough
-minutes per 1024px image, trade-offs) plus at most two alternatives, each with
-a download button.
+Each set in `models.json` lists the VRAM and RAM it needs, and the wizard offers the
+first three that fit, in manifest order. It shows the primary pick with honest numbers
+(download size, rough minutes per 1024px image, trade-offs) plus at most two
+alternatives, each with a download button. The result per machine:
 
-| Hardware | Primary | Alternative | Why |
+| Hardware | Primary | Alternatives | Why |
 | --- | --- | --- | --- |
-| 24 GB VRAM | MiniMax H3 (w4a8 transformer, nvfp4 encoder) | H3 int8 set | Full H3 Studio experience |
-| 16 GB VRAM, 32 GB+ RAM | MiniMax H3 small official set | FLUX.2 Klein 4B (images only, no video) | H3 remains the default; FLUX.2 is a smaller download, validated on a 12 GB card |
-| 8 GB VRAM, 32 GB+ RAM | H3 slow path (w4a8 + heavy offload) | H3 int8 set (existing option, validation required) | H3 remains the only implemented recommendation; FLUX.2 passed on a 12 GB card, but its 8 GB fit is unproven |
-| 8 GB VRAM, under 32 GB RAM | None yet | None yet | Do not infer a fit from file size |
-| 6 GB VRAM | None yet | SDXL-Lightning or SD 1.5 after exact artifact and graph validation | No current recommendation |
+| 24 GB VRAM, 32 GB+ RAM | MiniMax H3 (w4a8 transformer, nvfp4 encoder) | H3 int8 with the nvfp4 encoder, full H3 int8 | Full H3 Studio experience |
+| 24 GB VRAM, under 32 GB RAM | MiniMax H3 (w4a8) | H3 int8 with the nvfp4 encoder, FLUX.2 Klein 4B | The full int8 encoder is larger than the card, so it needs the RAM |
+| 8 to 16 GB VRAM, 32 GB+ RAM | MiniMax H3 (w4a8, offloading on smaller cards) | H3 int8 with the nvfp4 encoder, FLUX.2 Klein 4B | H3 remains the default; FLUX.2 is smaller and faster |
+| 8 to 16 GB VRAM, 16 GB RAM | FLUX.2 Klein 4B | None | Passed with 5.5 GB of free VRAM and ComfyUI held to 12 GB of RAM |
+| 8 GB+ VRAM, under 16 GB RAM | None yet | None yet | Not tested |
+| 6 GB VRAM | None yet | SDXL-Lightning or SD 1.5 after exact artifact and graph validation | FLUX.2 passed a simulation with no room to spare; needs a real card |
 | 4 GB VRAM or no GPU | None yet | CPU ComfyUI with SD 1.5 after validation | No current recommendation |
 
 RAM is stated next to the recommendation, not hidden. The 8 GB H3 path needs
