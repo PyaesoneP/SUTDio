@@ -70,7 +70,7 @@ The whole UI in one file. Key pieces:
 - **Validation**: runs through `check()` before queuing; prompt/model/mode-specific errors are surfaced and, for prompt-level failures, filtered from the API-error view (`formatNodeErrors`).
 - **Queue & lifecycle**: `post('prompt', {prompt, client_id})` to ComfyUI; each batch index gets its own seed and graph. The websocket (`/comfy/ws?clientId=`) drives `status`, `execution_start`, `executing` (node name → progress), `progress`, `executed` (outputs merged into the run), `execution_success` / `execution_error` / `execution_interrupted`. A 3 s backstop polls `/history/{prompt_id}` when the socket is down, and binary WS frames render a floating live preview.
 - **Results & logging**: `finish()` toasts, fires `POST /api/log` with the record (see `docs/runs-log.md`) and re-renders the gallery. Result cards keep everything needed for ↺ Settings restore, send-to-Edit, bulk download and the lightbox.
-- **Builder**: `BLD_*` constants (types, ratios, relationships, examples) plus `bldOut()` to assemble the prompt. The assembled draft is previewed live and can be replaced/appended to the prompt field, or logged with `prompt_source: "builder"`.
+- **Builder**: `BLD_*` constants (types, ratios, relationships, examples) plus `assemblePrompt()`, which hands the draft to `writeH3Prompt()` or `writeFlux2Prompt()` depending on the selected model. Drafts are shared between the two, except the main edit sentence (`target` for H3, `instruction` for FLUX.2). Parts of the sheet marked `data-family` show for one family only. The assembled draft is previewed live and can be replaced/appended to the prompt field, or logged with `prompt_source: "builder"`.
 
 ## Run lifecycle
 

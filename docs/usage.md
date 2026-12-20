@@ -47,7 +47,7 @@ Write the change as an instruction: what changes, and what it becomes. The pictu
 - One picture: "Change the mug's colour from red to deep cobalt blue."
 - Several pictures: give each one a role and say where things go. "Place the lamp from image 2 on the right side of the table in image 1, next to the books."
 
-Be exact about position. In testing, "on the table" alone put a lamp inside a mug. The result follows the shape of image 1 unless you pick another aspect ratio. The prompt builder writes H3 prompts, so it is hidden here, and **Refine** on a result card opens the picture in Image to Image with the cursor in the prompt box.
+Be exact about position. In testing, "on the table" alone put a lamp inside a mug. The result follows the shape of image 1 unless you pick another aspect ratio.
 
 Black Forest Labs' own advice is in its [prompt reference](https://docs.bfl.ai/guides/prompting_unified_reference) (see FLUX.2 [klein]) and [FLUX.2 image editing](https://docs.bfl.ai/flux_2/flux2_image_editing) pages.
 
@@ -74,7 +74,16 @@ Most text steps have phrase chips underneath (for example "a wide shot", "golden
 4. What changes: the finished state, not instructions. The chips use physical wording (light direction and colour, which way new shadows fall, matching grain and sharpness) because a line like "lighting matches the scene" gives the model nothing to act on. If the draft asks for the rest of the picture to stay unchanged while also changing the whole picture (rain, night, a new season, a painting style), the Preview column warns that the model can't do both and suggests naming what stays instead.
 5. Text in the image: optional.
 
-While you edit, the Preview column offers `<Picture N>` and `<Subject N>` chips that insert the tag where you are typing.
+While you edit, the Preview column offers `<Picture N>` and `<Subject N>` chips (`image N` under FLUX.2) that insert the tag where you are typing.
+
+**With FLUX.2 Klein**
+
+The steps and your draft stay the same when you switch models, but the prompt is written differently:
+
+- New images start with the subject and end with the style ("Style: naturalistic photograph."). FLUX.2 has no negative prompts, so "Must not appear" and "No text in the image" are hidden and left out of the prompt; your H3 entries are kept for when you switch back. Only shapes FLUX.2 offers are listed.
+- Edits are instructions. Step 2 is **The edit** ("Place the lamp from image 2 on the table in image 1") and is stored separately from H3's **Result** sentence. A **Keep, but change** card becomes "Change the mug in image 1 from red to blue." Pictures are called `image 1`, and any H3 tags in the draft are converted.
+- The preview warns when the prompt names a picture you have not added, such as `image 2` with one picture loaded.
+- The preview counts words instead of tokens, and the guide button opens our [FLUX.2 writing notes](prompt-notes-flux2.md).
 
 Actions: **Use Prompt** replaces the prompt box (Ctrl/Cmd+Enter does the same while typing in the sheet), **Add to Prompt** adds after what is there, and both close the sheet. **Close** (or Escape) keeps your draft for next time. Under the preview: **Copy**, **Clear**, an **Examples…** menu (asks before replacing a draft), and **Official writing guide** (opens the vendored guide). With an empty draft, the examples are listed in the Preview column instead. Runs produced from the builder are logged with `prompt_source: "builder"`; typing raw into the prompt box logs `prompt_source: "raw"`.
 

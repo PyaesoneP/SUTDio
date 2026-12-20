@@ -349,19 +349,24 @@
         </section>
         <section class="bstep" data-bld="t2i" data-step="4">
           <h4><span class="num">4</span> Text in the image <small>Every word that should appear, and where.</small></h4>
-          <label class="check mb8"><input type="checkbox" id="b-noText"> No text in the image</label>
+          <label class="check mb8" data-family="h3"><input type="checkbox" id="b-noText"> No text in the image</label>
+          <p class="bhint" data-family="flux2">Keep it to a few words and check the spelling in the result. FLUX.2 sometimes doubles a letter.</p>
           <div id="bTextsT2i"></div>
           <button type="button" class="ghost" data-addtext>Add text</button>
         </section>
         <section class="bstep" data-bld="t2i" data-step="5">
           <h4><span class="num">5</span> Light and look <small>Light, colour and materials.</small></h4>
           <textarea id="b-light" rows="2" placeholder="pick a few below, or write your own"></textarea>
+          <p class="bhint" data-family="flux2">Light affects FLUX.2 results the most. Say where it comes from, how soft it is and what it does to surfaces.</p>
           <div class="presets bsugg" data-for="b-light"></div>
         </section>
         <section class="bstep" data-bld="t2i" data-step="6">
-          <h4><span class="num">6</span> Leave out and shape <small>Optional.</small></h4>
-          <label>Must not appear <input id="b-exclude" type="text" placeholder="watermarks, brand logos"></label>
-          <div class="presets bsugg" data-for="b-exclude"></div>
+          <h4><span class="num">6</span> <span data-family="h3">Leave out and shape</span><span data-family="flux2">Shape</span> <small>Optional.</small></h4>
+          <div data-family="h3">
+            <label>Must not appear <input id="b-exclude" type="text" placeholder="watermarks, brand logos"></label>
+            <div class="presets bsugg" data-for="b-exclude"></div>
+          </div>
+          <p class="bhint" data-family="flux2">FLUX.2 has no way to leave things out. Describe what should be there instead: “an empty street”, not “no people”.</p>
           <p class="bhint mt8">Shape</p>
           <div class="presets wide" id="bRatio" title="Click the chosen shape again to clear it"></div>
           <label class="check"><input type="checkbox" id="b-syncRatio" checked> Also set the canvas to this shape</label>
@@ -370,10 +375,14 @@
         <!-- Image to Image / Multi-image -->
         <section class="bstep" data-bld="edit" data-step="1">
           <h4><span class="num">1</span> Your pictures <small>Say what each one shows and what should happen to it.</small></h4>
-          <p class="bwarn bnote hidden" id="bRefineHint">Refining a result: change one thing this round. Name the part to fix on the card, say what stays and what changes, then finish the Result sentence. Run another round for the next fix.</p>
+          <p class="bwarn bnote hidden" id="bRefineHint">Refining a result: change one thing this round. Name the part to fix on the card, say what stays and what changes, then <span data-family="h3">finish the Result sentence</span><span data-family="flux2">add anything else in The edit</span>. Run another round for the next fix.</p>
           <div id="bSubjects"></div>
         </section>
-        <section class="bstep" data-bld="edit" data-step="2">
+        <section class="bstep" data-bld="edit" data-step="2" data-family="flux2">
+          <h4><span class="num">2</span> The edit <small>Say what to do, as an instruction. Skip it if the cards above say everything.</small></h4>
+          <textarea id="b-instruction" rows="2" placeholder="Place the lamp from image 2 on the right side of the table in image 1, next to the books"></textarea>
+        </section>
+        <section class="bstep" data-bld="edit" data-step="2" data-family="h3">
           <h4><span class="num">2</span> Result <small>Finish the sentence “The target image …”</small></h4>
           <textarea id="b-target" rows="2" placeholder="shows &lt;Subject 1&gt; with a blue finish"></textarea>
         </section>
@@ -383,7 +392,7 @@
           <button type="button" class="ghost" id="bAddObj">Add something new</button>
         </section>
         <section class="bstep" data-bld="edit" data-step="4">
-          <h4><span class="num">4</span> What changes <small>Describe the finished state, not instructions.</small></h4>
+          <h4><span class="num">4</span> <span data-family="h3">What changes</span><span data-family="flux2">Details and what stays</span> <small><span data-family="h3">Describe the finished state, not instructions.</span><span data-family="flux2">Optional.</span></small></h4>
           <textarea id="b-changes" rows="2" placeholder="the blue finish follows the cup's existing shading and highlights"></textarea>
           <div class="presets bsugg" data-for="b-changes"></div>
         </section>
@@ -397,7 +406,7 @@
       <aside class="bldside">
         <div class="bldout">
           <div class="row between"><b>Preview</b><span class="muted small" id="bCount"></span></div>
-          <div class="budget" id="bBudget" title="Length against the 4096-token limit (approximate)"><i id="bBudgetFill"></i></div>
+          <div class="budget" id="bBudget" data-family="h3" title="Length against the 4096-token limit (approximate)"><i id="bBudgetFill"></i></div>
           <div id="bOut"></div>
           <p class="bwarn hidden" id="bWarn" role="status"></p>
           <div class="bstart" id="bStart">
@@ -413,7 +422,7 @@
             <button type="button" class="ghost" id="bCopy">Copy</button>
             <button type="button" class="ghost" id="bClear">Clear</button>
           </div>
-          <button type="button" class="plain small bguide" id="bGuide"><svg class="i"><use href="#i-info"/></svg> Official writing guide</button>
+          <button type="button" class="plain small bguide" id="bGuide"><svg class="i"><use href="#i-info"/></svg> <span data-family="h3">Official writing guide</span><span data-family="flux2">FLUX.2 writing notes</span></button>
         </div>
       </aside>
     </div>
