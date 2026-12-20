@@ -164,6 +164,12 @@
       <label id="promptLabel" class="sr-only" for="prompt">Prompt</label>
       <textarea id="prompt" data-persist rows="2" placeholder="Describe the image…"></textarea>
       <div class="cm-foot">
+        <label class="cm-model" title="Model"><span class="sr-only">Model</span><select id="profile" data-persist>
+          <option value="auto">Auto</option>
+          <option value="h3">MiniMax H3</option>
+          <option value="flux2-distilled">FLUX.2 Klein 4B distilled</option>
+          <option value="flux2-base">FLUX.2 Klein 4B base</option>
+        </select></label>
         <button type="button" class="plain small" id="bldBtn" data-show="t2i i2i multi" aria-controls="builder"><svg class="i"><use href="#i-wand"/></svg>Prompt Builder</button>
         <span class="cm-hint" id="promptHint"></span>
         <span class="cm-count" id="promptCount"></span>
@@ -273,17 +279,11 @@
     <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Models &amp; LoRAs</span><span class="sum" id="sum-models"></span></summary>
     <div class="inner">
       <div class="grid3">
-        <label>Model profile <select id="profile" data-persist>
-          <option value="auto">Auto (from checkpoint filename)</option>
-          <option value="h3">MiniMax H3</option>
-          <option value="flux2-distilled">FLUX.2 Klein 4B distilled</option>
-          <option value="flux2-base">FLUX.2 Klein 4B base</option>
-        </select></label>
         <label>Diffusion model <select id="model" data-persist></select></label>
         <label>Text encoder <select id="te" data-persist></select></label>
         <label>VAE <select id="vae" data-persist></select></label>
       </div>
-      <p class="muted">Choose a profile explicitly for a checkpoint renamed after adoption. Auto keeps working when the file keeps its official name.</p>
+      <p class="muted" data-show="t2i i2i multi">The model menu in the prompt box picks the matching file. If you renamed a checkpoint, choose its model there, then its file here.</p>
       <div class="grid3" data-show="video">
         <label>Audio VAE <select id="avae" data-persist></select></label>
         <label>Weight dtype <select id="dtype" data-persist></select></label>

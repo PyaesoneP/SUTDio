@@ -59,7 +59,7 @@ test("profile transitions pick FLUX.2 or H3 sampling defaults", () => {
   assert.equal(h.samplingProfileForProfiles("h3", "flux2-distilled", 50, "er_sde", "video"), null);
 });
 
-function makeHarness() {
+function makeHarness(installed = [H3, FLUX, RENAMED]) {
   const values = { model: H3, profile: "auto", prompt: "A mug on a desk", steps: 50,
                    sampler: "er_sde", scheduler: "simple", mp: 3, aspect: "1:1 square" };
   const forms = { "form.t2i": { v: { ...values }, loras: [{ name: TURBO, strength: 0.38 }] } };
@@ -79,6 +79,8 @@ function makeHarness() {
     S, values, forms, toasts,
     DEFAULTS: { img: { steps: 50, sampler: "er_sde", scheduler: "simple", prefix: "test" },
                 video: { steps: 20, sampler: "res_multistep", scheduler: "simple", prefix: "test" } },
+    IMG_CKPT: H3,
+    opts: () => installed,
     val: (id) => values[id],
     setVal: (id, value) => { values[id] = value; },
     group: (mode) => mode === "video" ? "video" : "img",
@@ -100,9 +102,9 @@ function makeHarness() {
     ${helperSource}
     ${applySnapSource}
     ${handlersSource}
-    return { onFormChange, applySnap };
+    return { onFormChange, applySnap, modelContradictsProfile };
   }`);
-  return { api: factory(sandbox), S, values, forms };
+  return { api: factory(sandbox), S, values, forms, toasts };
 }
 
 const changeEvent = (id) => ({ target: { id, matches: (selector) => selector === "select[data-persist]" } });
@@ -134,6 +136,37 @@ test("switching H3 to FLUX.2 by filename also carries the prompt and sets 1 MP",
   assert.equal(values.mp, 1);
   assert.equal(values.prompt, "A mug on a desk");
   assert.equal(forms["form.t2i"].v.prompt, "A mug on a desk");
+});
+
+test("picking a model loads its installed checkpoint, in both directions", () => {
+  const { api, values } = makeHarness();
+  values.profile = "flux2-distilled";
+  api.onFormChange(changeEvent("profile"));
+  assert.equal(values.model, FLUX);
+  assert.equal(values.steps, 4);
+  values.profile = "h3";
+  api.onFormChange(changeEvent("profile"));
+  assert.equal(values.model, H3);
+  assert.equal(values.steps, 6);
+  assert.equal(values.mp, 3);
+});
+
+test("picking a model that is not installed warns and leaves a mismatch Generate can refuse", () => {
+  const { api, values, toasts } = makeHarness([H3]);
+  values.profile = "flux2-base";
+  api.onFormChange(changeEvent("profile"));
+  assert.equal(values.model, H3);
+  assert.match(toasts[0][1], /FLUX\.2 Klein 4B base not found/);
+  assert.equal(api.modelContradictsProfile(), true);
+});
+
+test("picking a checkpoint that names another model hands the menu back to Auto", () => {
+  const { api, values } = makeHarness();
+  values.profile = "h3";
+  values.model = FLUX;
+  api.onFormChange(changeEvent("model"));
+  assert.equal(values.profile, "auto");
+  assert.equal(values.steps, 4);
 });
 
 test("leaving FLUX.2 restores the H3 megapixel size remembered on entry", () => {

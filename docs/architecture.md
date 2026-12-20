@@ -51,7 +51,8 @@ The whole UI in one file. Key pieces:
     The recommended FLUX.2 size is 1024x1024 (1 MP, 1:1): entering the profile from
     H3 sets `mp` to 1. The wizard manifest marks the set `candidate` and leaves it
     out of tier recommendations until target-hardware validation.
-  - **Model profile selector**: the Models section has an explicit profile
+  - **Model profile selector**: the composer's model menu sets an explicit profile
+    and loads that model's installed checkpoint
     (Auto, MiniMax H3, FLUX.2 Klein 4B distilled, FLUX.2 Klein 4B base). Auto
     keeps the filename-based detection above; an explicit profile lifts the
     filename filters, so a renamed adopted checkpoint, its text encoder and its

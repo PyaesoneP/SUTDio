@@ -17,7 +17,7 @@ run.bat           # Windows
 The window has three panes under a toolbar, laid out like a macOS app:
 
 - **Sidebar** (left): **Create** lists the four modes; **Library** filters the results (All Results / Images / Videos / Failed, with counts).
-- **Stage** (centre): the results grid, with the **composer** floating at the bottom. The composer holds the mode's inputs (source pictures, frames or references), the prompt, **Prompt Builder** and the round **Generate** button. While a run is active, a slim strip above it shows progress and a **Stop** button.
+- **Stage** (centre): the results grid, with the **composer** floating at the bottom. The composer holds the mode's inputs (source pictures, frames or references), the prompt, the **model** menu (image modes), **Prompt Builder** and the round **Generate** button. While a run is active, a slim strip above it shows progress and a **Stop** button.
 - **Inspector** (right): every setting that shapes the run, in collapsible groups (Canvas, Sampling, Models & LoRAs, Output; video adds Canvas & Duration, References and Keyframe Guides). **Show API JSON** sits at the bottom.
 
 The toolbar buttons at either end show or hide the sidebar and inspector (remembered). On narrow windows both slide in over the results instead.
@@ -93,7 +93,7 @@ Keyframe guides pin an image or audio anchor at a frame index (negative = count 
 
 - **Steps / Sampler / Scheduler**: read live from ComfyUI `/object_info`. Sampling presets render per mode: Text to Image shows official-checkpoint (6 steps, CFG 1, auto-selected for `h3_image` checkpoints) / Quality / Turbo / Preview / Final; Video shows Template / Turbo LoRA / Draft / Final. LoRA strength 0 or None is skipped.
 - **Seed**: number + dice randomizer; **After each run**: keep / increment / randomize (index 0 keeps the base seed); **Batch count**: 1–64 runs, with per-index seeds.
-- **Models & LoRAs**: diffusion model, text encoder, (image) VAE or (video) video VAE + audio VAE, weight dtype (video), and a multi-row LoRA stack. The turbo LoRA is detected from its filename.
+- **Models & LoRAs**: diffusion model, text encoder, (image) VAE or (video) video VAE + audio VAE, weight dtype (video), and a multi-row LoRA stack. The turbo LoRA is detected from its filename. For images, the model menu in the composer picks the matching file here; after renaming a checkpoint, choose its model in the menu and then its file in this list.
 - **Output**: filename prefix (with a video default `video/h3studio`) plus the video output options above.
 
 ## Results gallery

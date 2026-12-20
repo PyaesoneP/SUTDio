@@ -34,6 +34,8 @@ function makeHarness(mode) {
     S,
     DEFAULTS: { img: { steps: 50, sampler: "er_sde", scheduler: "simple", prefix: "test" },
                 video: { steps: 20, sampler: "res_multistep", scheduler: "simple", prefix: "test" } },
+    IMG_CKPT: "minimax_h3_image_pruned_int8_convrot.safetensors",
+    opts: () => [H3, FLUX],
     val: (id) => values[id],
     setVal: (id, value) => { values[id] = value; },
     group: (mode) => mode === "video" ? "video" : "img",
@@ -109,6 +111,25 @@ for (const mode of ["i2i", "multi"]) {
     api.setMode(mode);
     assert.equal(S.mode, mode);
     assert.equal(values.model, H3);
+  });
+}
+
+for (const mode of ["i2i", "multi"]) {
+  test(`${mode} model menu bounces with FLUX.2 defaults and leaves the edit form alone`, () => {
+    const { api, S, values, forms } = makeHarness(mode);
+    const event = { target: { id: "profile", matches: (selector) =>
+      selector === "select[data-persist]" || selector === "[data-persist]", closest: () => null } };
+    values.profile = "flux2-distilled";
+    api.onFormInput(event); // browsers fire input first
+    assert.equal(S.mode, mode);
+    api.onFormChange(event);
+    assert.equal(S.mode, "t2i");
+    assert.equal(values.model, FLUX);
+    assert.equal(values.steps, 4);
+    assert.equal(values.sampler, "euler");
+    assert.equal(forms["form.t2i"].v.model, FLUX);
+    assert.equal(forms[`form.${mode}`].v.model, H3);
+    assert.equal(forms[`form.${mode}`].v.profile, undefined);
   });
 }
 

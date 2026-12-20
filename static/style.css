@@ -470,7 +470,12 @@ body.insp-closed .inspector { visibility: hidden; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cm-count { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
-#bldBtn { display: inline-flex; align-items: center; gap: 5px; flex: none; margin-left: -6px; }
+.cm-model { flex: 0 1 auto; min-width: 0; margin-left: -6px; }
+.cm-model select {
+  width: auto; margin: 0; border-radius: 999px; padding-left: 12px; font-size: 12px; font-weight: 600;
+  text-overflow: ellipsis;
+}
+#bldBtn { display: inline-flex; align-items: center; gap: 5px; flex: none; }
 #bldBtn[hidden] { display: none; }
 button.send {
   display: inline-grid; place-items: center; flex: none; margin-left: auto; width: 36px; height: 36px; min-height: 0; padding: 0;
@@ -1056,7 +1061,7 @@ html { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transpar
 @media (max-width: 560px) {
   #connText { display: none; }
   .brand .lockup { height: 19px; }
-  .cm-hint { display: none; }
+  .cm-hint, .cm-count { display: none; }
 }
 .scrim { position: fixed; inset: var(--head-h, 52px) 0 0 0; z-index: 24; background: rgba(0, 0, 0, .25); }
 

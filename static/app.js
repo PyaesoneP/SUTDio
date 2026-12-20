@@ -21,7 +21,7 @@ const IMG_CKPT = 'minimax_h3_image_pruned_int8_convrot.safetensors';
 const isFlux2KleinName = name => /(?:^|\/)flux-2-klein-(?:base-)?4b(?:-fp8)?\.safetensors$/i.test(name);
 const isFlux2BaseName = name => /(?:^|\/)flux-2-klein-base-4b(?:-fp8)?\.safetensors$/i.test(name);
 const isFlux2DistilledName = name => /(?:^|\/)flux-2-klein-4b(?:-fp8)?\.safetensors$/i.test(name);
-// Explicit profile the user picked in the Models section, or null for Auto. An explicit
+// Explicit profile the user picked in the prompt box, or null for Auto. An explicit
 // profile is what makes a renamed adopted checkpoint usable: the filename no longer
 // has to say which model family the file belongs to.
 const explicitProfile = () => {
@@ -31,6 +31,17 @@ const explicitProfile = () => {
 const profileForName = name => isFlux2BaseName(name) ? 'flux2-base'
   : isFlux2DistilledName(name) ? 'flux2-distilled'
   : isH3ModelName(name) ? 'h3' : null;
+const PROFILE_LABELS = { h3: 'MiniMax H3', 'flux2-distilled': 'FLUX.2 Klein 4B distilled', 'flux2-base': 'FLUX.2 Klein 4B base' };
+// The installed checkpoint to load for a profile, or null when none has a name that says so.
+const checkpointForProfile = p => {
+  const files = opts('UNETLoader', 'unet_name').filter(n => profileForName(n) === p);
+  return files.find(n => n === IMG_CKPT) || files.find(n => /h3_image/i.test(n)) || files[0] || null;
+};
+// True when the filename says the selected checkpoint is not the model that was picked.
+const modelContradictsProfile = () => {
+  const named = profileForName(val('model'));
+  return Boolean(explicitProfile() && named && named !== explicitProfile());
+};
 const modelProfile = () => explicitProfile() || profileForName(val('model'));
 const syncLastModel = () => { S.lastModel = val('model'); S.lastProfile = modelProfile(); };
 const isFlux2Profile = p => p === 'flux2-distilled' || p === 'flux2-base';
@@ -281,6 +292,11 @@ function refresh() {
   // The profile selector is for image models only; video is H3-only.
   const profileEl = $('#profile');
   if (profileEl && profileEl.closest('label')) profileEl.closest('label').classList.toggle('hidden', S.mode === 'video');
+  // Auto names the model it resolved to, so the prompt box always says what will run.
+  if (profileEl) {
+    const detected = PROFILE_LABELS[profileForName(val('model'))];
+    profileEl.options[0].textContent = detected ? `Auto · ${detected}` : 'Auto';
+  }
   // A restored form can select a model before its compatible loaders are populated,
   // or leave an H3 encoder or VAE selected under a FLUX.2 profile. Refill so
   // fillModeOptions can clear the stale family and pick the FLUX.2 defaults.
@@ -1215,6 +1231,8 @@ function check() {
   const m = S.mode, vm = radio('vmode'), errs = [];
   if (!val('prompt').trim()) errs.push('Write a prompt.');
   if (!val('model')) errs.push('No supported diffusion model found in ComfyUI.');
+  if (m !== 'video' && modelContradictsProfile())
+    errs.push(`The selected checkpoint is not ${PROFILE_LABELS[explicitProfile()]}. Choose its file under Models & LoRAs, or pick another model.`);
   if (m === 'i2i' && !S.lists.i2i.length) errs.push('Add the source image.');
   if (m === 'multi' && !S.lists.multi.length) errs.push('Add at least Picture 1.');
   if (m !== 'video' && flux2Klein4B()) {
@@ -1854,7 +1872,9 @@ function init() {
   syncLastModel();
 
   const onFormInput = e => {
-    if (e.target.id === 'model') return;
+    // Selects fire input before change. Refreshing here would switch modes before
+    // onFormChange has compared the old model with the new one.
+    if (e.target.id === 'model' || e.target.id === 'profile') return;
     if (e.target.id === 'prompt') S.promptSource = 'raw';
     if (e.target.closest('#builder')) {   // builder fields write straight to state; only the preview refreshes
       if (e.target.dataset.add) { syncBldField(e.target); return; }
@@ -1884,6 +1904,17 @@ function init() {
     const previousModel = S.lastModel;
     const previousProfile = S.lastProfile ?? profileForName(previousModel);
     const previousSteps = +val('steps'), previousSampler = val('sampler');
+    // The model menu and the checkpoint list are in different panes, so keep them in
+    // agreement: picking a model loads its file, and picking a file that names another
+    // model hands the menu back to Auto. Renamed files say nothing and are left alone.
+    if (modelContradictsProfile()) {
+      if (e.target.id === 'model') setVal('profile', 'auto');
+      else {
+        const file = checkpointForProfile(explicitProfile());
+        if (file) setVal('model', file);
+        else toast('warn', `${PROFILE_LABELS[explicitProfile()]} not found`, 'If you renamed the checkpoint, choose its file under Models & LoRAs.');
+      }
+    }
     const bounceToT2i = flux2Klein4B() && ['i2i', 'multi'].includes(S.mode);
     if (bounceToT2i) {
       toast('warn', 'Text to Image only', 'FLUX.2 Klein 4B edit modes are not available yet.');
