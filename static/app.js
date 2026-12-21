@@ -146,7 +146,39 @@ const S = {
 };
 
 /* ───────── storage ───────── */
-const load = (k, d) => { try { const v = localStorage.getItem(LS + k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const shapeOf = x => Array.isArray(x) ? 'array' : x === null ? 'null' : typeof x;
+const isObj = x => shapeOf(x) === 'object';
+const isMode = m => typeof m === 'string' && Object.hasOwn(MODE_LBL, m);
+const isStrs = x => Array.isArray(x) && x.every(v => typeof v === 'string');
+// A stored asset (upload or output) is something viewUrl can address.
+const validAsset = a => isObj(a) && typeof a.filename === 'string' && ['subfolder', 'type', 'kind'].every(k => a[k] === undefined || typeof a[k] === 'string');
+const validGuide = g => isObj(g) && (g.asset == null || validAsset(g.asset));
+// A stored run carries what the gallery reads without a guard; any other entry is dropped.
+const RUN_STATUS = ['queued', 'running', 'done', 'error'];
+const validRun = r => isObj(r) && typeof r.id === 'string' && RUN_STATUS.includes(r.status) && isMode(r.mode)
+  && ['prompt', 'summary', 'error', 'vmode', 'info', 'promptSource'].every(k => r[k] == null || typeof r[k] === 'string')
+  && (r.loras === undefined || isStrs(r.loras))
+  && Array.isArray(r.outputs) && r.outputs.every(validAsset)
+  && (r.restore === undefined || (isObj(r.restore) && isMode(r.restore.mode) && isObj(r.restore.lists) && isObj(r.restore.form)));
+// Asset lists keep only well-formed entries, and only for the slots the page has.
+const cleanLists = lists => Object.fromEntries(Object.entries(isObj(lists) ? lists : {})
+  .filter(([k, v]) => Object.hasOwn(S.lists, k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(validAsset)]));
+// A form snapshot: values by element id, plus LoRA rows and layout boxes.
+const cleanSnap = s => !isObj(s) ? null : {
+  ...s, v: isObj(s.v) ? s.v : {},
+  loras: Array.isArray(s.loras) ? s.loras.filter(l => isObj(l) && typeof l.name === 'string') : undefined,
+  layout: Array.isArray(s.layout) ? s.layout.filter(isObj) : [],
+};
+/* Stored state comes back only in the shape it was saved in. A value of another shape (a hand
+   edit, an older format, another page on this origin) gives the default, so start-up never
+   breaks on it. A default of null stands for an object. */
+const load = (k, d) => {
+  try {
+    const v = localStorage.getItem(LS + k); if (!v) return d;
+    const x = JSON.parse(v);
+    return shapeOf(x) === (d === null ? 'object' : shapeOf(d)) ? x : d;
+  } catch { return d; }
+};
 const save = (k, v) => { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch { /* quota or private mode */ } };
 
 /* ───────── small helpers ───────── */
@@ -312,7 +344,7 @@ function setMode(m) {
   setVal('steps', d.steps); setVal('prefix', d.prefix);
   fillModeOptions();
   setVal('sampler', d.sampler); setVal('scheduler', d.scheduler);
-  const saved = load('form.' + m, null);
+  const saved = cleanSnap(load('form.' + m, null));
   applySnap(saved);
   // First visit to an edit tab with a compact model: keep the source picture's shape, not the last tab's ratio.
   if (!saved && ['i2i', 'multi'].includes(m)) setVal('aspect', 'source image');
@@ -1850,8 +1882,9 @@ function applyTheme(t) {
   const btn = $('#themeBtn');
   if (btn) { btn.innerHTML = icon(THEME_IC[t]); btn.title = `Theme: ${t} (click to switch)`; }
 }
+const storedTheme = () => { const t = load('theme', 'system'); return typeof t === 'string' && Object.hasOwn(THEME_IC, t) ? t : 'system'; };
 function cycleTheme() {
-  const next = { system: 'light', light: 'dark', dark: 'system' }[load('theme', 'system')];
+  const next = { system: 'light', light: 'dark', dark: 'system' }[storedTheme()];
   save('theme', next); applyTheme(next);
 }
 
@@ -2351,12 +2384,13 @@ function restore(run) {
   $$('#tabs button').forEach(b => { const on = b.dataset.mode === r.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   S.sel.clear(); updateBulk();
   fillModeOptions();
-  applySnap(r.form);
+  applySnap(cleanSnap(r.form));
   // The first pass selects the run's model. Rebuild loader options for that model,
   // then apply the form again so its encoder and VAE are available.
   fillModeOptions();
-  applySnap(r.form);
-  S.lists = { control: [], regions: [], ...JSON.parse(JSON.stringify(r.lists)) }; S.guides = JSON.parse(JSON.stringify(r.guides || []));
+  applySnap(cleanSnap(r.form));
+  S.lists = { control: [], regions: [], ...JSON.parse(JSON.stringify(cleanLists(r.lists))) };
+  S.guides = Array.isArray(r.guides) ? JSON.parse(JSON.stringify(r.guides.filter(validGuide))) : [];
   S.mossTask = mossTask();   // the run's own settings stand
   setVal('seed', run.seed);
   renderLoras(); changed(); persistForm();
@@ -2380,7 +2414,7 @@ async function heartbeat() {
     $('#offlineNote').classList.add('hidden');
     $('#stopComfy').classList.remove('hidden');
     if (!was) {
-      await loadInfo(); applySnap(load('form.' + S.mode, null));
+      await loadInfo(); applySnap(cleanSnap(load('form.' + S.mode, null)));
       syncLastModel(); renderLoras(); refresh(); renderGallery(); pollPending();
     }
   } catch {
@@ -2492,19 +2526,20 @@ function init() {
   measureInto($('#composer'), '--composer-h');
   initPanes();
   initStatusPop();
-  S.runs = load('runs', []).map(r => (r.status === 'queued' || r.status === 'running') ? r : r);
+  S.runs = load('runs', []).filter(validRun);
   S.runs.forEach(r => { S.byId[r.id] = r; });
   const as = load('assets', null);
-  if (as) { Object.assign(S.lists, as.lists); S.guides = as.guides || []; }
+  if (as) { Object.assign(S.lists, cleanLists(as.lists)); S.guides = Array.isArray(as.guides) ? as.guides.filter(validGuide) : []; }
   S.bld = load('builder', {});
-  S.bld.t2i = Object.assign(bldBlank('t2i'), S.bld.t2i);
-  for (const m of ['i2i', 'multi']) S.bld[m] = Object.assign(bldBlank('edit'), S.bld[m]);
-  S.mode = load('mode', 't2i');
-  applyTheme(load('theme', 'system'));
+  S.bld.t2i = Object.assign(bldBlank('t2i'), isObj(S.bld.t2i) ? S.bld.t2i : {});
+  for (const m of ['i2i', 'multi']) S.bld[m] = Object.assign(bldBlank('edit'), isObj(S.bld[m]) ? S.bld[m] : {});
+  const mode = load('mode', 't2i');
+  S.mode = isMode(mode) ? mode : 't2i';
+  applyTheme(storedTheme());
   initBands();
   const gf = load('galleryFilter', { f: 'all', q: '' });
   S.gFilter = ['all', 'images', 'videos', 'failed'].includes(gf.f) ? gf.f : 'all';
-  S.gQ = gf.q || '';
+  S.gQ = typeof gf.q === 'string' ? gf.q : '';
   $$('#tabs button').forEach(b => {
     b.onclick = () => setMode(b.dataset.mode);
     const on = b.dataset.mode === S.mode;
@@ -2531,7 +2566,7 @@ function init() {
   $('#libTitle').textContent = LIB_TITLE[S.gFilter];
   const d = DEFAULTS[group(S.mode)];
   setVal('steps', d.steps); setVal('prefix', d.prefix);
-  applySnap(load('form.' + S.mode, null));
+  applySnap(cleanSnap(load('form.' + S.mode, null)));
   syncLastModel();
 
   const onFormInput = e => {

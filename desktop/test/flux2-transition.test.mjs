@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const app = fs.readFileSync(path.join(HERE, "..", "..", "static", "app.js"), "utf8");
+// the real checks restored state goes through, without the storage itself (load and save are stubbed)
+const storageHelpers = app.slice(app.indexOf("const shapeOf"), app.indexOf("const load = "));
 const H3 = "minimax_h3_custom.safetensors";
 const FLUX = "flux-2-klein-4b-fp8.safetensors";
 const TURBO = "minimax_h3_turbo_v4.safetensors";
@@ -55,6 +57,7 @@ function makeHarness(mode) {
     $: () => null,
   };
   const factory = new Function("sandbox", `with (sandbox) {
+    ${storageHelpers}
     ${helperSource}
     ${applySnapSource}
     const showModels = () => {};

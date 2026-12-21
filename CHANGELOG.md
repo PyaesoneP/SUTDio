@@ -6,6 +6,7 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ### Changed
 
+- SUTDio starts even when its saved settings are damaged. A broken `config.json` or `window.json` in the desktop app, or broken saved page state in the browser, now falls back to defaults instead of stopping the app at a blank window or a page that never finishes loading. A saved window position that is no longer on any screen is dropped.
 - **Stop ComfyUI** stops a program only after it has answered as ComfyUI. Before, it stopped whatever listened on ComfyUI's port. If ComfyUI is frozen and does not answer within 15 seconds, Stop now leaves it running and says how to close it by hand.
 - Uploads larger than 1 GB are refused with a clear message. Uploads now pass through to ComfyUI as they arrive, so a large video no longer sits in memory first. A ComfyUI request that gets no answer for 5 minutes now fails instead of waiting forever.
 
