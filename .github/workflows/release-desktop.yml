@@ -29,12 +29,32 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: desktop/package-lock.json
+      - name: The version check refuses tags that are not plain versions
+        shell: pwsh
+        run: |
+          $ok = @{ "v0.4.0" = "0.4.0"; "v0.4.0-beta.2" = "0.4.0-beta.2"; "v1.2.3-rc.1" = "1.2.3-rc.1" }
+          foreach ($t in $ok.Keys) {
+            $got = ./scripts/tag-version.ps1 -Ref "refs/tags/$t" -RefName $t
+            if ($got -ne $ok[$t]) { throw "$t gave '$got', expected '$($ok[$t])'" }
+          }
+          if ((./scripts/tag-version.ps1 -Ref "refs/heads/main" -RefName "main") -ne "0.0.0") { throw "a branch must give 0.0.0" }
+          $marker = Join-Path $env:RUNNER_TEMP "injected"
+          foreach ($t in @('v0.3.0$(New-Item ' + $marker + ')', 'v1.0.0;New-Item ' + $marker, 'v1.0', "v1.0.0`n", 'v1.0.0-beta 2', 'x1.0.0')) {
+            $refused = $false
+            try { ./scripts/tag-version.ps1 -Ref "refs/tags/$t" -RefName $t | Out-Null } catch { $refused = $true }
+            if (-not $refused) { throw "tag '$t' was accepted" }
+          }
+          if (Test-Path $marker) { throw "a tag ran as code" }
       - name: Take the version from the tag (v0.3.0-beta.1 becomes 0.3.0-beta.1)
         id: ver
         shell: pwsh
+        # The tag reaches PowerShell only through the environment, never pasted into the script.
+        env:
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          $v = if ("${{ github.ref }}" -like "refs/tags/v*") { "${{ github.ref_name }}".Substring(1) } else { "0.0.0" }
-          npm pkg set version=$v
+          $v = ./scripts/tag-version.ps1 -Ref $env:REF -RefName $env:REF_NAME
+          npm pkg set "version=$v"
           "version=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
       - run: npm ci --no-audit --no-fund
       - run: npm test
@@ -100,18 +120,22 @@ jobs:
           }
       - name: The installed app.asar holds every shell file
         shell: pwsh
+        env:
+          INSTALL_DIR: ${{ steps.install.outputs.installDir }}
         run: |
-          node scripts/check-asar.js (Join-Path "${{ steps.install.outputs.installDir }}" "resources\app.asar") `
+          node scripts/check-asar.js (Join-Path $env:INSTALL_DIR "resources\app.asar") `
             /main.js /preload.js /interpreters.js /update.js /wait.html /error.html /wizard.html `
             /wizard/index.js /wizard/state.js /wizard/detect.js /wizard/download.js /wizard/runtime.js `
             /wizard/comfyui.js /wizard/models.js /wizard/smoke.js /wizard/library.js /wizard/pins.json /wizard/models.json `
             /package.json /build/icon.ico /build/tray-icon.png
       - name: The installed app boots and serves the UI
         shell: pwsh
+        env:
+          INSTALL_DIR: ${{ steps.install.outputs.installDir }}
         run: |
           # the shell must spawn its server and answer with the SUTDio page: an app that
           # dies at require() or misses its interpreter fails here, not on a pilot machine
-          $root = "${{ steps.install.outputs.installDir }}"
+          $root = $env:INSTALL_DIR
           $env:COMFY_PY = (Get-Command python).Source
           $app = Start-Process (Join-Path $root "SUTDio.exe") -ArgumentList "--disable-gpu" -PassThru
           $up = $false
