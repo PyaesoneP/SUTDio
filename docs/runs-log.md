@@ -11,7 +11,7 @@ The server adds the `logged` timestamp and owns the file (`--log`, default `./ru
 | `prompt_id` | string (uuid) | The ComfyUI run id |
 | `status` | `"done"` \| `"error"` | missing on smoke probes |
 | `error` | string | e.g. a missing text-encoder file, or `"Interrupted"` |
-| `mode` | `t2i` \| `i2i` \| `multi` \| `video` | |
+| `mode` | `t2i` \| `i2i` \| `multi` \| `video` \| `expand` | `expand` is a run of the local text model behind Expand (see below) |
 | `video_mode` | `t2v` \| `first` \| `firstlast` \| `ref` \| `null` | `null` for non-video |
 | `prompt` | string | the exact prompt sent |
 | `seed` | int | |
@@ -45,4 +45,5 @@ The server adds the `logged` timestamp and owns the file (`--log`, default `./ru
 - The whole graph is stored, so any run can be repeated from a script with `POST /comfy/prompt`. That is what `API JSON` downloads.
 - Some records are smoke probes (`{ "msg": "ui smoke probe", "logged": … }`) with no schema fields; skip them when aggregating.
 - `inputs` uses the slot group as prefix, e.g. `i2i:photo.jpg` or `guide@0:audio.wav`; `outputs` is always filenames under the ComfyUI output directory, not absolute paths.
+- An `expand` record logs a run of the local language model that writes a fuller prompt (Expand). `prompt` is what it was given, `run_info` is the text it wrote, `model` is the text model file, `inputs` lists the pictures it looked at as `source:<name>`, `outputs` is empty, and `settings` reads `expand · <model family> · for <tab>`. The image run that later uses the text has `prompt_source: "expanded"`. Expand gives up after 10 minutes of work on its text (waiting in the queue does not count), stops that job, and logs it with `status: "error"`.
 - A run can legitimately have `status: "error"` with empty `outputs`. That is the record of a failed run, not a missing one.

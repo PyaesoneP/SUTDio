@@ -1475,7 +1475,12 @@ function buildExpand(prompt, pictures, seed, system) {
   g.add('PreviewAny', { source: L(g.add('TextGenerateV2', inputs)) });
   return g.p;
 }
-async function waitForText(id) {
+// How long Expand gives the text model once ComfyUI is working on it. Time spent queued behind
+// image runs does not count. Loading the 7.3 GB model and writing the prompt takes a minute or
+// two on a pilot machine; past this limit the job is stopped rather than left spinning.
+const EXPAND_RUN_MS = 10 * 60 * 1000;
+async function waitForText(id, limitMs = EXPAND_RUN_MS) {
+  let started = null;
   for (;;) {
     await new Promise(r => setTimeout(r, 500));
     const h = (await api('history/' + id))[id];
@@ -1486,7 +1491,13 @@ async function waitForText(id) {
     if (h?.status?.completed) return Object.values(h.outputs || {}).flatMap(o => o.text || []).join('\n').trim();
     if (!h) {
       const q = await api('queue');   // a cleared queue leaves no history
-      if (![...q.queue_running, ...q.queue_pending].some(x => x[1] === id) && !(await api('history/' + id))[id]) throw new Error('Removed from the queue');
+      const running = q.queue_running.some(x => x[1] === id);
+      if (!running && !q.queue_pending.some(x => x[1] === id) && !(await api('history/' + id))[id]) throw new Error('Removed from the queue');
+      if (running) started ??= Date.now();
+      if (started !== null && Date.now() - started > limitMs) {
+        await post('interrupt', { prompt_id: id }).catch(() => {});   // stops this job only, not someone's image run
+        throw new Error(`the text model gave no answer within ${limitMs / 60000} minutes, so it was stopped`);
+      }
     }
   }
 }
@@ -1502,10 +1513,22 @@ async function expandPrompt() {
     ? 'Expand needs a text model (7.3 GB). Open Models in the sidebar and download "Expand text model".'
     : 'Expand needs a text model: put qwen3.5_9b_w4a8_gptq.safetensors (7.3 GB, from Comfy-Org/Qwen3.5 on Hugging Face) in models/text_encoders, then reload this page.');
   btn.disabled = true; $('span', btn).textContent = 'Expanding…';
+  // Expand is a run of a local language model, so it goes in the AI-use record like an image run:
+  // what it was given, what it wrote, and the graph that ran.
+  const seed = randSeed(), t0 = Date.now(), asked = before.trim() || 'Describe this picture.', encoder = expandEncoder();
+  let graph = null, id = null, text = '';
+  const record = (status, error) => logRun({
+    prompt_id: id, status, error: error || '', mode: 'expand', video_mode: null, prompt: asked, seed,
+    settings: `expand · ${family} · for ${mode}`, model: encoder, loras: [], run_info: text,
+    inputs: pictures.map(a => `source:${loaderName(a)}`), outputs: [], seconds: ((Date.now() - t0) / 1000).toFixed(1), graph,
+  });
   try {
-    const { prompt_id } = await post('prompt', { prompt: buildExpand(before.trim() || 'Describe this picture.', pictures, randSeed(), await expandInstructions()), client_id: CID });
-    const text = await waitForText(prompt_id);
-    if (!text) throw new Error('ComfyUI returned no text');
+    graph = buildExpand(asked, pictures, seed, await expandInstructions());
+    ({ prompt_id: id } = await post('prompt', { prompt: graph, client_id: CID }));
+    try { text = await waitForText(id); }
+    catch (e) { record('error', e.message); throw e; }
+    if (!text) { record('error', 'no text'); throw new Error('ComfyUI returned no text'); }
+    record('done');
     const now = sources(), samePictures = now.length === pictures.length && now.every((a, i) => a === pictures[i]);
     if (val('prompt') !== before || imageFamily() !== family || S.mode !== mode || !samePictures)
       return toast('warn', 'Prompt left as it is', 'You changed it, its pictures or the tab while it was being expanded.');
@@ -1951,14 +1974,18 @@ function finish(run, status, error) {
   if (S.active === run.id) S.active = null;
   if (status === 'error') toast('error', `${run.mode === 'video' ? 'Video' : 'Image'} run failed (seed ${run.seed})`, run.error);
   else toast('ok', `${run.mode === 'video' ? 'Video' : 'Image'} ready`, `seed ${run.seed} · ${run.summary}`);
-  fetch('/api/log', authed({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+  logRun({
     prompt_id: run.id, status, error: run.error, mode: run.mode, video_mode: run.vmode, prompt: run.prompt, seed: run.seed,
     prompt_source: run.promptSource || 'raw',
     settings: run.summary, model: run.model, loras: run.loras, run_info: run.info,
     inputs: inputsOf(run.restore), outputs: run.outputs.map(o => loaderName(o).replace(/ \[output\]$/, '')),
     seconds: ((run.t1 - run.t0) / 1000).toFixed(1), graph: run.graph,
-  }) })).catch(() => {});
+  });
   saveRuns(); renderGallery(); setRunbar();
+}
+// The AI-use record (docs/runs-log.md). Fire and forget: the server owns the file.
+function logRun(rec) {
+  fetch('/api/log', authed({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) })).catch(() => {});
 }
 function inputsOf(r) {
   if (!r) return [];

@@ -6,6 +6,7 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ### Changed
 
+- **Expand** is now part of the AI-use record: each run of the text model goes in `runs.jsonl` with what it was given and what it wrote. If the text model works for 10 minutes without an answer, Expand stops it and says so, instead of showing "Expanding…" forever.
 - **Stop ComfyUI** stops a program only after it has answered as ComfyUI. Before, it stopped whatever listened on ComfyUI's port. If ComfyUI is frozen and does not answer within 15 seconds, Stop now leaves it running and says how to close it by hand.
 - Uploads larger than 1 GB are refused with a clear message. Uploads now pass through to ComfyUI as they arrive, so a large video no longer sits in memory first. A ComfyUI request that gets no answer for 5 minutes now fails instead of waiting forever.
 
