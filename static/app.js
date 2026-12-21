@@ -2294,12 +2294,12 @@ function lbRender() {
   const run = LB.items[LB.i];
   if (!run) { lbClose(); return; }
   const nav = `<div class="lbbar"><button type="button" class="icon-btn" id="lbPrev" aria-label="Previous run">${icon('arrow-l')}</button>`
-    + `<span class="muted small">${LB.i + 1} / ${LB.items.length} · ${MODE_LBL[run.mode]} · seed ${run.seed}</span>`
+    + `<span class="muted small">${LB.i + 1} / ${LB.items.length} · ${esc(MODE_LBL[run.mode])} · seed ${esc(run.seed)}</span>`
     + `<button type="button" class="icon-btn" id="lbNext" aria-label="Next run">${icon('arrow-r')}</button></div>`;
   const media = (run.outputs || []).map(o => o.kind === 'video'
     ? `<video src="${viewUrl(o)}" controls autoplay loop playsinline></video>`
     : `<img src="${viewUrl(o)}" alt="">`).join('')
-    || `<p class="muted" style="padding:12px">No outputs (still ${run.status}).</p>`;
+    || `<p class="muted" style="padding:12px">No outputs (still ${esc(run.status)}).</p>`;
   LB.html = nav + media + `<p class="lbcap">${esc(run.prompt)}</p>`;
   $('#modalBody').innerHTML = LB.html;
   $('#modal').classList.remove('hidden');
