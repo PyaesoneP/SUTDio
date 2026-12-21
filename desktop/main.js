@@ -220,6 +220,8 @@ function createWindow() {
       // The preload gives the shell's own file:// pages Retry and the setup wizard, and the
       // served UI's page the model manager; any other page gets no bridge at all.
       sandbox: true, contextIsolation: true, nodeIntegration: false,
+      // the preload hands the model manager only to the page on this exact origin
+      additionalArguments: [`--sutdio-port=${port}`],
     },
   });
   win.on("close", (e) => {
@@ -496,6 +498,9 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle("models", (e, action, arg) => (library && fromApp(e) ? modelsAction(action, arg) : null));
   app.whenReady().then(async () => {
     createTray();
+    // the port is settled before the window exists, because the window's preload is told it
+    const p = resolvePort();
+    if (!p.error) port = p.port;
     createWindow();
     wizard = new Wizard({
       stateDir: app.getPath("userData"),
@@ -504,9 +509,7 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     library = new Library({ wizard, comfyDir, emit: modelsEvent });
-    const p = resolvePort();
     if (p.error) return showError("bad-config", p.error);
-    port = p.port;
     if (needsSetup() && !(await probe())) showWizard(); // a server already up means someone set it up by hand
     else boot();
   });

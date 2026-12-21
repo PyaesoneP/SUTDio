@@ -47,10 +47,10 @@ test("only the shell's own three pages, as the top frame, may drive setup or ret
 
 test("each page gets only its own half of the bridge", () => {
   const preload = fs.readFileSync(path.join(DIR, "preload.js"), "utf8");
-  const exposed = (href) => {
+  const exposed = (href, argv = ["electron", "--sutdio-port=8190"]) => {
     let api = null;
     const electron = { contextBridge: { exposeInMainWorld: (_k, v) => { api = v; } }, ipcRenderer: {} };
-    new Function("require", "location", preload)(() => electron, new URL(href));
+    new Function("require", "location", "process", preload)(() => electron, new URL(href), { argv });
     return api && Object.keys(api).sort();
   };
   const shell = ["onWizard", "openSetup", "retry", "wizard"];
@@ -59,7 +59,9 @@ test("each page gets only its own half of the bridge", () => {
   assert.deepEqual(exposed(pathToFileURL(path.join(DIR, "error.html")).href), shell);
   assert.deepEqual(exposed(`${origin()}/`), app);
   for (const href of [`${origin()}/comfy/extensions/x.html`, "https://evil.example/", "http://evil.example/",
-                      "file:///tmp/notes.html"]) {
+                      "file:///tmp/notes.html", "http://127.0.0.1:8188/", "http://127.0.0.1:9999/"]) {
     assert.equal(exposed(href), null, href);
   }
+  assert.equal(exposed(`${origin()}/`, ["electron"]), null, "no port passed: no app bridge");
+  assert.match(main, /additionalArguments: \[`--sutdio-port=\$\{port\}`\]/);
 });

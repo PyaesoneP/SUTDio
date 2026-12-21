@@ -5,7 +5,11 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 const shellPage = location.protocol === "file:" && /\/(wait|error|wizard)\.html$/.test(location.pathname);
-const appPage = location.protocol === "http:" && location.hostname === "127.0.0.1" && location.pathname === "/";
+// main.js passes the server's port, so a page on any other local port gets nothing
+const portArg = process.argv.find((a) => a.startsWith("--sutdio-port="));
+const appPort = portArg ? portArg.slice("--sutdio-port=".length) : null;
+const appPage = location.protocol === "http:" && location.hostname === "127.0.0.1" && location.pathname === "/"
+  && appPort !== null && location.port === appPort;
 
 if (shellPage) {
   contextBridge.exposeInMainWorld("sutdio", {
