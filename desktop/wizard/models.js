@@ -23,6 +23,22 @@ function setFiles(id, manifest = MANIFEST) {
   return m.files.map((name) => ({ name, ...manifest.files[name] }));
 }
 
+// What a file looked like when its SHA256 was last checked. Hashing a 16 GB model takes a
+// minute, so a file is trusted without hashing only while its size and modification time
+// are still the ones recorded when it was hashed; any change means hashing it again.
+function stamp(file) {
+  const st = fs.statSync(file);
+  return { bytes: st.size, mtimeMs: st.mtimeMs };
+}
+
+function stillVerified(entry, file) {
+  if (!entry || entry.status !== "done" || entry.mtimeMs === undefined) return false;
+  try {
+    const now = stamp(file);
+    return now.bytes === entry.bytes && now.mtimeMs === entry.mtimeMs;
+  } catch { return false; }
+}
+
 function setBytes(id, manifest = MANIFEST) {
   return setFiles(id, manifest).reduce((n, f) => n + f.size, 0);
 }
@@ -107,7 +123,10 @@ function recommend(tier, { ramBytes = 0, freeBytes = null, manifest = MANIFEST, 
 
 // Download every missing file of a set into <ComfyUI>/models/<subfolder>. Progress is
 // reported for the current file and for the whole set; state.files records each finished
-// file so a resume skips it without hashing it again.
+// file, with the stamp it had when hashed, so a resume skips it without hashing it again.
+// A file already in place is never taken on its size alone: unless its stamp matches,
+// download() hashes it and fetches it again if the SHA256 is wrong. A file of the student's
+// own folder (entry.path) is never overwritten; one that no longer matches stops the set.
 async function downloadSet(ctx, id, manifest = MANIFEST) {
   const files = setFiles(id, manifest);
   const total = files.reduce((n, f) => n + f.size, 0);
@@ -115,15 +134,28 @@ async function downloadSet(ctx, id, manifest = MANIFEST) {
   const known = (ctx.state && ctx.state.files) || {};
   let before = 0;
   for (const f of files) {
-    if (!present(f, modelsDir, known)) {
-      const dest = path.join(modelsDir, f.subfolder, f.name);
+    const entry = known[f.name];
+    if (entry && entry.status === "done" && entry.path) {
+      if (!stillVerified(entry, entry.path)) {
+        if (!fs.existsSync(entry.path) || (await hashFile(entry.path)) !== f.sha256) {
+          throw new Error(`${path.basename(entry.path)} in your own folder (${path.dirname(entry.path)}) has changed `
+            + "and no longer matches its pinned checksum. Replace it, or run setup again to look for it.");
+        }
+        Object.assign(entry, stamp(entry.path));
+        if (ctx.save) ctx.save();
+      }
+      before += f.size;
+      continue;
+    }
+    const dest = path.join(modelsDir, f.subfolder, f.name);
+    if (!stillVerified(entry, dest)) {
       await download({
         url: f.url, dest, sha256: f.sha256, size: f.size, signal: ctx.signal, fetchImpl: ctx.fetchImpl,
         repos: WEIGHT_REPOS,
         onProgress: ({ done }) => ctx.onProgress && ctx.onProgress({ file: f.name, done, size: f.size,
                                                                    overall: before + done, total }),
       });
-      if (ctx.state) ctx.state.files[f.name] = { status: "done", bytes: f.size };
+      if (ctx.state) ctx.state.files[f.name] = { status: "done", ...stamp(dest) };
       if (ctx.save) ctx.save();
     }
     before += f.size;
@@ -192,7 +224,7 @@ async function adoptFolder(ctx, folder, manifest = MANIFEST, onHashing) {
     const sha = await hashFile(full);
     const hit = candidates.find((c) => c.sha256 === sha);
     if (!hit) continue;
-    ctx.state.files[hit.name] = { status: "done", bytes: hit.size, path: full, as: path.basename(full) };
+    ctx.state.files[hit.name] = { status: "done", ...stamp(full), path: full, as: path.basename(full) };
     adopted.push(hit.name);
   }
   if (adopted.length) writeExtraPaths(ctx.p.comfy, ctx.state.files, manifest);

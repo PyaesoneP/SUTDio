@@ -176,7 +176,8 @@ test("adoptFolder recognizes files by hash and uses them in place, copying nothi
   const state = { files: {} };
   const adopted = await M.adoptFolder({ p: { comfy }, state }, mine, manifest);
   assert.deepEqual(adopted, ["a.safetensors"]);
-  assert.deepEqual(state.files["a.safetensors"], { status: "done", bytes: body.a.length, path: renamed, as: "renamed.safetensors" });
+  assert.deepEqual(state.files["a.safetensors"], { status: "done", bytes: body.a.length, mtimeMs: fs.statSync(renamed).mtimeMs,
+                                                  path: renamed, as: "renamed.safetensors" });
   // nothing lands in models/: ComfyUI is pointed at the student's folder instead
   assert.equal(fs.existsSync(path.join(comfy, "models")), false);
   const yaml = fs.readFileSync(path.join(comfy, M.EXTRA_PATHS), "utf8");
@@ -239,4 +240,61 @@ test("the set with the least left to download becomes the pick", () => {
   assert.equal(r.alternatives[0].fits, false);
   // with nothing on disk the tier's own primary stays first
   assert.equal(M.recommend("vram8-ram32").primary.id, "h3-w4a8");
+});
+
+test("a same-size corrupt file in models/ is hashed and fetched again, not accepted", async () => {
+  const { manifest, body, fetchImpl, requests } = fakeManifest();
+  const comfy = path.join(tmp(), "ComfyUI");
+  const a = path.join(comfy, "models", "diffusion_models", "a.safetensors");
+  fs.mkdirSync(path.dirname(a), { recursive: true });
+  fs.writeFileSync(a, Buffer.alloc(body.a.length));                   // right size, wrong bytes
+  const state = { files: {} };
+  await M.downloadSet({ p: { comfy }, state, fetchImpl }, "set", manifest);
+  assert.deepEqual(fs.readFileSync(a), body.a);
+  assert.deepEqual(requests.map((u) => path.basename(u)).sort(), ["a.safetensors", "b.safetensors"]);
+});
+
+test("a recorded file is trusted while unchanged and hashed again once it changes", async () => {
+  const { manifest, body, fetchImpl, requests } = fakeManifest();
+  const comfy = path.join(tmp(), "ComfyUI");
+  const state = { files: {} };
+  await M.downloadSet({ p: { comfy }, state, fetchImpl }, "set", manifest);
+  assert.equal(requests.length, 2);
+  const a = path.join(comfy, "models", "diffusion_models", "a.safetensors");
+  assert.equal(state.files["a.safetensors"].mtimeMs, fs.statSync(a).mtimeMs);
+  await M.downloadSet({ p: { comfy }, state, fetchImpl }, "set", manifest);
+  assert.equal(requests.length, 2);                                   // unchanged: no hashing, no fetch
+  fs.writeFileSync(a, Buffer.alloc(body.a.length));                    // corrupted later, same size
+  await M.downloadSet({ p: { comfy }, state, fetchImpl }, "set", manifest);
+  assert.deepEqual(fs.readFileSync(a), body.a);
+  assert.equal(requests.length, 3);
+});
+
+test("a record from before checksums were stamped is checked once, then trusted", async () => {
+  const { manifest, body, fetchImpl, requests } = fakeManifest();
+  const comfy = path.join(tmp(), "ComfyUI");
+  for (const [k, sub] of [["a", "diffusion_models"], ["b", "vae"]]) {
+    fs.mkdirSync(path.join(comfy, "models", sub), { recursive: true });
+    fs.writeFileSync(path.join(comfy, "models", sub, `${k}.safetensors`), body[k]);
+  }
+  const state = { files: { "a.safetensors": { status: "done", bytes: body.a.length } } };  // old record, no stamp
+  await M.downloadSet({ p: { comfy }, state, fetchImpl }, "set", manifest);
+  assert.equal(requests.length, 0);                                    // both hashed and matched
+  assert.ok(state.files["a.safetensors"].mtimeMs > 0 && state.files["b.safetensors"].mtimeMs > 0);
+});
+
+test("a changed file in the student's own folder stops the set and is left alone", async () => {
+  const { manifest, body, fetchImpl, requests } = fakeManifest();
+  const mine = tmp();
+  const own = path.join(mine, "a.safetensors");
+  fs.writeFileSync(own, body.a);
+  const comfy = path.join(tmp(), "ComfyUI");
+  const state = { files: {} };
+  await M.adoptFolder({ p: { comfy }, state }, mine, manifest);
+  const bad = Buffer.alloc(body.a.length, 7);
+  fs.writeFileSync(own, bad);
+  fs.utimesSync(own, new Date(), new Date(Date.now() + 5000));         // a different stamp, as any rewrite gives
+  await assert.rejects(M.downloadSet({ p: { comfy }, state, fetchImpl }, "set", manifest), /no longer matches its pinned checksum/);
+  assert.deepEqual(fs.readFileSync(own), bad);
+  assert.equal(requests.length, 0);
 });

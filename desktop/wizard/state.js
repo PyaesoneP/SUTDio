@@ -37,7 +37,7 @@ function fresh() {
     model: null,    // chosen model id from models.json
     tierOverride: null, // a tier the student picked by hand over the detected one
     adopted: null,  // { dir, python, kind } when an existing ComfyUI is used as it is
-    files: {},      // manifest file name -> { status: "done" | "partial", bytes }
+    files: {},      // manifest file name -> { status: "done" | "partial", bytes, mtimeMs (when hashed), path? }
     lastError: null,
     updated: null,
   };
