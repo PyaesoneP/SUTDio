@@ -93,7 +93,8 @@ def test_the_log_is_private_to_its_owner(tmp_path):
 
 def test_every_field_the_page_logs_is_one_the_server_takes():
     js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
-    start = js.index("fetch('/api/log'")
-    body = js[js.index("JSON.stringify({", start):js.index("}) }))", start)]
-    sent = set(re.findall(r"(\w+):", body)) - {"stringify"}
+    start = js.index("prompt_id: run.id")              # the record finish() logs for each run
+    body = js[start:js.index("graph: run.graph", start) + len("graph: run.graph")]
+    sent = set(re.findall(r"(?:^|,)\s*(\w+)\s*(?=[:,]|$)", body))   # `key: value` and shorthand `key,`
+    assert {"prompt_id", "status", "graph"} <= sent, sent        # the reading found the record
     assert sent and sent <= set(server.RUN_FIELDS), sent - set(server.RUN_FIELDS)
