@@ -28,13 +28,24 @@ APP_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inli
 # from guessing a type the server did not send.
 PROXY_CSP = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'"
 # The ComfyUI routes the UI uses, and nothing else: the proxy is not a general door into ComfyUI.
-# How long Stop waits for ComfyUI to say who it is. A busy GPU can slow /system_stats, so this
-# is generous; a ComfyUI frozen past it is left for the student to close (see stop_comfy).
-STOP_PROBE_S = 15
 PROXY_ROUTES = {
     "GET": re.compile(r"(view|system_stats|queue|object_info(/[\w.-]+)?|history/[\w-]+)"),
     "POST": re.compile(r"(prompt|queue|interrupt|free|upload/image)"),
 }
+# How long Stop waits for ComfyUI to say who it is. A busy GPU can slow /system_stats, so this
+# is generous; a ComfyUI frozen past it is left for the student to close (see stop_comfy).
+STOP_PROBE_S = 15
+# Limits, so a stalled or abusive client cannot hold memory or connections. Bodies sent on to
+# ComfyUI (picture, video and audio uploads) are streamed, never held whole, and capped. The
+# server's own endpoints take small JSON only. WebSocket frames from ComfyUI carry progress and
+# preview images; frames from the page are tiny. A proxied request whose answer stops arriving
+# for PROXY_READ_S fails instead of waiting forever; the WebSocket uses heartbeats instead.
+MAX_UPLOAD = 1024 ** 3
+MAX_OWN_BODY = 8 * 1024 ** 2
+WS_FROM_COMFY = 64 * 1024 ** 2
+WS_FROM_PAGE = 1024 ** 2
+WS_HEARTBEAT_S = 30
+PROXY_READ_S = 300
 
 
 def host_name(host):
@@ -229,7 +240,7 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
             return web.json_response({"error": f"Refused: {why}"}, status=403)
         return await handler(request)
 
-    app = web.Application(client_max_size=4 * 1024 ** 3, middlewares=[guard])
+    app = web.Application(client_max_size=MAX_OWN_BODY, middlewares=[guard])
     session = {}
 
     async def startup(_):
@@ -263,12 +274,12 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
         response.headers["Content-Security-Policy"] = PROXY_CSP if request.path.startswith("/comfy/") else APP_CSP
 
     async def ws_proxy(request):
-        client = web.WebSocketResponse(max_msg_size=0)
+        client = web.WebSocketResponse(max_msg_size=WS_FROM_PAGE, heartbeat=WS_HEARTBEAT_S)
         await client.prepare(request)
         query = urlencode([(k, v) for k, v in request.query.items() if k != "token"])
         url = comfy.replace("http", "ws", 1) + "/ws?" + query
         try:
-            async with session["s"].ws_connect(url, max_msg_size=0) as upstream:
+            async with session["s"].ws_connect(url, max_msg_size=WS_FROM_COMFY, heartbeat=WS_HEARTBEAT_S) as upstream:
                 async def pump(src, dst):
                     async for msg in src:
                         if msg.type == aiohttp.WSMsgType.TEXT:
@@ -286,16 +297,36 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
         await client.close()
         return client
 
+    def refuse_upload():
+        size = f"{MAX_UPLOAD / 1024 ** 3:g} GB" if MAX_UPLOAD >= 1024 ** 3 else f"{MAX_UPLOAD} bytes"
+        return web.json_response({"error": f"That file is too large. Uploads are limited to {size}."}, status=413)
+
     async def http_proxy(request):
         tail = request.match_info["tail"]
         allowed = PROXY_ROUTES.get("GET" if request.method == "HEAD" else request.method)
         if not allowed or not allowed.fullmatch(tail):
             return web.json_response({"error": f"{request.method} /{tail} is not proxied"}, status=404)
         headers = {k: v for k, v in request.headers.items() if k.lower() not in DROP}
-        body = await request.read() if request.can_read_body else None
+        if request.content_length is not None and request.content_length > MAX_UPLOAD:
+            return refuse_upload()
+
+        too_large = []
+
+        async def stream():  # hand the body on as it arrives; a body without a length is counted
+            sent = 0
+            async for chunk in request.content.iter_chunked(1 << 16):
+                sent += len(chunk)
+                if sent > MAX_UPLOAD:
+                    too_large.append(True)  # aiohttp wraps what this raises, so say it here
+                    raise ValueError("upload too large")
+                yield chunk
+
+        body = stream() if request.can_read_body else None
+        resp = None
+        timeout = aiohttp.ClientTimeout(total=None, sock_connect=5, sock_read=PROXY_READ_S)
         try:
-            async with session["s"].request(request.method, f"{comfy}/{tail}", params=request.query,
-                                            headers=headers, data=body, allow_redirects=False) as up:
+            async with session["s"].request(request.method, f"{comfy}/{tail}", params=request.query, headers=headers,
+                                            data=body, allow_redirects=False, timeout=timeout) as up:
                 resp = web.StreamResponse(status=up.status)
                 for k, v in up.headers.items():
                     if k.lower() in ("content-type", "content-disposition", "cache-control"):
@@ -307,8 +338,16 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
                 return resp
         except aiohttp.ClientConnectorError:
             return web.json_response({"error": "ComfyUI is not running", "comfy": comfy}, status=502)
-        except ConnectionResetError:          # browser went away mid-response (aiohttp's reset error subclasses it)
-            return web.Response(status=499)
+        except asyncio.TimeoutError:
+            if resp is not None and resp.prepared:  # the answer had started: end it where it stalled
+                return resp
+            return web.json_response({"error": f"ComfyUI did not answer within {PROXY_READ_S} s"}, status=504)
+        except (aiohttp.ClientError, ConnectionResetError, ValueError) as e:
+            if too_large:
+                return refuse_upload()
+            if isinstance(e, ConnectionResetError):  # browser went away mid-response (aiohttp's reset error subclasses it)
+                return web.Response(status=499)
+            raise
 
     async def log_run(request):
         rec = await request.json()
