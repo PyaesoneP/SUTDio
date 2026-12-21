@@ -4,8 +4,8 @@ edit, video). Serves static/ and proxies ComfyUI (HTTP + websocket) under /comfy
 same-origin. Every queued run is appended to runs.jsonl (record for the AI-use declaration).
 Usage  ./run.sh (run.bat on Windows) [--port 8190] [--comfy http://127.0.0.1:8188] [--comfy-dir ~/comfyui] [--log PATH]
 """
-import argparse, asyncio, json, os, pathlib, signal, socket, subprocess, sys, time, webbrowser
-from urllib.parse import urlparse
+import argparse, asyncio, hashlib, hmac, json, os, pathlib, re, secrets, signal, socket, subprocess, sys, time, webbrowser
+from urllib.parse import urlencode, urlparse
 import aiohttp
 from aiohttp import web
 
@@ -13,7 +13,53 @@ HERE = pathlib.Path(__file__).resolve().parent
 ON_WINDOWS = os.name == "nt"
 STUDIO_MARKER = "<title>SUTDio</title>"
 DROP = {"host", "origin", "referer", "content-length", "transfer-encoding", "connection", "upgrade",
-        "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "accept-encoding"}
+        "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "accept-encoding", "x-sutdio-token"}
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+TOKEN_HEADER = "X-SUTDio-Token"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# The ComfyUI routes the UI uses, and nothing else: the proxy is not a general door into ComfyUI.
+PROXY_ROUTES = {
+    "GET": re.compile(r"(view|system_stats|queue|object_info(/[\w.-]+)?|history/[\w-]+)"),
+    "POST": re.compile(r"(prompt|queue|interrupt|free|upload/image)"),
+}
+
+
+def host_name(host):
+    """The name part of a Host header: '127.0.0.1:8190' -> '127.0.0.1', '[::1]:8190' -> '::1'."""
+    host = (host or "").strip().lower()
+    if host.startswith("["):
+        return host[1:host.find("]")] if "]" in host else ""
+    return host.rsplit(":", 1)[0] if ":" in host else host
+
+
+def refuse(request, token):
+    """Why a request may not reach a handler, or None. The server binds loopback, but any web page
+    the student visits can still send requests to it, so the browser is the threat here:
+    - Host must be a loopback name. A DNS-rebound attacker domain resolves to 127.0.0.1 but keeps
+      its own name in Host, so this check stops it.
+    - Origin, when sent, must be this page's own origin. Browsers send it on every cross-origin
+      request, including WebSocket handshakes and simple text/plain POSTs that skip CORS preflight.
+    - Sec-Fetch-Site on the API and proxy must be same-origin or none (typed into the address bar).
+    - Anything that changes state, and the WebSocket, carries the per-run token, which only a page
+      served by this process can read."""
+    if host_name(request.host) not in LOOPBACK:
+        return "unexpected Host"
+    origin = request.headers.get("Origin")
+    if origin is not None and origin != f"http://{request.host}":
+        return "cross-origin request"
+    path = request.path
+    guarded = path.startswith(("/api/", "/comfy/"))
+    if guarded and request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
+        return "cross-site request"
+    if path == "/comfy/ws":
+        sent = request.query.get("token", "")
+    elif request.method not in SAFE_METHODS:
+        sent = request.headers.get(TOKEN_HEADER, "")
+    else:
+        return None
+    if not hmac.compare_digest(sent.encode(), token.encode()):
+        return "missing or wrong token"
+    return None
 
 
 def comfy_port(comfy):
@@ -160,8 +206,17 @@ def port_state(port):
         return "busy"
 
 
-def make_app(comfy, comfy_dir, log_path, ui_url=None):
-    app = web.Application(client_max_size=4 * 1024 ** 3)
+def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
+    token = token or secrets.token_urlsafe(32)
+
+    @web.middleware
+    async def guard(request, handler):
+        why = refuse(request, token)
+        if why:
+            return web.json_response({"error": f"Refused: {why}"}, status=403)
+        return await handler(request)
+
+    app = web.Application(client_max_size=4 * 1024 ** 3, middlewares=[guard])
     session = {}
 
     async def startup(_):
@@ -174,8 +229,16 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None):
     async def cleanup(_):
         await session["s"].close()
 
-    async def index(_):
-        return web.FileResponse(HERE / "static/index.html")
+    async def index(request):
+        # The page carries this run's token, so only it can make state-changing calls. A restart
+        # changes the token and so the ETag, and the browser fetches the new page.
+        html = (HERE / "static/index.html").read_text(encoding="utf-8")
+        html = html.replace('<meta charset="utf-8">',
+                            f'<meta charset="utf-8">\n<meta name="sutdio-token" content="{token}">', 1)
+        tag = '"' + hashlib.sha256(html.encode()).hexdigest()[:32] + '"'
+        if request.headers.get("If-None-Match") == tag:
+            return web.Response(status=304, headers={"ETag": tag})
+        return web.Response(text=html, content_type="text/html", headers={"ETag": tag})
 
     async def revalidate(request, response):
         # Without a Cache-Control header Chromium guesses a lifetime from Last-Modified and keeps
@@ -187,7 +250,8 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None):
     async def ws_proxy(request):
         client = web.WebSocketResponse(max_msg_size=0)
         await client.prepare(request)
-        url = comfy.replace("http", "ws", 1) + "/ws?" + request.query_string
+        query = urlencode([(k, v) for k, v in request.query.items() if k != "token"])
+        url = comfy.replace("http", "ws", 1) + "/ws?" + query
         try:
             async with session["s"].ws_connect(url, max_msg_size=0) as upstream:
                 async def pump(src, dst):
@@ -209,6 +273,9 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None):
 
     async def http_proxy(request):
         tail = request.match_info["tail"]
+        allowed = PROXY_ROUTES.get("GET" if request.method == "HEAD" else request.method)
+        if not allowed or not allowed.fullmatch(tail):
+            return web.json_response({"error": f"{request.method} /{tail} is not proxied"}, status=404)
         headers = {k: v for k, v in request.headers.items() if k.lower() not in DROP}
         body = await request.read() if request.can_read_body else None
         try:

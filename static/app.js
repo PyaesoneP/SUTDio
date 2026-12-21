@@ -168,8 +168,12 @@ const icon = (n, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href
 const fmtS = s => !isFinite(s) || s < 0 ? '—' : s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : `${Math.round(s)}s`;
 const short = (name, n = 28) => { const s = String(name || '').replace(/\.(safetensors|gguf)$/i, '').replace(/^minimax_h3_/i, ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
+// server.py puts a per-run token in the page; every state-changing call and the websocket carry it,
+// so other web pages the student visits cannot drive the local server.
+const TOKEN = document.querySelector('meta[name="sutdio-token"]')?.content || '';
+const authed = (opts = {}) => ({ ...opts, headers: { ...(opts.headers || {}), 'X-SUTDio-Token': TOKEN } });
 async function api(path, opts = {}) {
-  const r = await fetch('/comfy/' + path, opts);
+  const r = await fetch('/comfy/' + path, authed(opts));
   const text = await r.text();
   let body; try { body = text ? JSON.parse(text) : {}; } catch { body = { raw: text }; }
   if (!r.ok) { const e = new Error(body.error?.message || body.error || r.statusText); e.body = body; e.status = r.status; throw e; }
@@ -1944,13 +1948,13 @@ function finish(run, status, error) {
   if (S.active === run.id) S.active = null;
   if (status === 'error') toast('error', `${run.mode === 'video' ? 'Video' : 'Image'} run failed (seed ${run.seed})`, run.error);
   else toast('ok', `${run.mode === 'video' ? 'Video' : 'Image'} ready`, `seed ${run.seed} · ${run.summary}`);
-  fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+  fetch('/api/log', authed({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
     prompt_id: run.id, status, error: run.error, mode: run.mode, video_mode: run.vmode, prompt: run.prompt, seed: run.seed,
     prompt_source: run.promptSource || 'raw',
     settings: run.summary, model: run.model, loras: run.loras, run_info: run.info,
     inputs: inputsOf(run.restore), outputs: run.outputs.map(o => loaderName(o).replace(/ \[output\]$/, '')),
     seconds: ((run.t1 - run.t0) / 1000).toFixed(1), graph: run.graph,
-  }) }).catch(() => {});
+  }) })).catch(() => {});
   saveRuns(); renderGallery(); setRunbar();
 }
 function inputsOf(r) {
@@ -1971,7 +1975,7 @@ function collect(run, output) {
 
 /* websocket */
 function connectWS() {
-  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/comfy/ws?clientId=${CID}`);
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/comfy/ws?clientId=${CID}&token=${encodeURIComponent(TOKEN)}`);
   ws.binaryType = 'arraybuffer';
   S.ws = ws;
   ws.onmessage = e => {
@@ -2689,7 +2693,7 @@ function init() {
   const starts = $$('[data-act="start"]');
   starts.forEach(b => b.onclick = async () => {
     starts.forEach(x => { x.textContent = 'Starting…'; x.disabled = true; });
-    await fetch('/api/start-comfy', { method: 'POST' });
+    await fetch('/api/start-comfy', authed({ method: 'POST' }));
     const t = setInterval(async () => {
       await heartbeat();
       if (S.online) { clearInterval(t); starts.forEach(x => { x.textContent = 'Start ComfyUI'; x.disabled = false; }); setPop(false); }
@@ -2702,7 +2706,7 @@ function init() {
     const done = () => { btn.textContent = 'Stop ComfyUI'; btn.disabled = false; };
     btn.textContent = 'Stopping…'; btn.disabled = true;
     try {
-      const r = await fetch('/api/stop-comfy', { method: 'POST' });
+      const r = await fetch('/api/stop-comfy', authed({ method: 'POST' }));
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.error || r.statusText);
       let tries = 0;

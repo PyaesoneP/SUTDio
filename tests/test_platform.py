@@ -261,7 +261,7 @@ def test_ui_files_revalidate_but_proxy_headers_pass_through(tmp_path):
     from aiohttp.test_utils import TestClient, TestServer
 
     async def check():
-        app = server.make_app("http://127.0.0.1:9", str(tmp_path), tmp_path / "runs.jsonl")
+        app = server.make_app("http://127.0.0.1:9", str(tmp_path), tmp_path / "runs.jsonl", token="t")
         async with TestClient(TestServer(app)) as client:
             for path in ("/", "/static/style.css", "/docs/usage.md"):
                 r = await client.get(path)
@@ -270,7 +270,8 @@ def test_ui_files_revalidate_but_proxy_headers_pass_through(tmp_path):
                 tag = r.headers["ETag"]
                 again = await client.get(path, headers={"If-None-Match": tag})
                 assert again.status == 304, path
-            r = await client.post("/api/log", json={})
+            r = await client.post("/api/log", json={}, headers={server.TOKEN_HEADER: "t"})
+            assert r.status == 200
             assert "Cache-Control" not in r.headers
 
     asyncio.run(check())
