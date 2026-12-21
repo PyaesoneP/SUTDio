@@ -41,7 +41,7 @@ test("only the shell's own three pages, as the top frame, may drive setup or ret
   assert.equal(call(wizard, { senderFrame: { url: wizard, parent: {} } }), false, "a frame inside the page");
   assert.equal(call(wizard, { sender: {} }), false, "another window");
   assert.equal(call(wizard, { senderFrame: null }), false, "a page that is gone");
-  assert.match(main, /ipcMain\.on\("retry", \(e\) => \{\n\s+if \(!fromShellPage\(e\)\) return;/);
+  assert.match(main, /ipcMain\.on\("retry", \(e\) => \{\r?\n\s+if \(!fromShellPage\(e\)\) return;/);
   assert.match(main, /ipcMain\.on\("open-setup", \(e\) => \{ if \(fromShellPage\(e\)\)/);
 });
 
