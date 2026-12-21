@@ -246,3 +246,50 @@ test("with two ComfyUI copies the manager uses the one Start ComfyUI runs", () =
   const portable = make(...both, "python_embeded/python.exe", "repo/venv/Scripts/python.exe");
   assert.equal(portable("win32"), "ComfyUI");
 });
+
+test("nothing is deleted when ComfyUI's queue cannot be checked", async () => {
+  const { at, library } = setup({ files: ["t"], comfy: { busy: async () => { throw new Error("timed out"); } } });
+  await library.remove("T");
+  assert.match(library.error.message, /could not check whether ComfyUI is making something/);
+  assert.ok(fs.existsSync(at("t")));
+});
+
+test("the queue check says idle only for an empty queue or nothing listening", async () => {
+  const answer = (body, status = 200) => async () => new Response(JSON.stringify(body), { status });
+  const busy = (f) => L.comfyClient.busy(f);
+  assert.equal(await busy(answer({ queue_running: [], queue_pending: [] })), false);
+  assert.equal(await busy(answer({ queue_running: [[1, "id"]], queue_pending: [] })), true);
+  const refused = async () => { throw new TypeError("fetch failed", { cause: Object.assign(new Error("refused"), { code: "ECONNREFUSED" }) }); };
+  assert.equal(await busy(refused), false);                  // no ComfyUI running, so no file is open
+  const timeout = async () => { throw new DOMException("timed out", "TimeoutError"); };
+  await assert.rejects(busy(timeout));
+  await assert.rejects(busy(answer({ error: "x" }, 500)));
+  await assert.rejects(busy(answer({ hello: "another program" })));
+  await assert.rejects(busy(async () => new Response("<html>not json</html>", { status: 200 })));
+});
+
+test("a linked models folder is the student's, and its files stay", async (t) => {
+  const { home, root, library, set } = setup();
+  const source = path.join(root, "ComfyUI");
+  const away = path.join(home, "elsewhere");
+  fs.mkdirSync(path.join(away, DIRS.t), { recursive: true });
+  fs.writeFileSync(path.join(away, DIRS.t, "t.safetensors"), BODY["t.safetensors"]);
+  fs.rmSync(path.join(source, "models"), { recursive: true });
+  if (!link(t, away, path.join(source, "models"))) return;
+  assert.equal(set("T").files[0].state, "own");
+  assert.equal(set("T").frees, 0);
+  await library.remove("T");
+  assert.ok(fs.existsSync(path.join(away, DIRS.t, "t.safetensors")));
+});
+
+test("with a launch script and two copies, deleting is refused", async () => {
+  const { root, at, library, put } = setup({ files: ["t"] });
+  fs.mkdirSync(path.join(root, "repo"));
+  fs.writeFileSync(path.join(root, "repo", "main.py"), "");
+  fs.writeFileSync(path.join(root, process.platform === "win32" ? "launch.bat" : "launch.sh"), "");
+  assert.equal(L.ambiguousSource(root), true);
+  await library.remove("T");
+  assert.match(library.error.message, /two ComfyUI copies/);
+  assert.ok(fs.existsSync(at("t")));
+  assert.equal(L.ambiguousSource(root, process.platform === "win32" ? "linux" : "win32"), false); // the other OS's script starts nothing here
+});
