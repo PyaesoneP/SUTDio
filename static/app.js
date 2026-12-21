@@ -155,9 +155,9 @@ const setVal = (id, v) => { const el = document.getElementById(id); if (!el) ret
   if (el.type === 'checkbox') el.checked = !!v; else el.value = v; };
 const radio = name => ($(`input[name="${name}"]:checked`) || {}).value;
 const r32 = x => Math.max(32, Math.round(x / 32) * 32);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const group = m => (m === 'video' ? 'video' : 'img');
-const viewUrl = a => `/comfy/view?filename=${encodeURIComponent(a.filename)}&subfolder=${encodeURIComponent(a.subfolder || '')}&type=${a.type || 'input'}`;
+const viewUrl = a => `/comfy/view?filename=${encodeURIComponent(a.filename)}&subfolder=${encodeURIComponent(a.subfolder || '')}&type=${encodeURIComponent(a.type || 'input')}`;
 const loaderName = a => (a.type === 'output' || a.type === 'temp')
   ? `${a.subfolder ? a.subfolder + '/' : ''}${a.filename} [${a.type}]`
   : `${a.subfolder ? a.subfolder + '/' : ''}${a.filename}`;
@@ -1156,7 +1156,7 @@ function renderLoras() {
   S.loras.forEach((l, i) => {
     const row = document.createElement('div'); row.className = 'lrow';
     row.innerHTML = `<label>LoRA ${i + 1}<select>${files.map(f => `<option ${f === l.name ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
-      <label>Strength<input type="number" step="0.01" min="-20" max="20" value="${l.strength}"></label>
+      <label>Strength<input type="number" step="0.01" min="-20" max="20" value="${esc(l.strength)}"></label>
       <button type="button" class="ghost" title="Remove" aria-label="Remove">${icon('x')}</button>`;
     const [sel, num] = [$('select', row), $('input', row)];
     sel.onchange = () => { l.name = sel.value; persistForm(); };
@@ -1182,15 +1182,18 @@ function measure(a) {
     else res(a);
   });
 }
+// Slot videos play while hovered. Delegated, because the page's CSP refuses inline handlers.
+document.addEventListener('mouseover', e => { if (e.target.matches?.('video.thumb')) e.target.play().catch(() => {}); });
+document.addEventListener('mouseout', e => { if (e.target.matches?.('video.thumb')) e.target.pause(); });
 function mediaEl(a) {
-  if (a.kind === 'video') return `<video class="thumb" src="${viewUrl(a)}" muted loop onmouseenter="this.play()" onmouseleave="this.pause()"></video>`;
+  if (a.kind === 'video') return `<video class="thumb" src="${viewUrl(a)}" muted loop></video>`;
   if (a.kind === 'audio') return `<div class="audio"><span>${esc(a.filename)}</span><audio controls preload="none" src="${viewUrl(a)}"></audio></div>`;
   return `<img class="thumb" src="${viewUrl(a)}" alt="">`;
 }
 function slotEl(a, tag, onRemove) {
   const d = document.createElement('div'); d.className = 'slot';
   const dims = a.w ? `${a.w}×${a.h}` + (a.dur ? ` · ${a.dur.toFixed(1)}s` : '') : '';
-  d.innerHTML = `<div class="thumb-wrap">${mediaEl(a)}<button type="button" class="x" title="Remove" aria-label="Remove" draggable="false">${icon('x')}</button></div><div class="cap"><code>${esc(tag || '')}</code><span class="muted">${dims}</span></div>`;
+  d.innerHTML = `<div class="thumb-wrap">${mediaEl(a)}<button type="button" class="x" title="Remove" aria-label="Remove" draggable="false">${icon('x')}</button></div><div class="cap"><code>${esc(tag || '')}</code><span class="muted">${esc(dims)}</span></div>`;
   d.title = a.filename;
   $('.x', d).onclick = e => { e.stopPropagation(); onRemove(); };
   return d;
@@ -1260,7 +1263,7 @@ function renderGuides() {
         changed(); });
     row.append(left);
     const mid = document.createElement('div'); mid.className = 'fi';
-    mid.innerHTML = `<label>Frame index <small>(negative = from end)</small><input class="fidx" type="number" min="-9999" max="9999" value="${g.frame}"></label><span class="muted small gsec"></span>`;
+    mid.innerHTML = `<label>Frame index <small>(negative = from end)</small><input class="fidx" type="number" min="-9999" max="9999" value="${esc(g.frame)}"></label><span class="muted small gsec"></span>`;
     row.append(mid);
     const x = document.createElement('button'); x.type = 'button'; x.className = 'ghost'; x.innerHTML = icon('x');
     x.title = 'Remove guide'; x.setAttribute('aria-label', 'Remove guide');
@@ -1334,7 +1337,7 @@ function renderLayout() {
       <label class="laywords">Words <small class="muted">exactly as they should appear</small><textarea rows="2" data-box="text" placeholder="OPEN DAY">${esc(b.text)}</textarea></label>
       <label><span class="laydesc"></span><textarea rows="2" data-box="desc">${esc(b.desc)}</textarea></label>
       <div class="laypos">${[['x', 'Left %'], ['y', 'Top %'], ['w', 'Width %'], ['h', 'Height %']].map(([k, l]) =>
-        `<label>${l}<input type="number" data-box="${k}" min="0" max="100" step="1" value="${b[k]}"></label>`).join('')}</div>`;
+        `<label>${l}<input type="number" data-box="${k}" min="0" max="100" step="1" value="${esc(b[k])}"></label>`).join('')}</div>`;
     const kind = $('select', card), syncKind = () => {
       $('.laywords', card).classList.toggle('hidden', b.kind !== 'text');
       $('.laydesc', card).textContent = b.kind === 'text' ? 'How the words look' : 'What goes here';
@@ -1363,7 +1366,7 @@ function syncLayoutStage() {
   S.layout.forEach((b, i) => {
     const el = document.createElement('div');
     el.className = `laybox ${b.kind}${i === S.layoutSel ? ' on' : ''}`; el.dataset.i = i;
-    el.style.cssText = `left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%`;
+    el.style.cssText = `left:${+b.x || 0}%;top:${+b.y || 0}%;width:${+b.w || 0}%;height:${+b.h || 0}%`;
     el.innerHTML = `<span>${i + 1}</span><i></i>`;
     stage.append(el);
     const card = $$('#layCards .laycard')[i];
@@ -1392,7 +1395,7 @@ function layoutPointer(e) {
     ghost.className = 'laybox draft'; stage.append(ghost);
     move = (x, y) => {
       box = { x: Math.min(x0, cut(x)), y: Math.min(y0, cut(y)), w: Math.abs(cut(x) - x0), h: Math.abs(cut(y) - y0) };
-      ghost.style.cssText = `left:${box.x}%;top:${box.y}%;width:${box.w}%;height:${box.h}%`;
+      ghost.style.cssText = `left:${+box.x || 0}%;top:${+box.y || 0}%;width:${+box.w || 0}%;height:${+box.h || 0}%`;
     };
     end = () => { ghost.remove(); if (box && box.w > 3 && box.h > 3) addBox(box); };
   }
@@ -2220,8 +2223,8 @@ function renderGallery() {
 }
 function cardEl(run, shown) {
   const c = document.createElement('div');
-  const head = `${MODE_LBL[run.mode]}${run.vmode ? ` · ${run.vmode}` : ''}`
-    + `${run.promptSource === 'builder' ? ` · <span title="Prompt assembled with the Prompt builder">${icon('blocks')}builder</span>` : ''} · seed ${run.seed}`;
+  const head = `${esc(MODE_LBL[run.mode])}${run.vmode ? ` · ${esc(run.vmode)}` : ''}`
+    + `${run.promptSource === 'builder' ? ` · <span title="Prompt assembled with the Prompt builder">${icon('blocks')}builder</span>` : ''} · seed ${esc(run.seed)}`;
   const cap = (meta) => `<div class="cap"><p class="ptxt" title="${esc(run.prompt)}">${esc(run.prompt || 'Untitled')}</p>${meta}</div>`;
   if (run.status === 'queued' || run.status === 'running') {
     c.className = `card ${run.status === 'running' ? 'run' : 'queue'}`;
@@ -2291,12 +2294,12 @@ function lbRender() {
   const run = LB.items[LB.i];
   if (!run) { lbClose(); return; }
   const nav = `<div class="lbbar"><button type="button" class="icon-btn" id="lbPrev" aria-label="Previous run">${icon('arrow-l')}</button>`
-    + `<span class="muted small">${LB.i + 1} / ${LB.items.length} · ${MODE_LBL[run.mode]} · seed ${run.seed}</span>`
+    + `<span class="muted small">${LB.i + 1} / ${LB.items.length} · ${esc(MODE_LBL[run.mode])} · seed ${esc(run.seed)}</span>`
     + `<button type="button" class="icon-btn" id="lbNext" aria-label="Next run">${icon('arrow-r')}</button></div>`;
   const media = (run.outputs || []).map(o => o.kind === 'video'
     ? `<video src="${viewUrl(o)}" controls autoplay loop playsinline></video>`
     : `<img src="${viewUrl(o)}" alt="">`).join('')
-    || `<p class="muted" style="padding:12px">No outputs (still ${run.status}).</p>`;
+    || `<p class="muted" style="padding:12px">No outputs (still ${esc(run.status)}).</p>`;
   LB.html = nav + media + `<p class="lbcap">${esc(run.prompt)}</p>`;
   $('#modalBody').innerHTML = LB.html;
   $('#modal').classList.remove('hidden');

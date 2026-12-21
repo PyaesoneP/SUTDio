@@ -17,6 +17,16 @@ DROP = {"host", "origin", "referer", "content-length", "transfer-encoding", "con
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 TOKEN_HEADER = "X-SUTDio-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# The app runs only its own script: an injected onerror= or <script> does nothing. Inline styles
+# stay allowed (the UI sets positions with style=); images and media may be blob: for the live
+# preview and data: for the stylesheet's SVG icons.
+APP_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+           "media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+           "form-action 'none'; frame-ancestors 'none'")
+# Whatever ComfyUI answers is served under this origin, so it must never run as a page here:
+# sandbox gives an HTML answer an opaque origin with scripts off, and nosniff stops a browser
+# from guessing a type the server did not send.
+PROXY_CSP = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'"
 # The ComfyUI routes the UI uses, and nothing else: the proxy is not a general door into ComfyUI.
 # How long Stop waits for ComfyUI to say who it is. A busy GPU can slow /system_stats, so this
 # is generous; a ComfyUI frozen past it is left for the student to close (see stop_comfy).
@@ -243,12 +253,14 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
             return web.Response(status=304, headers={"ETag": tag})
         return web.Response(text=html, content_type="text/html", headers={"ETag": tag})
 
-    async def revalidate(request, response):
+    async def set_headers(request, response):
         # Without a Cache-Control header Chromium guesses a lifetime from Last-Modified and keeps
         # serving its stored app.js and style.css, so an updated app shows the old UI. no-cache
         # still stores them but asks first; an unchanged file costs one 304 on localhost.
         if request.path == "/" or request.path.startswith(("/static/", "/docs/")):
             response.headers["Cache-Control"] = "no-cache"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = PROXY_CSP if request.path.startswith("/comfy/") else APP_CSP
 
     async def ws_proxy(request):
         client = web.WebSocketResponse(max_msg_size=0)
@@ -363,7 +375,7 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
         return web.json_response({"ok": True, "stopped": stopped})
 
     app.on_startup.append(startup)
-    app.on_response_prepare.append(revalidate)
+    app.on_response_prepare.append(set_headers)
     if ui_url:  # desktop entry point: show the UI without the student typing a URL
         app.on_startup.append(open_ui)
     app.on_cleanup.append(cleanup)
