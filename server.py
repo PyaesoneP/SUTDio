@@ -314,7 +314,27 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
         subprocess.Popen(cmd, cwd=cwd, stdout=out, stderr=subprocess.STDOUT, **spawn_flags())
         return web.json_response({"ok": True, "log": str(log)})
 
+    async def is_comfyui():
+        """Whether what answers on ComfyUI's port is ComfyUI. Its /system_stats names a
+        comfyui_version; another program on a reused or mistyped port does not."""
+        try:
+            async with session["s"].get(f"{comfy}/system_stats", timeout=aiohttp.ClientTimeout(total=5)) as r:
+                body = await r.json(content_type=None) if r.status == 200 else {}
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+            return False
+        return isinstance(body, dict) and isinstance(body.get("system"), dict) \
+            and "comfyui_version" in body["system"]
+
     async def stop_comfy(_):
+        # Stop finds ComfyUI by the port it listens on, so it must first make sure that port is
+        # on this machine and that ComfyUI is what answers there; otherwise it would stop
+        # whichever unrelated program holds the port.
+        if host_name(urlparse(comfy).netloc) not in LOOPBACK:
+            return web.json_response({"ok": False, "error": f"ComfyUI at {comfy} is not on this computer, "
+                                      "so SUTDio cannot stop it"}, status=409)
+        if not await is_comfyui():
+            return web.json_response({"ok": False, "error": f"ComfyUI is not answering at {comfy}; "
+                                      "not stopping whatever holds that port"}, status=409)
         pids = comfy_pids(comfy_port(comfy))
         if not pids:
             return web.json_response({"ok": False, "error": "No ComfyUI process found on the configured port"}, status=404)
