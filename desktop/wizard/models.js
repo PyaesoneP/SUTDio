@@ -43,14 +43,19 @@ function setBytes(id, manifest = MANIFEST) {
   return setFiles(id, manifest).reduce((n, f) => n + f.size, 0);
 }
 
-// Is a manifest file usable already? Either the wizard downloaded it into models/, or it
-// was recognized by hash in a folder of the student's (files[name].path) that still exists.
+// Is a manifest file usable already, for the bytes-left figure and the space check? Either the
+// wizard downloaded it into models/, or it was recognized by hash in a folder of the student's
+// (files[name].path) that still exists. This never hashes, so it judges by size, except that a
+// file in models/ whose recorded stamp no longer matches counts as missing: it changed since it
+// was hashed, and downloadSet may have to fetch it again, so the space check must allow for it.
+// A file nothing records is judged by size alone; downloadSet still hashes it before trusting it.
 function present(f, modelsDir, files = {}) {
   const known = files[f.name];
   if (known && known.status === "done" && known.path) {
     return fs.existsSync(known.path) && fs.statSync(known.path).size === f.size;
   }
   const dest = path.join(modelsDir, f.subfolder, f.name);
+  if (known && known.status === "done" && known.mtimeMs !== undefined) return stillVerified(known, dest);
   return fs.existsSync(dest) && fs.statSync(dest).size === f.size;
 }
 

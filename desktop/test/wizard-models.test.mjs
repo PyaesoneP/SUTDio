@@ -265,7 +265,12 @@ test("a recorded file is trusted while unchanged and hashed again once it change
   await M.downloadSet({ p: { comfy }, state, fetchImpl }, "set", manifest);
   assert.equal(requests.length, 2);                                   // unchanged: no hashing, no fetch
   fs.writeFileSync(a, Buffer.alloc(body.a.length));                    // corrupted later, same size
+  fs.utimesSync(a, new Date(), new Date(Date.now() + 5000));          // a rewrite's new stamp, even on coarse clocks
+  const models = path.join(comfy, "models");
+  assert.equal(M.remainingBytes("set", models, manifest, state.files), body.a.length); // the space check allows a refetch
+  assert.deepEqual(M.completeSets(models, manifest, state.files), []);
   await M.downloadSet({ p: { comfy }, state, fetchImpl }, "set", manifest);
+  assert.equal(M.remainingBytes("set", models, manifest, state.files), 0);
   assert.deepEqual(fs.readFileSync(a), body.a);
   assert.equal(requests.length, 3);
 });
