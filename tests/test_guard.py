@@ -160,3 +160,32 @@ def test_proxy_forwards_the_routes_the_ui_uses(tmp_path, method, tail):
         r = await client.request(method, "/comfy/" + tail, headers=AUTH)
         assert r.status == 502          # allowed through; nothing listens on the fake ComfyUI port
     run(tmp_path, check)
+
+
+def test_app_pages_run_only_their_own_script(tmp_path):
+    async def check(client):
+        for path in ("/", "/static/app.js", "/docs/usage.md"):
+            r = await client.get(path)
+            csp = r.headers["Content-Security-Policy"]
+            assert "script-src 'self'" in csp and "'unsafe-inline'" not in csp.split("script-src")[1].split(";")[0], path
+            assert "object-src 'none'" in csp and "frame-ancestors 'none'" in csp
+            assert r.headers["X-Content-Type-Options"] == "nosniff"
+    run(tmp_path, check)
+
+
+def test_comfyui_html_is_sandboxed_under_the_app_origin(tmp_path):
+    async def view(_):
+        return web.Response(text="<script>parent.postMessage('owned','*')</script>", content_type="text/html")
+
+    async def go():
+        up = web.Application()
+        up.router.add_get("/view", view)
+        async with TestServer(up) as up_srv:
+            app = server.make_app(f"http://127.0.0.1:{up_srv.port}", tmp_path, tmp_path / "runs.jsonl", token=TOKEN)
+            async with TestClient(TestServer(app)) as client:
+                r = await client.get("/comfy/view?filename=x.png")
+                assert r.status == 200
+                assert r.headers["Content-Security-Policy"].startswith("sandbox;")
+                assert "script-src" not in r.headers["Content-Security-Policy"]   # default-src 'none' covers scripts
+                assert r.headers["X-Content-Type-Options"] == "nosniff"
+    asyncio.run(go())
