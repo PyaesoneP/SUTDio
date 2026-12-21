@@ -34,6 +34,28 @@ function sourceDir(comfyDir, platform = process.platform) {
   return pick ? path.join(comfyDir, pick.dir) : null;
 }
 
+// Whether the copy sourceDir() picks may not be the one that runs: a launch.sh or launch.bat can
+// start either of two copies, and that cannot be told from here. Viewing still works on the
+// guess; deleting does not, since it would empty the folder of a copy the app may not use.
+function ambiguousSource(comfyDir, platform = process.platform) {
+  if (!comfyDir) return false;
+  const has = (...parts) => fs.existsSync(path.join(comfyDir, ...parts));
+  const launcher = has(platform === "win32" ? "launch.bat" : "launch.sh");
+  return launcher && has("ComfyUI", "main.py") && has("repo", "main.py");
+}
+
+// Whether a link (or a Windows junction, which Node reports as one) sits anywhere between the
+// models folder and the file, the models folder itself included: then the file lives somewhere
+// else too, and is the student's.
+function linkedPath(modelsDir, subfolder, name) {
+  let at = modelsDir;
+  for (const part of [...subfolder.split(/[\\/]/).filter(Boolean), name]) {
+    try { if (fs.lstatSync(at).isSymbolicLink()) return true; } catch { return false; }
+    at = path.join(at, part);
+  }
+  try { return fs.lstatSync(at).isSymbolicLink(); } catch { return false; }
+}
+
 // What is at a manifest file's place:
 //   missing    nothing, or only a .part from a stopped download
 //   installed  the file a download would put there: the only state that may be deleted
@@ -46,13 +68,13 @@ function fileState(f, modelsDir, known = {}) {
     try { if (fs.statSync(entry.path).size === f.size) return "own"; } catch { /* moved away since */ }
   }
   const dest = path.join(modelsDir, f.subfolder, f.name);
-  let link;
-  try { link = fs.lstatSync(dest); } catch { return "missing"; }
+  try { fs.lstatSync(dest); } catch { return "missing"; }
   let stat;
   try { stat = fs.statSync(dest); } catch { return "offline"; }
   if (!stat.isFile() || stat.size !== f.size) return "different";
+  if (linkedPath(modelsDir, f.subfolder, f.name)) return "own";
   const inside = path.relative(fs.realpathSync.native(modelsDir), fs.realpathSync.native(dest));
-  return link.isSymbolicLink() || inside.startsWith("..") || path.isAbsolute(inside) ? "own" : "installed";
+  return inside.startsWith("..") || path.isAbsolute(inside) ? "own" : "installed";
 }
 
 const partBytes = (f, modelsDir) => {
@@ -90,16 +112,23 @@ function inventory(modelsDir, known = {}, manifest = models.MANIFEST) {
 }
 
 // The two things the manager asks ComfyUI: is it busy, and please let go of the model files.
+// busy() answers false only when it knows: the queue is empty, or nothing listens on the port
+// (connection refused), so no ComfyUI has the files open. Anything else (a timeout, an error
+// page, an answer that is not ComfyUI's queue) throws, and nothing is deleted.
 const comfyClient = {
   base: `http://127.0.0.1:${COMFY_PORT}`,
-  async busy() {
+  async busy(fetchImpl = fetch) {
+    let res;
     try {
-      const res = await fetch(`${this.base}/queue`, { signal: AbortSignal.timeout(3000) });
-      const q = await res.json();
-      return Boolean(q.queue_running.length || q.queue_pending.length);
-    } catch {
-      return false; // not running, so nothing is being made
+      res = await fetchImpl(`${this.base}/queue`, { signal: AbortSignal.timeout(3000) });
+    } catch (e) {
+      if (e.cause && e.cause.code === "ECONNREFUSED") return false;
+      throw e;
     }
+    if (!res.ok) throw new Error(`ComfyUI answered ${res.status}`);
+    const q = await res.json();
+    if (!q || !Array.isArray(q.queue_running) || !Array.isArray(q.queue_pending)) throw new Error("not ComfyUI's queue");
+    return Boolean(q.queue_running.length || q.queue_pending.length);
   },
   async release() {
     try {
@@ -217,7 +246,16 @@ class Library {
   remove(id) {
     return this.run(id, "delete", async () => {
       if (!this.source()) return;
-      if (await this.comfy.busy()) throw new Error("ComfyUI is making something. Wait for the queue to finish, then delete.");
+      if (ambiguousSource(this.comfyDir())) {
+        throw new Error("There are two ComfyUI copies here and a launch script that may start either, so "
+          + "SUTDio cannot tell which models folder is in use. Delete the files by hand instead.");
+      }
+      let busy;
+      try { busy = await this.comfy.busy(); } catch {
+        throw new Error("SUTDio could not check whether ComfyUI is making something, so nothing was deleted. "
+          + "Stop ComfyUI from the connection menu, then delete again.");
+      }
+      if (busy) throw new Error("ComfyUI is making something. Wait for the queue to finish, then delete.");
       await this.comfy.release();
       const s = this.set(id); // read again: the confirmation may have been open for a while
       const dir = path.join(this.source(), "models");
@@ -271,4 +309,4 @@ function deleteQuestion(s, dir) {
   return { message: `Delete ${s.label} and free ${gb(s.frees)}?`, detail: lines.join("\n") };
 }
 
-module.exports = { Library, sourceDir, fileState, inventory, deleteQuestion, comfyClient };
+module.exports = { Library, sourceDir, ambiguousSource, fileState, inventory, deleteQuestion, comfyClient };
