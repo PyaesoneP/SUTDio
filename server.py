@@ -47,6 +47,49 @@ WS_FROM_PAGE = 1024 ** 2
 WS_HEARTBEAT_S = 30
 PROXY_READ_S = 300
 
+# The run record's fields and their JSON types, as docs/runs-log.md describes them. Every field
+# is optional and may be null; anything else is refused, so the log holds only run records.
+# `logged` is the server's to set.
+STR, NUM, STRS, OBJ = (str,), (int, float), "strings", (dict,)
+RUN_FIELDS = {
+    "prompt_id": STR, "status": STR, "error": STR, "mode": STR, "video_mode": STR, "prompt": STR,
+    "seed": NUM, "prompt_source": STR, "settings": STR, "model": STR, "loras": STRS, "run_info": STR,
+    "inputs": STRS, "outputs": STRS, "seconds": STR, "graph": OBJ,
+}
+
+
+def run_record_problem(rec):
+    """Why rec is not a run record, or None if it is one."""
+    if not isinstance(rec, dict):
+        return "a run record must be a JSON object"
+    for key, value in rec.items():
+        kind = RUN_FIELDS.get(key)
+        if kind is None:
+            return f"unknown field {key!r}"
+        if value is None:
+            continue
+        if kind == STRS:
+            ok = isinstance(value, list) and all(isinstance(v, str) for v in value)
+        else:
+            ok = isinstance(value, kind) and not isinstance(value, bool)
+        if not ok:
+            return f"field {key!r} has the wrong type"
+    return None
+
+
+def append_private(path, line):
+    """Append a line to a file only its owner can read: the log holds prompts and file names.
+    A log made before this, with the umask's group and world read bits, is tightened too.
+    On Windows, chmod only sets read-only; the file sits in the user's own profile there."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
+    try:
+        if os.name != "nt" and os.fstat(fd).st_mode & 0o077:
+            os.fchmod(fd, 0o600)
+        os.write(fd, line.encode("utf-8"))
+    finally:
+        os.close(fd)
+
 
 def host_name(host):
     """The name part of a Host header: '127.0.0.1:8190' -> '127.0.0.1', '[::1]:8190' -> '::1'."""
@@ -350,13 +393,18 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
             raise
 
     async def log_run(request):
-        rec = await request.json()
+        try:
+            rec = await request.json()
+        except ValueError:
+            return web.json_response({"error": "The body is not JSON"}, status=400)
+        problem = run_record_problem(rec)
+        if problem:
+            return web.json_response({"error": f"Not logged: {problem}"}, status=400)
         rec["logged"] = time.strftime("%Y-%m-%d %H:%M:%S")
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        # UTF-8 with LF endings everywhere, so records stay uniform when the server runs on Windows
-        with log_path.open("a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        return web.json_response({"ok": True, "log": str(log_path)})
+        # UTF-8 with LF endings everywhere, so records stay uniform when the server runs on Windows.
+        # The reply leaves out where the log is: the page has no use for a path on disk.
+        append_private(log_path, json.dumps(rec, ensure_ascii=False) + "\n")
+        return web.json_response({"ok": True})
 
     async def start_comfy(_):
         try:
