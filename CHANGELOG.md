@@ -4,6 +4,10 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ## Unreleased
 
+### Changed
+
+- **Stop ComfyUI** stops a program only after it has answered as ComfyUI. Before, it stopped whatever listened on ComfyUI's port. If ComfyUI is frozen and does not answer within 15 seconds, Stop now leaves it running and says how to close it by hand.
+
 ## [v0.4.0-beta.2]: 2026-12-21
 
 The first published 0.4.0 build. It has everything listed under v0.4.0-beta.1, and one change from trying that build on Windows. The full setup wizard worked in that trial, on one computer.
