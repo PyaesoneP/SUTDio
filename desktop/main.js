@@ -8,6 +8,7 @@ const http = require("http");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { fileURLToPath } = require("url");
 const { resolveInterpreter } = require("./interpreters");
 const { pickLatest } = require("./update.js");
 const { Wizard } = require("./wizard/index.js");
@@ -216,9 +217,11 @@ function createWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      // The preload exposes Retry and the setup wizard to the shell's own file:// pages.
-      // It loads on the served UI too, where only the model manager answers.
+      // The preload gives the shell's own file:// pages Retry and the setup wizard, and the
+      // served UI's page the model manager; any other page gets no bridge at all.
       sandbox: true, contextIsolation: true, nodeIntegration: false,
+      // the preload hands the model manager only to the page on this exact origin
+      additionalArguments: [`--sutdio-port=${port}`],
     },
   });
   win.on("close", (e) => {
@@ -233,17 +236,25 @@ function createWindow() {
     openExternal(url);
     return { action: "deny" }; // the app never opens extra windows
   });
-  win.webContents.on("will-navigate", (e, url) => {
-    if (!url.startsWith(origin())) {
+  // The window shows only the app; links elsewhere open in the browser. Compare parsed origins:
+  // a prefix test lets http://127.0.0.1:8190@evil.example/ through, whose host is evil.example.
+  const stayInApp = (e, url) => {
+    if (!sameOrigin(url)) {
       e.preventDefault();
       openExternal(url);
     }
-  });
+  };
+  win.webContents.on("will-navigate", stayInApp);
+  win.webContents.on("will-redirect", stayInApp);
   win.webContents.on("did-fail-load", (e, code, desc, url, isMainFrame) => {
     // the server went away under an open UI: fall back to the wait page and bring it back
     // (-3 is ERR_ABORTED: an interrupted navigation, not a dead server)
     if (isMainFrame && !quitting && code !== -3 && url.startsWith(origin() + "/")) boot();
   });
+}
+
+function sameOrigin(url) {
+  try { return new URL(url).origin === origin(); } catch { return false; }
 }
 
 function openExternal(url) {
@@ -348,10 +359,15 @@ function createTray() {
 }
 
 // -------------------------------------------------------------------------- setup
-// The wizard page and the error page are local files; the served UI is http. Only the
-// local pages may drive setup, even though the preload loads on both.
+// The wait, error and wizard pages are local files; the served UI is http. Only those three
+// files, as the window's top frame, may retry the server or drive setup: not any file: URL.
+const SHELL_PAGES = ["wait.html", "error.html", "wizard.html"].map((f) => path.join(__dirname, f));
 function fromShellPage(e) {
-  return Boolean(e.senderFrame && e.senderFrame.url.startsWith("file:"));
+  if (!win || e.sender !== win.webContents || !e.senderFrame || e.senderFrame.parent) return false;
+  let file;
+  try { file = fileURLToPath(e.senderFrame.url); } catch { return false; }
+  const same = (a, b) => (ON_WINDOWS ? a.toLowerCase() === b.toLowerCase() : a === b);
+  return SHELL_PAGES.some((p) => same(path.resolve(file), p));
 }
 
 // Only the app's own page may manage models. ComfyUI and its custom nodes are proxied under
@@ -472,7 +488,8 @@ if (!app.requestSingleInstanceLock()) {
     if (wizard) wizard.cancel(); // stops a running uv or download; the state file keeps the progress
     stopServer(); // never leave an orphan server holding the port
   });
-  ipcMain.on("retry", () => {
+  ipcMain.on("retry", (e) => {
+    if (!fromShellPage(e)) return;
     stopServer();
     boot();
   });
@@ -481,6 +498,9 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle("models", (e, action, arg) => (library && fromApp(e) ? modelsAction(action, arg) : null));
   app.whenReady().then(async () => {
     createTray();
+    // the port is settled before the window exists, because the window's preload is told it
+    const p = resolvePort();
+    if (!p.error) port = p.port;
     createWindow();
     wizard = new Wizard({
       stateDir: app.getPath("userData"),
@@ -489,9 +509,7 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     library = new Library({ wizard, comfyDir, emit: modelsEvent });
-    const p = resolvePort();
     if (p.error) return showError("bad-config", p.error);
-    port = p.port;
     if (needsSetup() && !(await probe())) showWizard(); // a server already up means someone set it up by hand
     else boot();
   });
