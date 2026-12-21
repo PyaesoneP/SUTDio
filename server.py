@@ -18,6 +18,9 @@ LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 TOKEN_HEADER = "X-SUTDio-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # The ComfyUI routes the UI uses, and nothing else: the proxy is not a general door into ComfyUI.
+# How long Stop waits for ComfyUI to say who it is. A busy GPU can slow /system_stats, so this
+# is generous; a ComfyUI frozen past it is left for the student to close (see stop_comfy).
+STOP_PROBE_S = 15
 PROXY_ROUTES = {
     "GET": re.compile(r"(view|system_stats|queue|object_info(/[\w.-]+)?|history/[\w-]+)"),
     "POST": re.compile(r"(prompt|queue|interrupt|free|upload/image)"),
@@ -314,16 +317,21 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
         subprocess.Popen(cmd, cwd=cwd, stdout=out, stderr=subprocess.STDOUT, **spawn_flags())
         return web.json_response({"ok": True, "log": str(log)})
 
-    async def is_comfyui():
-        """Whether what answers on ComfyUI's port is ComfyUI. Its /system_stats names a
-        comfyui_version; another program on a reused or mistyped port does not."""
+    async def probe_comfyui():
+        """Who answers on ComfyUI's port: 'comfyui' (its /system_stats names a comfyui_version),
+        'other' (another program on a reused or mistyped port), 'silent' (connected, but no answer
+        within STOP_PROBE_S, as from a frozen ComfyUI) or 'nothing' (no one listening)."""
         try:
-            async with session["s"].get(f"{comfy}/system_stats", timeout=aiohttp.ClientTimeout(total=5)) as r:
+            async with session["s"].get(f"{comfy}/system_stats", timeout=aiohttp.ClientTimeout(total=STOP_PROBE_S)) as r:
                 body = await r.json(content_type=None) if r.status == 200 else {}
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
-            return False
-        return isinstance(body, dict) and isinstance(body.get("system"), dict) \
-            and "comfyui_version" in body["system"]
+        except asyncio.TimeoutError:
+            return "silent"
+        except aiohttp.ClientConnectorError:
+            return "nothing"
+        except (aiohttp.ClientError, ValueError):
+            return "other"
+        ok = isinstance(body, dict) and isinstance(body.get("system"), dict) and "comfyui_version" in body["system"]
+        return "comfyui" if ok else "other"
 
     async def stop_comfy(_):
         # Stop finds ComfyUI by the port it listens on, so it must first make sure that port is
@@ -332,9 +340,16 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
         if host_name(urlparse(comfy).netloc) not in LOOPBACK:
             return web.json_response({"ok": False, "error": f"ComfyUI at {comfy} is not on this computer, "
                                       "so SUTDio cannot stop it"}, status=409)
-        if not await is_comfyui():
-            return web.json_response({"ok": False, "error": f"ComfyUI is not answering at {comfy}; "
-                                      "not stopping whatever holds that port"}, status=409)
+        who = await probe_comfyui()
+        if who != "comfyui":
+            why = {
+                "silent": f"ComfyUI did not answer within {STOP_PROBE_S} seconds, so SUTDio cannot tell that it is "
+                          "ComfyUI holding the port and did not stop anything. If ComfyUI is frozen, close its "
+                          "window, or end its python process (Task Manager on Windows, kill on Linux or macOS).",
+                "nothing": f"Nothing is answering at {comfy}, so there is no ComfyUI to stop.",
+                "other": f"Something other than ComfyUI answers at {comfy}. SUTDio did not stop it.",
+            }[who]
+            return web.json_response({"ok": False, "error": why}, status=409)
         pids = comfy_pids(comfy_port(comfy))
         if not pids:
             return web.json_response({"ok": False, "error": "No ComfyUI process found on the configured port"}, status=404)

@@ -76,3 +76,21 @@ def test_refuses_a_comfyui_on_another_computer(tmp_path, killed):
             return r.status
     assert asyncio.run(go()) == 409
     assert killed == []
+
+
+def test_a_silent_port_is_left_alone_with_a_way_out(tmp_path, killed, monkeypatch):
+    monkeypatch.setattr(server, "STOP_PROBE_S", 0.2)
+
+    async def frozen(_):
+        await asyncio.sleep(2)
+        return web.json_response(COMFY_STATS)
+    status, body = stop_with_upstream(tmp_path, frozen)
+    assert status == 409 and killed == []
+    assert "did not answer within 0.2 seconds" in body["error"] and "frozen" in body["error"]
+
+
+def test_each_refusal_says_why(tmp_path, killed):
+    async def other(_):
+        return web.Response(text="<html>another app</html>", content_type="text/html")
+    assert "Something other than ComfyUI" in stop_with_upstream(tmp_path, other)[1]["error"]
+    assert "Nothing is answering" in stop_with_upstream(tmp_path, None)[1]["error"]
