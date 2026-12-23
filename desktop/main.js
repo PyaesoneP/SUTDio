@@ -2,7 +2,7 @@
 // window, and lives in the tray. Closing the window hides it so queued renders keep
 // running; Quit stops the server it started and exits. On a machine with no usable
 // Python it shows the setup wizard (wizard/) first. No other native surface.
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, dialog, clipboard } = require("electron");
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, dialog, clipboard, screen } = require("electron");
 const { spawn, execFile } = require("child_process");
 const http = require("http");
 const fs = require("fs");
@@ -57,12 +57,19 @@ function logPath() {
   return path.join(app.getPath("userData"), "runs.jsonl");
 }
 
-function readConfig() {
+// A plain JSON object or nothing: a config.json holding null, a list or a number is ignored
+// like a missing one, so start-up never stops on it.
+function readJsonObject(file) {
   try {
-    return JSON.parse(fs.readFileSync(configPath(), "utf8"));
+    const value = JSON.parse(fs.readFileSync(file, "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
   } catch {
     return {};
   }
+}
+
+function readConfig() {
+  return readJsonObject(configPath());
 }
 
 function cliPort() {
@@ -187,12 +194,28 @@ function boundsPath() {
   return path.join(app.getPath("userData"), "window.json");
 }
 
-function savedBounds() {
-  try {
-    return JSON.parse(fs.readFileSync(boundsPath(), "utf8"));
-  } catch {
-    return {};
+// The last window placement, kept only where it makes sense: whole-number sizes from the
+// minimum up, and a position only if the window would still overlap a screen (a monitor
+// unplugged since leaves it off every screen otherwise). Anything else falls back to defaults.
+const MIN_W = 900, MIN_H = 600;
+function cleanBounds(raw, workAreas) {
+  const whole = (n) => Number.isInteger(n) && Math.abs(n) < 100000;
+  const out = { maximized: raw.maximized === true };
+  if (whole(raw.width) && whole(raw.height) && raw.width >= MIN_W && raw.height >= MIN_H) {
+    out.width = raw.width;
+    out.height = raw.height;
   }
+  const w = out.width || 1440, h = out.height || 900;
+  if (whole(raw.x) && whole(raw.y) && workAreas.some((a) =>
+    raw.x < a.x + a.width && raw.x + w > a.x && raw.y < a.y + a.height && raw.y + h > a.y)) {
+    out.x = raw.x;
+    out.y = raw.y;
+  }
+  return out;
+}
+
+function savedBounds() {
+  return cleanBounds(readJsonObject(boundsPath()), screen.getAllDisplays().map((d) => d.workArea));
 }
 
 function saveBounds() {
@@ -211,7 +234,7 @@ function createWindow() {
   const b = savedBounds();
   win = new BrowserWindow({
     x: b.x, y: b.y, width: b.width || 1440, height: b.height || 900,
-    minWidth: 900, minHeight: 600, // the UI breaks below about 680px
+    minWidth: MIN_W, minHeight: MIN_H, // the UI breaks below about 680px
     title: "SUTDio",
     icon: path.join(BUILD, ON_WINDOWS ? "icon.ico" : "icon.png"),
     autoHideMenuBar: true,
