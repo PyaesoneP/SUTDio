@@ -20,7 +20,7 @@
   <a href="https://github.com/PyaesoneP/SUTDio/stargazers"><img src="https://img.shields.io/github/stars/PyaesoneP/SUTDio?style=flat-square" alt="Stars" /></a>
 </p>
 
-SUTDio makes images and video on your own computer. It is a frontend for ComfyUI that runs [MiniMax H3](https://github.com/MiniMax-AI/MiniMax-H3-Image), FLUX.2 Klein and MOSS-Image. It covers text to image, image to image, multi-reference edits and video in one window laid out like a macOS app: modes and library on the left, results in the middle with a floating prompt composer, and settings in an inspector on the right.
+SUTDio makes images and video on your own computer, with no account and nothing uploaded. It is a frontend for ComfyUI that runs [MiniMax H3](https://github.com/MiniMax-AI/MiniMax-H3-Image), FLUX.2 Klein and MOSS-Image. It covers text to image, image to image, multi-reference edits and video in one window laid out like a macOS app: modes and library on the left, results in the middle with a floating prompt composer, and settings in an inspector on the right.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/window-dark.webp">
@@ -59,7 +59,17 @@ run.bat           # Windows
 # the browser opens on http://127.0.0.1:8190
 ```
 
-Both entry points exec ComfyUI's own venv Python (which already has `aiohttp`), so nothing needs installing; `run.bat` prefers `%USERPROFILE%\comfyui\repo\venv\Scripts\python.exe` or `COMFY_PY` and falls back to the `py -3` launcher. The server opens your default browser on start and launches again as a no-op that re-opens the tab; `--no-browser` suppresses opening. If ComfyUI is not running, the composer and the toolbar's connection popover show a **Start ComfyUI** button (runs `~/comfyui/launch.sh`, or launches `repo/venv/bin/python main.py …` when no `launch.sh` exists; it also recognizes the setup wizard's layout, and on Windows it tries `launch.bat` first, then the portable `python_embeded` layout). **Stop ComfyUI** (with a confirm dialog) terminates the ComfyUI process listening on the configured port; **Free VRAM** unloads models.
+Nothing needs installing: both scripts use the Python that comes with ComfyUI, which already has `aiohttp`. Running one again reopens the tab. Add `--no-browser` to start without opening it.
+
+If ComfyUI is not running, press **Start ComfyUI** in the window. **Stop ComfyUI** ends it after asking, and **Free VRAM** unloads its models.
+
+<details>
+<summary>How it finds Python and ComfyUI</summary>
+
+- `run.bat` uses `COMFY_PY` or `%USERPROFILE%\comfyui\repo\venv\Scripts\python.exe`, then falls back to `py -3`.
+- **Start ComfyUI** runs `~/comfyui/launch.sh`, or `repo/venv/bin/python main.py` when there is no `launch.sh`. On Windows it tries `launch.bat`, then the portable `python_embeded` layout. It also recognises the setup wizard's layout.
+
+</details>
 
 | Flag | Default | Meaning |
 |---|---|---|

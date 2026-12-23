@@ -10,6 +10,7 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ### Changed
 
+- The app, the setup wizard and the website have a plainer look: small capital labels are now ordinary text at a readable size, and the drifting colour and grain behind the page are gone. On a phone-width window the results have wider margins.
 - SUTDio starts even when its saved settings are damaged. A broken `config.json` or `window.json` in the desktop app, or broken saved page state in the browser, now falls back to defaults instead of stopping the app at a blank window or a page that never finishes loading. A saved window position that is no longer on any screen is dropped.
 - Blue text, links and buttons are slightly darker in light mode (and links lighter in dark mode), so they are easier to read. They now meet the WCAG AA contrast level.
 - Tab stays inside an open dialog, and closing it returns you to where you were. Screen readers announce errors as soon as they appear.
