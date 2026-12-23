@@ -1870,6 +1870,7 @@ function toast(kind, title, detail) {
   while (host.children.length >= 4) host.firstChild.remove();
   const t = document.createElement('div');
   t.className = `toast ${kind}`;
+  if (kind === 'error') t.setAttribute('role', 'alert');
   t.innerHTML = `<span class="t-ic">${icon(T_IC[kind] || 'info')}</span><b class="t-title">${esc(title)}</b>`
     + `<button type="button" class="t-x" aria-label="Dismiss">${icon('x')}</button>`
     + (detail ? `<span class="t-msg">${esc(detail)}</span>` : '');
@@ -1895,7 +1896,7 @@ function confirmDialog(title, detail, { okLabel = 'OK', danger = true } = {}) {
   });
 }
 function closeConfirm(v) { const r = confirmResolve; confirmResolve = null; hideModal(); if (r) r(v); }
-function hideModal() { if (LB) return lbClose(); $('#modal').classList.add('hidden'); }
+function hideModal() { if (LB) return lbClose(); $('#modal').classList.add('hidden'); restoreFocus(); }
 
 /* ───────── theme (system → light → dark) ───────── */
 const THEME_IC = { system: 'monitor', light: 'sun', dark: 'moon' };
@@ -2349,7 +2350,7 @@ function cardEl(run, shown) {
 
 /* lightbox over the filtered list */
 let LB = null;
-function lbOpen(items, i, trigger) { LB = { items, i, trigger }; lbRender(); }
+function lbOpen(items, i, trigger) { LB = { items, i, trigger }; lbRender(); $('#modalClose').focus(); }
 function lbRender() {
   const run = LB.items[LB.i];
   if (!run) { lbClose(); return; }
@@ -2368,8 +2369,10 @@ function lbRender() {
 }
 function lbStep(d) {
   if (!LB) return;
+  const id = document.activeElement?.id;
   LB.i = (LB.i + d + LB.items.length) % LB.items.length;
   lbRender();
+  if (id === 'lbPrev' || id === 'lbNext') $('#' + id).focus();   // the bar was just rebuilt
 }
 function lbClose() {
   const t = LB && LB.trigger; LB = null;
@@ -2423,7 +2426,37 @@ function restore(run) {
   renderLoras(); changed(); persistForm();
   syncLastModel();
 }
-function modal(html) { $('#modalBody').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function modal(html) {
+  rememberFocus();
+  $('#modalBody').innerHTML = html; $('#modal').classList.remove('hidden');
+  $('#modalClose').focus();
+}
+
+/* ───────── dialog focus ───────── */
+let focusBack = null;
+function rememberFocus() { if ($('#modal').classList.contains('hidden')) focusBack = document.activeElement; }
+function restoreFocus() {
+  const el = focusBack; focusBack = null;
+  if (el && el !== document.body && document.contains(el)) el.focus();
+}
+/* The dialog on top: #modal can open over the builder. */
+const topDialog = () => ['#modal', '#builder'].map(s => $(s)).find(d => !d.classList.contains('hidden')) || null;
+/* Where Tab goes at the edge of an open dialog, or null to let the browser move on. */
+function trapTarget(items, active, back) {
+  if (!items.length) return null;
+  const at = items.indexOf(active);
+  if (at === -1) return items[back ? items.length - 1 : 0];
+  if (back && at === 0) return items[items.length - 1];
+  if (!back && at === items.length - 1) return items[0];
+  return null;
+}
+function trapTab(e) {
+  const host = topDialog(); if (!host) return;
+  const items = $$('a[href], button, input, select, textarea, summary, video[controls], [tabindex]', host)
+    .filter(el => !el.disabled && el.tabIndex >= 0 && el.offsetParent);
+  const to = trapTarget(items, document.activeElement, e.shiftKey);
+  if (to) { e.preventDefault(); to.focus(); }
+}
 
 /* ───────── connection ───────── */
 async function heartbeat() {
@@ -2717,10 +2750,11 @@ function init() {
       if (inBld) applyBld(false); else if (!modelsOpen()) generate();
       return;
     }
+    if (e.key === 'Tab') { trapTab(e); return; }
     if (e.key === 'Escape') {
       if (confirmResolve) closeConfirm(false);
       else if (LB) lbClose();
-      else if (!$('#modal').classList.contains('hidden')) $('#modal').classList.add('hidden');
+      else if (!$('#modal').classList.contains('hidden')) hideModal();
       else if (!$('#statusPop').classList.contains('hidden')) { setPop(false); $('#statusPill').focus(); }
       else if (bldOpen()) closeBuilder();
       else if (document.body.matches('.sb-open, .insp-open')) { document.body.classList.remove('sb-open', 'insp-open'); syncPaneToggles(); }
