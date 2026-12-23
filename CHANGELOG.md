@@ -4,6 +4,10 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ## Unreleased
 
+### Added
+
+- **Expand** runs in the AI-use record: each run of the text model goes in `runs.jsonl` with what it was given and what it wrote. If the text model works for 10 minutes without an answer, Expand stops it and says so, instead of showing "Expanding…" forever.
+
 ### Changed
 
 - SUTDio starts even when its saved settings are damaged. A broken `config.json` or `window.json` in the desktop app, or broken saved page state in the browser, now falls back to defaults instead of stopping the app at a blank window or a page that never finishes loading. A saved window position that is no longer on any screen is dropped.
