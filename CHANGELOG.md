@@ -18,6 +18,7 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 - **Stop ComfyUI** stops a program only after it has answered as ComfyUI. Before, it stopped whatever listened on ComfyUI's port. If ComfyUI is frozen and does not answer within 15 seconds, Stop now leaves it running and says how to close it by hand.
 - Uploads larger than 1 GB are refused with a clear message. Uploads now pass through to ComfyUI as they arrive, so a large video no longer sits in memory first. A ComfyUI request that gets no answer for 5 minutes now fails instead of waiting forever.
 - **References** in Video uses H3's reference model (`ref2va`) and no longer runs on the text and frames model (`fl2va`), which was not made for references. If you do not have it, SUTDio says where to get it. The model menu lists only the files that fit the video type.
+- Reference clips that are not 24 fps keep their speed. Before, a 30 fps phone clip reached H3 slowed down and out of step with its own sound.
 - The run log (`runs.jsonl`) takes only run records: anything else sent to it is refused and not written. On Linux and macOS the log is now readable by its owner only, including a log made by an earlier version.
 
 ## [v0.4.0-beta.2]: 2026-12-21

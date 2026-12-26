@@ -17,7 +17,7 @@ const NODES = ['H3StudioModels', 'H3StudioEdit', 'H3StudioGenerate', 'H3StudioRe
   'CLIPLoader', 'VAELoader', 'KSamplerSelect', 'BasicScheduler', 'LoraLoaderModelOnly', 'MiniMaxH3ReferenceToVideo', 'KSampler',
   'CFGGuider', 'Flux2Scheduler', 'EmptyFlux2LatentImage', 'CLIPTextEncode', 'ConditioningZeroOut', 'RandomNoise',
   'SamplerCustomAdvanced', 'VAEDecode', 'SkipLayerGuidanceDiTSimple', 'TextEncodeMOSSImageEdit', 'MOSSImageControl',
-  'LoadMoGeModel', 'TextGenerateV2'];
+  'LoadMoGeModel', 'TextGenerateV2', 'ConcatenateVideo'];
 const IMG_CKPT = 'minimax_h3_image_pruned_int8_convrot.safetensors';
 const isFlux2KleinName = name => /(?:^|\/)flux-2-klein-(?:base-)?4b(?:-fp8)?\.safetensors$/i.test(name);
 const isFlux2BaseName = name => /(?:^|\/)flux-2-klein-base-4b(?:-fp8)?\.safetensors$/i.test(name);
@@ -1792,6 +1792,18 @@ function mossErrors() {
   return errs;
 }
 
+/* H3 takes every reference clip as 24 fps without looking, so a 30 fps clip would play slow against its
+   own sound. ComfyUI has no node that only changes the rate, but Concatenate Video brings every clip to
+   the rate of the first: put one frame at 24 fps in front, then drop it. That frame is encoded on the
+   way, and 4:4:4 lets it have an odd width or height, as GIFs often do. A clip already at 24 fps skips
+   all this, because the switch runs only the side it picks. */
+function refFrames(g, video, comps) {
+  const lead = g.add('CreateVideo', { images: L(g.add('ImageFromBatch', { image: L(comps, 0), batch_index: 0, length: 1 })), fps: 24, chroma_subsampling: '444' });
+  const joined = g.add('ConcatenateVideo', { 'videos.video0': L(lead), 'videos.video1': L(video), codec: 'auto', complete_audio: L(comps, 1) });
+  const at24 = g.add('ImageFromBatch', { image: L(g.add('GetVideoComponents', { video: L(joined) })), batch_index: 1, length: 4096 });
+  const is24 = g.add('ComfyMathExpression', { expression: 'abs(a - 24) < 0.1', 'values.a': L(comps, 2) });
+  return L(g.add('ComfySwitchNode', { switch: L(is24, 2), on_true: L(comps, 0), on_false: L(at24) }));
+}
 function buildVideo(seed) {
   const g = Graph(), vm = radio('vmode'), name = val('model');
   const W = r32(+val('vWidth')), H = r32(+val('vHeight')), length = frameCount(+val('vSec'));
@@ -1809,8 +1821,8 @@ function buildVideo(seed) {
     const inputs = { clip: L(clip), vae: L(vae), audio_vae: L(avae), prompt: val('prompt'), width: W, height: H, length, ref_image_size: val('refSize') };
     S.lists.refImg.forEach((a, i) => { inputs[`ref_images.ref_image_${i}`] = img(a); });
     S.lists.refVid.forEach((a, i) => {
-      const comps = g.add('GetVideoComponents', { video: L(g.add('LoadVideo', { file: loaderName(a) })) });
-      inputs[`ref_videos.ref_video_${i}`] = L(comps, 0);
+      const video = g.add('LoadVideo', { file: loaderName(a) }), comps = g.add('GetVideoComponents', { video: L(video) });
+      inputs[`ref_videos.ref_video_${i}`] = refFrames(g, video, comps);
       if (val('refVidAudio')) inputs[`ref_video_audios.ref_video_audio_${i}`] = L(comps, 1);
     });
     S.lists.refAud.forEach((a, i) => { inputs[`ref_audios.ref_audio_${i}`] = L(g.add('LoadAudio', { audio: loaderName(a) })); });
@@ -1876,6 +1888,7 @@ function check() {
   if (m === 'video') {
     if ((vm === 'first' || vm === 'firstlast') && !S.lists.first.length) errs.push('Add the first frame.');
     if (vm === 'firstlast' && !S.lists.last.length) errs.push('Add the last frame.');
+    if (vm === 'ref' && S.lists.refVid.length && !S.info.ConcatenateVideo) errs.push('Reference videos need a newer ComfyUI. Update it, then reload this page.');
     if (!val('avae')) errs.push('No MiniMax H3 audio VAE found.');
     if (S.guides.some(gd => !gd.asset)) errs.push('A keyframe guide has no file; add one or remove the guide.');
   }

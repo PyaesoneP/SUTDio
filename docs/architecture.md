@@ -84,6 +84,9 @@ The whole UI in one file. Key pieces:
 - **Results & logging**: `finish()` toasts, fires `POST /api/log` with the record (see `docs/runs-log.md`) and re-renders the gallery. Result cards keep everything needed for ↺ Settings restore, send-to-Edit, bulk download and the lightbox.
 - **Video** (`buildVideo()`): `MiniMaxH3ReferenceToVideo` for References, `MiniMaxH3ImageToVideo` for the rest.
     `fitsVideoType()` keeps the model menu to `ref2va` files for the first and `fl2va` files for the second.
+    `refFrames()` brings reference clips to 24 fps, which H3 assumes without checking: `ConcatenateVideo` conforms
+    every clip to the rate of the first, so one 24 fps frame goes in front and is dropped afterwards. ComfyUI's
+    `VideoFrameSample` is not used because it ignores a phone clip's rotation and cannot slow down a clip under 24 fps.
 - **Builder**: `BLD_*` constants (types, ratios, relationships, examples) plus `assemblePrompt()`, which hands the draft to `writeH3Prompt()`, `writeFlux2Prompt()` or `writeMossPrompt()` depending on the selected model. Drafts are shared between them, except the main edit sentence (`target` for H3, `instruction` for the others). Parts of the sheet marked `data-family` show for the families listed there. The assembled draft is previewed live and can be replaced/appended to the prompt field, or logged with `prompt_source: "builder"`.
 
 ## Run lifecycle

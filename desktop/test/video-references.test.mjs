@@ -1,4 +1,4 @@
-// References in Video: which checkpoint each video type lists.
+// References in Video: which checkpoint each video type lists, and how reference clips reach H3 at 24 fps.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -58,4 +58,37 @@ test("the message for a missing model names a set the app offers, and its file",
     assert.ok(msg(vm, {}).includes(file));
     assert.equal(files[file].subfolder, "diffusion_models");
   }
+});
+
+function graph({ refVid = [], soundtrack = true }) {
+  const v = { model: REF + W6, vWidth: 1344, vHeight: 768, vSec: 5, refSize: "match", refVidAudio: soundtrack, vFps: 24, vBits: "auto", steps: 20 };
+  const S = { loras: [], guides: [], lists: { refImg: [], refVid, refAud: [], first: [], last: [] } };
+  const src = between("function Graph()", "function buildImage(") + between("/* H3 takes every reference clip", "const build = seed");
+  return new Function("val", "S", "radio", "r32", "frameCount", "loaderName", `${src}; return buildVideo(1);`)(
+    (id) => v[id] ?? "", S, () => "ref", (x) => x, () => 124, (a) => a.filename);
+}
+
+test("a reference clip goes in at 24 fps, and its soundtrack is left alone", () => {
+  const g = graph({ refVid: [{ filename: "a.mp4" }, { filename: "b.mp4" }] });
+  const cond = Object.values(g).find((n) => n.class_type === "MiniMaxH3ReferenceToVideo").inputs;
+  for (const [i, name] of ["a.mp4", "b.mp4"].entries()) {
+    const pick = g[cond[`ref_videos.ref_video_${i}`][0]];
+    assert.equal(pick.class_type, "ComfySwitchNode");
+    const [source, port] = pick.inputs.on_true;           // already 24 fps: the clip's own frames
+    assert.deepEqual([g[source].class_type, port], ["GetVideoComponents", 0]);
+    const file = g[source].inputs.video[0];
+    assert.equal(g[file].inputs.file, name);
+    assert.deepEqual(cond[`ref_video_audios.ref_video_audio_${i}`], [source, 1]);
+    const cut = g[pick.inputs.on_false[0]];                // otherwise: joined behind one 24 fps frame, which is dropped
+    assert.deepEqual([cut.class_type, cut.inputs.batch_index], ["ImageFromBatch", 1]);
+    const joined = g[g[cut.inputs.image[0]].inputs.video[0]].inputs;
+    assert.equal(g[joined["videos.video0"][0]].inputs.fps, 24);
+    assert.equal(joined["videos.video1"][0], file);
+  }
+});
+
+test("the soundtrack toggle still decides whether the sound goes in", () => {
+  const g = graph({ refVid: [{ filename: "a.mp4" }], soundtrack: false });
+  const cond = Object.values(g).find((n) => n.class_type === "MiniMaxH3ReferenceToVideo").inputs;
+  assert.ok(!Object.keys(cond).some((k) => k.startsWith("ref_video_audios")));
 });
