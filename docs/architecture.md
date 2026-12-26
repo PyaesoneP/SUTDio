@@ -82,6 +82,11 @@ The whole UI in one file. Key pieces:
 - **Validation**: runs through `check()` before queuing; prompt/model/mode-specific errors are surfaced and, for prompt-level failures, filtered from the API-error view (`formatNodeErrors`).
 - **Queue & lifecycle**: `post('prompt', {prompt, client_id})` to ComfyUI; each batch index gets its own seed and graph. The websocket (`/comfy/ws?clientId=`) drives `status`, `execution_start`, `executing` (node name → progress), `progress`, `executed` (outputs merged into the run), `execution_success` / `execution_error` / `execution_interrupted`. A 3 s backstop polls `/history/{prompt_id}` when the socket is down, and binary WS frames render a floating live preview.
 - **Results & logging**: `finish()` toasts, fires `POST /api/log` with the record (see `docs/runs-log.md`) and re-renders the gallery. Result cards keep everything needed for ↺ Settings restore, send-to-Edit, bulk download and the lightbox.
+- **Video** (`buildVideo()`): `MiniMaxH3ReferenceToVideo` for References, `MiniMaxH3ImageToVideo` for the rest.
+    `fitsVideoType()` keeps the model menu to `ref2va` files for the first and `fl2va` files for the second.
+    `refFrames()` brings reference clips to 24 fps, which H3 assumes without checking: `ConcatenateVideo` conforms
+    every clip to the rate of the first, so one 24 fps frame goes in front and is dropped afterwards. ComfyUI's
+    `VideoFrameSample` is not used because it ignores a phone clip's rotation and cannot slow down a clip under 24 fps.
 - **Builder**: `BLD_*` constants (types, ratios, relationships, examples) plus `assemblePrompt()`, which hands the draft to `writeH3Prompt()`, `writeFlux2Prompt()` or `writeMossPrompt()` depending on the selected model. Drafts are shared between them, except the main edit sentence (`target` for H3, `instruction` for the others). Parts of the sheet marked `data-family` show for the families listed there. The assembled draft is previewed live and can be replaced/appended to the prompt field, or logged with `prompt_source: "builder"`.
 
 ## Run lifecycle
