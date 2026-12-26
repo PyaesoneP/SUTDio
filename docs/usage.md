@@ -165,7 +165,7 @@ Keyframe guides pin an image or audio anchor at a frame index (negative = count 
 
 - **Steps / Sampler / Scheduler**: read live from ComfyUI `/object_info`. Sampling presets render per mode: Text to Image shows official-checkpoint (6 steps, CFG 1, auto-selected for `h3_image` checkpoints) / Quality / Turbo / Preview / Final; Video shows Template / Turbo LoRA / Draft / Final. LoRA strength 0 or None is skipped.
 - **Seed**: number + dice randomizer; **After each run**: keep / increment / randomize (index 0 keeps the base seed); **Batch count**: 1–64 runs, with per-index seeds.
-- **Models & LoRAs**: diffusion model, text encoder, (image) VAE or (video) video VAE + audio VAE, weight dtype (video), and a multi-row LoRA stack. The turbo LoRA is detected from its filename. For images, the model menu in the composer picks the matching file here; after renaming a checkpoint, choose its model in the menu and then its file in this list.
+- **Models & LoRAs**: diffusion model, text encoder, (image) VAE or (video) video VAE + audio VAE, weight dtype (video), and a multi-row LoRA stack. The turbo LoRA is detected from its filename. The LoRA menu goes by filename: it leaves out files named after another model, and lists a name that mentions none (`lora.safetensors`) for all of them. If a LoRA is missing from the menu, rename the file so it names the right model. For images, the model menu in the composer picks the matching file here; after renaming a checkpoint, choose its model in the menu and then its file in this list.
 - **Output**: filename prefix (with a video default `video/h3studio`) plus the video output options above.
 
 ## Results gallery
