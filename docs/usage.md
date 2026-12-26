@@ -153,6 +153,7 @@ Variables:
 
 - **Video mode**: Text to Video / First frame / First + last frame / References.
 - **Reference images**: up to 9, `<Picture N>`; draggable to reorder. **Reference videos**: up to 3, `<Video N>`, 2–15 s each. **Reference audio**: up to 3, `<Audio N>`. Toggle **Use each reference video's soundtrack** to also pass each video's audio as `<Audio N>` input.
+- **Model for References**: H3 has a separate video model for references. Its files have `ref2va` in the name, and the other video types use `fl2va`. The model menu lists only the files that fit the video type, and switches to the same build of the other model when you have it. The desktop app downloads it as **MiniMax H3 Video, References**, which adds 16 GB if you already have MiniMax H3 Video. To do it by hand, put `minimax_h3_ref2va_pruned_w6a8.safetensors` from [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3) in ComfyUI's `models/diffusion_models` folder.
 - **Reference image size**: `match` (generation area, faster) or `max` (2048 px, best identity, slower).
 - **Duration**: 0.5–15 s slider; output frame count is `max(5, round(sec × 24))` advanced to `n % 17 === 5` (H3 samples on a 17k+5 frame grid; the trained range is ≈ 5–15 s / 124–362 frames).
 - **Frame rate (output)**: default 24 fps.

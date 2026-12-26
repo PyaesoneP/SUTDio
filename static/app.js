@@ -57,6 +57,10 @@ const isProfileFamilyChange = (previousProfile, nextProfile) =>
 const isH3ModelName = name => /h3|fl2va|minimax/i.test(name);
 // The image-only checkpoints cannot make video, so Video never lists them.
 const isH3VideoModelName = name => /h3/i.test(name) && !/h3_image/i.test(name);
+// H3 has two video checkpoints: ref2va for References, fl2va for text and first or last frames.
+// A name that says neither (a renamed or merged file) is offered for both.
+const fitsVideoType = (name, vm) => !(vm === 'ref' ? /fl2v/i : /ref2v/i).test(name);
+const asVideoType = (name, vm) => vm === 'ref' ? name.replace(/fl2v/i, 'ref2v') : name.replace(/ref2v/i, 'fl2v');
 /* The H3 Studio nodes' own shapes. ComfyUI's built-in H3 nodes take a plain width and height and
    list none, and the setup wizard installs only those. */
 const H3_ASPECTS = ['1:1 square', '4:5 portrait', '3:4 portrait', '2:3 portrait', '9:16 portrait',
@@ -244,9 +248,15 @@ function fillModeOptions({ applyDefaults = false } = {}) {
   fill('sampler', samplers, DEFAULTS[group(m)].sampler);
   fill('scheduler', schedulers, 'simple');
   if (m === 'video') {
+    const vm = radio('vmode');
     const unet = opts('UNETLoader', 'unet_name').filter(n => isH3VideoModelName(n) && /minimax/i.test(n));
     const gguf = opts('UnetLoaderGGUF', 'unet_name').filter(isH3VideoModelName);
-    fill('model', [...unet, ...gguf], 'minimax_h3_fl2va_pruned_int8_convrot.safetensors');
+    const models = [...unet, ...gguf].filter(n => fitsVideoType(n, vm));
+    // Changing the video type keeps the same build (w6a8, int8…) of the other checkpoint when it is there.
+    fill('model', models, [val('model') || load('videoModel', ''), 'minimax_h3_fl2va_pruned_int8_convrot.safetensors']
+      .map(n => asVideoType(n, vm)).find(n => models.includes(n)));
+    if (val('model')) save('videoModel', val('model'));
+    S.modelsFor = vm;
     fill('te', opts('CLIPLoader', 'clip_name').filter(n => /minimax|qwen3vl/i.test(n)));
     const vaes = opts('VAELoader', 'vae_name');
     fill('vae', vaes.filter(n => /minimax_h3_video_vae/i.test(n)), 'minimax_h3_video_vae_fp16.safetensors');
@@ -346,6 +356,8 @@ function setMode(m) {
   setVal('sampler', d.sampler); setVal('scheduler', d.scheduler);
   const saved = cleanSnap(load('form.' + m, null));
   applySnap(saved);
+  // The saved video type decides which models are listed, so its model may only be on offer now.
+  if (m === 'video' && S.modelsFor !== radio('vmode')) { fillModeOptions(); applySnap(saved); }
   // First visit to an edit tab with a compact model: keep the source picture's shape, not the last tab's ratio.
   if (!saved && ['i2i', 'multi'].includes(m)) setVal('aspect', 'source image');
   if (m !== 'video' && +val('steps') === d.steps && val('sampler') === d.sampler) {
@@ -391,6 +403,7 @@ function refresh() {
     if (staleFamily || outsideLists) fillModeOptions();
   }
   const m = S.mode, vm = radio('vmode');
+  if (m === 'video' && S.info.UNETLoader && S.modelsFor !== vm) { fillModeOptions(); persistForm(); syncLastModel(); }
   const flux2Image = m !== 'video' && flux2Klein4B(), moss = mossImage();
   if (m !== 'video' && trimForeignLoras()) persistForm();
   // Picture labels and the slot limit depend on the model family.
@@ -1837,10 +1850,16 @@ function buildVideo(seed) {
 }
 const build = seed => (S.mode === 'video' ? buildVideo(seed) : buildImage(seed));
 
+const noVideoModel = vm => {
+  const ref = vm === 'ref';
+  return (ref ? 'References needs its own H3 video model.' : 'This video type needs the H3 video model for text and frames.')
+    + (window.sutdio?.models ? ` Open Models in the sidebar and download "MiniMax H3 Video${ref ? ', References' : ''} (w6a8)".`
+      : ` Put minimax_h3_${ref ? 'ref2va' : 'fl2va'}_pruned_w6a8.safetensors (16 GB, from Comfy-Org/MiniMax-H3 on Hugging Face) in models/diffusion_models, then reload this page.`);
+};
 function check() {
   const m = S.mode, vm = radio('vmode'), errs = [];
   if (!val('prompt').trim()) errs.push('Write a prompt.');
-  if (!val('model')) errs.push('No supported diffusion model found in ComfyUI.');
+  if (!val('model')) errs.push(m === 'video' ? noVideoModel(vm) : 'No supported diffusion model found in ComfyUI.');
   if (m !== 'video' && modelContradictsProfile())
     errs.push(`The selected checkpoint is not ${PROFILE_LABELS[explicitProfile()]}. Choose its file under Models & LoRAs, or pick another model.`);
   if (m === 'i2i' && !S.lists.i2i.length) errs.push('Add the source image.');
