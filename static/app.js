@@ -75,8 +75,12 @@ const isMossTextEncoderName = name => /(?:^|\/)qwen3\.5_9b[^/]*\.safetensors$/i.
 const defaultMossTextEncoder = names => names.find(n => /qwen3\.5_9b_w4a8_gptq\.safetensors$/i.test(n)) || names.find(isMossTextEncoderName);
 const textEncoderFamily = name => isH3TextEncoderName(name) ? 'h3' : isFlux2TextEncoderName(name) ? 'flux2'
   : isMossTextEncoderName(name) ? 'moss' : null;
-const isH3LoraName = name => /minimax_h3|^h3/i.test(name);
-const isMossLoraName = name => /moss[-_]?image/i.test(name);
+// A LoRA only works on the model it was trained for, and ComfyUI's list gives nothing but filenames.
+const LORA_FAMILIES = {
+  h3: /minimax[-_ ]?h3|(?:^|[^a-z0-9])h3(?!\d)/i,
+  flux2: /(?:^|[^a-z0-9])flux|klein[-_ ]?(?:base[-_ ]?)?[49]b/i,
+  moss: /moss[-_ ]?image|(?:^|[^a-z0-9])moss(?![a-z])/i,
+};
 // Adapters the MOSS-Image graph loads by itself, so they never belong in the LoRA stack.
 const MOSS_ADAPTERS = { edit: /moss[-_]?image[-_]?edit/i, control: /moss[-_]?image[-_]?colou?r[-_]?depth/i };
 const isMossAdapterName = name => Object.values(MOSS_ADAPTERS).some(re => re.test(name));
@@ -89,8 +93,11 @@ const flux2Distilled = () => modelProfile() === 'flux2-distilled';
 const mossImage = () => S.mode !== 'video' && modelProfile() === 'moss';
 const imageFamily = () => flux2Klein4B() ? 'flux2' : mossImage() ? 'moss' : 'h3';
 const compactImage = () => imageFamily() !== 'h3';
-const loraFits = name => ({ h3: !isMossLoraName(name), flux2: !isH3LoraName(name) && !isMossLoraName(name),
-  moss: !isH3LoraName(name) && !isMossAdapterName(name) })[imageFamily()];
+// Most LoRA names mention no model, so those are offered for every one rather than hidden from the right one.
+const loraFits = name => {
+  const named = Object.keys(LORA_FAMILIES).filter(f => LORA_FAMILIES[f].test(name));
+  return (!named.length || named.includes(imageFamily())) && !isMossAdapterName(name);
+};
 // Both BFL and the MOSS-Image edit adapter document up to four pictures; H3 takes as many as the slots allow.
 const COMPACT_MAX_PICTURES = 4;
 /* MOSS-Image settings from ComfyUI's official templates, one set per task. `slg` is skip-layer
@@ -392,7 +399,7 @@ function refresh() {
   }
   const m = S.mode, vm = radio('vmode');
   const flux2Image = m !== 'video' && flux2Klein4B(), moss = mossImage();
-  if (m !== 'video' && trimForeignLoras()) persistForm();
+  if (trimForeignLoras()) persistForm();
   // Picture labels and the slot limit depend on the model family.
   const slots = $('#slots-multi'), family = imageFamily();
   if (slots.dataset.family !== family) {
@@ -2697,7 +2704,7 @@ function init() {
     if (familyChange || enteringCompact) {
       S.loras = [];
       renderLoras();
-    } else if (S.mode !== 'video') trimForeignLoras();
+    } else trimForeignLoras();
     persistForm();
     refresh();
     syncLastModel();
