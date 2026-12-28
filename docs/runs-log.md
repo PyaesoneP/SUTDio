@@ -22,7 +22,7 @@ The server adds the `logged` timestamp and owns the file (`--log`, default `./ru
 | `run_info` | string | joined text output from the graph (may be empty) |
 | `inputs` | string[] | keyed by slot group: `i2i:<name>`, `multi:<name>`, `control:<name>`, `regions:<name>` (the picture and colour map MOSS-Image followed), `first:<name>`, `last:<name>`, `refImg:<name>`, `refVid:<name>`, `refAud:<name>`, `guide@<frame>:<name>` |
 | `outputs` | string[] | `SaveImage`/`CreateVideo` filenames (`[output]` suffix stripped) |
-| `seconds` | string | elapsed seconds, e.g. `"151.3"` |
+| `seconds` | string | elapsed seconds, e.g. `"151.3"`; empty (`null`) if ComfyUI lost the run in a restart |
 | `graph` | object | the full ComfyUI API graph: nested `1: {class_type, inputs}, 2: …` |
 | `logged` | string | `YYYY-MM-DD HH:MM:SS`, added server-side |
 

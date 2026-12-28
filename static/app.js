@@ -147,7 +147,7 @@ function samplingProfileForProfiles(previousProfile, nextProfile, previousSteps,
 }
 
 const S = {
-  mode: 't2i', info: {}, comfy: '', online: false, runs: [], byId: {}, ws: null, active: null,
+  mode: 't2i', info: {}, comfy: '', online: false, runs: [], byId: {}, ws: null, active: null, sending: 0, early: [],
   loras: [], bld: null, promptSource: 'raw', lastModel: null, lastProfile: null,
   mpChosen: false, prevH3Mp: null,
   layout: [], layoutSel: -1, expanded: null, mossTask: null,
@@ -2434,7 +2434,7 @@ async function generate() {
   if (errs.length) return showErr(errs.join('\n'));
   persistForm();
   const n = Math.max(1, +val('batch') || 1), base = +val('seed') || 0, btn = $('#go');
-  btn.disabled = true;
+  btn.disabled = true; S.sending++;
   try {
     for (let i = 0; i < n; i++) {
       const seed = val('seedMode') === 'random' && i > 0 ? randSeed() : base + i;
@@ -2450,8 +2450,9 @@ async function generate() {
         restore: { mode: S.mode, follows: S.mode === 't2i' && mossImage() && !!mossControl(), form: snap(), lists: JSON.parse(JSON.stringify(S.lists)), guides: JSON.parse(JSON.stringify(S.guides)) },
       };
       S.runs.unshift(run); S.byId[run.id] = run;
+      S.early.filter(m => m.data.prompt_id === run.id).forEach(onComfy);
     }
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = false; if (!--S.sending) S.early = []; }
   const sm = val('seedMode');
   if (sm === 'increment') setVal('seed', base + n);
   else if (sm === 'random') setVal('seed', randSeed());
@@ -2459,18 +2460,25 @@ async function generate() {
 }
 function saveRuns() { save('runs', S.runs.slice(0, 200).map(r => ({ ...r, graph: undefined }))); }
 
-function finish(run, status, error) {
-  if (!run || run.status === 'done' || run.status === 'error') return;
-  run.status = status; run.error = error || ''; run.t1 = Date.now();
+const isOpen = r => r.status === 'queued' || r.status === 'running';
+function started(run, node = null) {
+  if (!run || !isOpen(run) || S.active === run.id) return;
+  run.status = 'running'; run.tStart ||= Date.now(); S.active = run.id; S.node = node; S.prog = null;
+  saveRuns(); renderGallery(); setRunbar();
+}
+function finish(run, status, error, t1 = Date.now()) {   // t1 is null when nobody knows when it ended
+  if (!run || !isOpen(run)) return;
+  const logged = load('runs', []).some(r => r?.id === run.id && !isOpen(r));   // by another tab that also has this run
+  run.status = status; run.error = error || ''; run.t1 = t1;
   if (S.active === run.id) S.active = null;
   if (status === 'error') toast('error', `${run.mode === 'video' ? 'Video' : 'Image'} run failed (seed ${run.seed})`, run.error);
   else toast('ok', `${run.mode === 'video' ? 'Video' : 'Image'} ready`, `seed ${run.seed} · ${run.summary}`);
-  logRun({
+  if (!logged) logRun({
     prompt_id: run.id, status, error: run.error, mode: run.mode, video_mode: run.vmode, prompt: run.prompt, seed: run.seed,
     prompt_source: run.promptSource || 'raw',
     settings: run.summary, model: run.model, loras: run.loras, run_info: run.info,
     inputs: inputsOf(run.restore), outputs: run.outputs.map(o => loaderName(o).replace(/ \[output\]$/, '')),
-    seconds: ((run.t1 - run.t0) / 1000).toFixed(1), graph: run.graph,
+    seconds: t1 && ((t1 - run.t0) / 1000).toFixed(1), graph: run.graph,
   });
   saveRuns(); renderGallery(); setRunbar();
 }
@@ -2502,19 +2510,25 @@ function connectWS() {
   ws.onmessage = e => {
     if (typeof e.data !== 'string') return livePreview(e.data);
     let msg; try { msg = JSON.parse(e.data); } catch { return; }
-    const d = msg.data || {}, run = S.byId[d.prompt_id];
-    switch (msg.type) {
-      case 'status': $('#queueInfo').textContent = `queue: ${d.status?.exec_info?.queue_remaining ?? 0}`; break;
-      case 'execution_start': if (run) { run.status = 'running'; run.tStart = Date.now(); S.active = run.id; renderGallery(); } setRunbar(); break;
-      case 'executing': if (run && d.node) { S.node = run.graph?.[d.node]?.class_type || d.node; S.prog = null; setRunbar(); } break;
-      case 'progress': if (run) { S.prog = [d.value, d.max]; setRunbar(); } break;
-      case 'executed': if (run) { collect(run, d.output); renderGallery(); } break;
-      case 'execution_success': finish(run, 'done'); break;
-      case 'execution_error': finish(run, 'error', `${d.node_type || ''}: ${d.exception_message || 'error'}`.trim()); break;
-      case 'execution_interrupted': finish(run, 'error', 'Interrupted'); break;
-    }
+    onComfy(msg);
   };
   ws.onclose = () => { S.ws = null; setTimeout(connectWS, 2000); };
+}
+function onComfy(msg) {
+  const d = msg.data || {}, run = S.byId[d.prompt_id];
+  // ComfyUI can start a run, or finish a cached one, before its answer to /prompt reaches the page.
+  // Those messages wait here until generate() has added the run.
+  if (d.prompt_id && !run && S.sending) { S.early.push(msg); return; }
+  switch (msg.type) {
+    case 'status': $('#queueInfo').textContent = `queue: ${d.status?.exec_info?.queue_remaining ?? 0}`; break;
+    case 'execution_start': started(run); break;
+    case 'executing': if (run && d.node) { S.node = run.graph?.[d.node]?.class_type || d.node; S.prog = null; setRunbar(); } break;
+    case 'progress': if (run) { S.prog = [d.value, d.max]; setRunbar(); } break;
+    case 'executed': if (run) { collect(run, d.output); renderGallery(); } break;
+    case 'execution_success': finish(run, 'done'); break;
+    case 'execution_error': finish(run, 'error', `${d.node_type || ''}: ${d.exception_message || 'error'}`.trim()); break;
+    case 'execution_interrupted': finish(run, 'error', 'Interrupted'); break;
+  }
 }
 function livePreview(buf) {
   const dv = new DataView(buf);
@@ -2530,19 +2544,27 @@ function livePreview(buf) {
   }
   if (old) URL.revokeObjectURL(old);
 }
-async function pollPending() {      // backstop when websocket messages were missed
-  for (const run of S.runs.filter(r => r.status === 'queued' || r.status === 'running')) {
-    try {
+// Catches what the websocket cannot tell this page: how a run went on after a reload, a dropped
+// connection or a ComfyUI restart. ComfyUI moves a run from its queue to its history in one step,
+// so asking in that order never misses one, and a run in neither place is gone.
+async function pollPending() {
+  const open = S.runs.filter(isOpen);
+  if (!open.length) return;
+  try {
+    const q = await api('queue'), has = (list, run) => list.some(x => x[1] === run.id);
+    for (const run of open) {
+      if (has(q.queue_running, run)) { started(run, 'working…'); continue; }
+      if (has(q.queue_pending, run)) continue;
       const h = (await api('history/' + run.id))[run.id];
-      if (!h) continue;
+      if (!h) { finish(run, 'error', 'ComfyUI no longer has this run. It was restarted or its queue was cleared.', null); continue; }
       Object.values(h.outputs || {}).forEach(o => collect(run, o));
       if (h.status?.completed || h.status?.status_str === 'success') finish(run, 'done');
       else if (h.status?.status_str === 'error') {
         const m = (h.status.messages || []).find(x => x[0] === 'execution_error');
-        finish(run, 'error', m ? `${m[1].node_type}: ${m[1].exception_message}` : 'error');
+        finish(run, 'error', m ? `${m[1].node_type}: ${m[1].exception_message}` : 'Interrupted');
       }
-    } catch { /* offline */ }
-  }
+    }
+  } catch { /* offline */ }
 }
 function runStatus() {
   const run = S.byId[S.active];
@@ -3337,6 +3359,6 @@ function init() {
   connectWS(); heartbeat();
   setInterval(heartbeat, 5000);
   setInterval(setRunbar, 120);   // status strip ticker: elapsed/eta refresh between progress messages
-  setInterval(() => { if (!S.ws || S.ws.readyState !== 1) pollPending(); }, 3000);
+  setInterval(pollPending, 3000);
 }
 init();
