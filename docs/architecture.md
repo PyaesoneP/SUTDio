@@ -88,7 +88,7 @@ The whole UI in one file. Key pieces:
     every clip to the rate of the first, so one 24 fps frame goes in front and is dropped afterwards.
     That needs ComfyUI 0.46: older versions stop with an error, so `check()` refuses reference videos there. ComfyUI's
     `VideoFrameSample` is not used because it ignores a phone clip's rotation and cannot slow down a clip under 24 fps.
-- **Builder**: `BLD_*` constants (types, ratios, relationships, examples) plus `assemblePrompt()`, which hands the draft to `writeH3Prompt()`, `writeFlux2Prompt()` or `writeMossPrompt()` depending on the selected model. Drafts are shared between them, except the main edit sentence (`target` for H3, `instruction` for the others). Parts of the sheet marked `data-family` show for the families listed there. The assembled draft is previewed live and can be replaced/appended to the prompt field, or logged with `prompt_source: "builder"`.
+- **Builder**: `BLD_*` constants (types, ratios, relationships, examples) plus `assemblePrompt()`, which hands the draft to `writeH3Prompt()`, `writeFlux2Prompt()` or `writeMossPrompt()` depending on the selected model, or to `writeVideoPrompt()` in Video. References in Video keeps its own draft (`S.bld.ref`); its notes are stored by file, and `bldFollowTags()` rewrites `<Subject N>` tags in the draft when the numbering moves. Drafts are shared between them, except the main edit sentence (`target` for H3, `instruction` for the others). Parts of the sheet marked `data-family` show for the families listed there. The assembled draft is previewed live and can be replaced/appended to the prompt field, or logged with `prompt_source: "builder"`.
 
 ## Run lifecycle
 

@@ -8,6 +8,7 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 - **Expand** runs in the AI-use record: each run of the text model goes in `runs.jsonl` with what it was given and what it wrote. If the text model works for 10 minutes without an answer, Expand stops it and says so, instead of showing "Expanding…" forever.
 - **MiniMax H3 Video, References** in **Models**: the H3 model made for reference pictures, clips and sounds. It adds 16 GB if you already have MiniMax H3 Video.
+- **Prompt Builder in Video**, for all four video types. You fill in shots with framing, camera moves and speech, then sounds and music, and it writes the labelled format MiniMax's guides ask for. In References, each picture, clip and sound gets a card saying what it is for, including editing or continuing a clip.
 
 ### Changed
 

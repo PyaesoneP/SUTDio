@@ -439,7 +439,7 @@ function refresh() {
       : 'Assign each picture a role, e.g. "Keep the room from <Picture 1>, use the light of <Picture 2>."',
     video: { t2v: 'Describe picture and sound. Timelines like "[0s-2s] …" work; H3 also generates audio.',
              first: 'The first frame is fixed; describe the motion, camera and sound that follow.',
-             firstlast: 'Describe how the shot gets from the first frame to the last.',
+             firstlast: staleEnd() || 'Describe how the shot gets from the first frame to the last.',
              ref: 'Refer to references by tag: <Picture N>, <Video N>, <Audio N>.' }[vm],
   }[m];
   $('#prompt').placeholder = m === 't2i' ? 'Describe the image…' : m === 'video' ? 'Describe the shot, motion and sound…' : 'Describe the edit…';
@@ -461,6 +461,11 @@ function autosize(ta) {
   ta.style.height = Math.min(ta.scrollHeight + 2, 220) + 'px';
 }
 
+/* A first and last frame prompt states when the last frame lands, so changing the length makes it wrong. */
+function staleEnd() {
+  const said = [...val('prompt').matchAll(/aligns with the (\d+\.\d\d)-second mark/g)].pop()?.[1], now = vidSeconds().toFixed(2);
+  return said && said !== now ? `The prompt puts the last frame at ${said} s, but the video is now ${now} s long. Use the Prompt Builder again, or change the number.` : '';
+}
 function tagsForMode() {
   const m = S.mode;
   if (m === 'i2i') return [pictureRef(1)];
@@ -487,7 +492,7 @@ function insertAtCursor(text) {
 
 /* ───────── prompt builder ─────────
    One set of steps and one draft per mode, with a writer per model family (writeH3Prompt,
-   writeFlux2Prompt, writeMossPrompt). Elements marked data-family in the sheet show for those families only.
+   writeFlux2Prompt, writeMossPrompt), and one for video (writeVideoPrompt). Elements marked data-family in the sheet show for those families only.
    The H3 writer assembles the fields above into one detailed English paragraph following the official
    h3-image-prompt-writing guides (docs/prompt-guide-*.md): T2I writes purpose → subject →
    layout → quoted lettering → light/material → exclusions; editing follows the reference protocol
@@ -530,6 +535,12 @@ const BLD_SUGG = {
   'b-changes': { sep: '; ', list: ['the camera angle and framing remain the same',
     'the light keeps the direction and colour of the original scene', 'new shadows fall the same way as the existing ones',
     'the same grain, noise and sharpness as the original photo', 'everything outside the edited area stays as it is'] },
+  'b-vstyle': { sep: ', ', list: ['live-action, cinematic', 'handheld documentary', '2D-animated', '3D CG', 'claymation', 'watercolour', 'vintage film',
+    'soft natural light', 'neon light at night', 'muted colours'] },
+  'b-vsound': { sep: ', ', list: ['quiet room tone', 'light wind', 'steady rain', 'distant traffic', 'birdsong', 'footsteps', 'the rustle of clothing', 'a low crowd murmur'] },
+  // instruments, speed and volume: MiniMax says mood words give the model nothing to play
+  'b-vmusic': { sep: ', ', list: ['slow solo piano', 'soft acoustic guitar at a moderate tempo', 'sustained low strings', 'an electronic pulse at a fast tempo',
+    'a light drum rhythm', 'getting louder towards the end', 'fading out at the end'] },
 };
 const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const snipRe = snip => new RegExp(`(?:^|\\s*[,;]\\s*)${escRe(snip)}(?=\\s*(?:[,;.]|$))`, 'i');
@@ -559,7 +570,8 @@ const BLD_ADD_BLEND = ['lit by the light sources already in the scene, from the 
   'soft contact shadows where it touches surfaces', 'colours muted to match the scene',
   'the same grain, noise and sharpness as the rest of the photo'];
 const bldAddBlank = () => ({ what: '', where: '', size: '', blend: '' });
-const BLD_TEXT_FIELDS = { 'b-subject': 'subject', 'b-layout': 'layout', 'b-light': 'light', 'b-exclude': 'exclude', 'b-target': 'target', 'b-instruction': 'instruction', 'b-changes': 'changes' };
+const BLD_TEXT_FIELDS = { 'b-subject': 'subject', 'b-layout': 'layout', 'b-light': 'light', 'b-exclude': 'exclude', 'b-target': 'target', 'b-instruction': 'instruction', 'b-changes': 'changes',
+  'b-vstyle': 'style', 'b-vsummary': 'summary', 'b-vsound': 'sound', 'b-vmusic': 'music' };
 const BLD_EXAMPLES = {
   t2i: [
     { label: 'Potter · photograph', type: 'photo', ratio: '', noText: true, texts: [], exclude: 'lettering or additional people',
@@ -635,15 +647,18 @@ const MOSS_EXAMPLES = [
 const bldInstructs = () => flux2Klein4B() || (mossImage() && bldVariant() === 'edit');
 const bldExamples = () => {
   const kind = bldVariant();
+  if (bldVideo()) return VID_EXAMPLES[radio('vmode')] || [];
   if (mossImage() && kind === 't2i') return [...MOSS_EXAMPLES, ...BLD_EXAMPLES.t2i];
   if (!bldInstructs()) return BLD_EXAMPLES[kind] || [];
   return (FLUX2_EXAMPLES[kind] || []).filter(x => S.mode !== 'i2i' || x.pictures === 1);
 };
 const bldBlank = kind => kind === 't2i'
   ? { type: 'photo', subject: '', layout: '', light: '', exclude: '', noText: false, texts: [], ratio: '' }
-  : { subs: [], adds: [], target: '', instruction: '', changes: '', texts: [] };
-const bldVariant = () => S.mode === 't2i' ? 't2i' : IMG_MODES.includes(S.mode) ? 'edit' : null;
-const bldState = () => S.bld[S.mode] || (S.bld[S.mode] = bldBlank(bldVariant()));
+  : kind === 'edit' ? { subs: [], adds: [], target: '', instruction: '', changes: '', texts: [] } : vidDraft();
+const bldVideo = () => S.mode === 'video';
+const bldVariant = () => S.mode === 't2i' ? 't2i' : IMG_MODES.includes(S.mode) ? 'edit' : radio('vmode') === 'ref' ? 'ref' : 'video';
+const bldKey = () => bldVariant() === 'ref' ? 'ref' : S.mode;
+const bldState = () => S.bld[bldKey()] || (S.bld[bldKey()] = bldBlank(bldVariant()));
 const saveBld = () => save('builder', S.bld);
 const bq = s => `"${String(s).trim()}"`;
 const bLower = s => /^A[n]? |^The /.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
@@ -787,6 +802,265 @@ function mossNegative(b) {
   const out = String(b.exclude || '').trim().replace(/^no\s+/i, '').replace(/\s+or\s+/gi, ', ').replace(/[.\s]+$/, '');
   return [MOSS_NEGATIVE, b.noText && 'text, lettering', out].filter(Boolean).join(', ');
 }
+/* ── video prompts ──
+   H3 video wants labelled parts, and an opening line that says where first and last frames fall. ComfyUI adds
+   none of it. See docs/prompt-notes-video.md. Text to Video and the two frame types share a draft ('video').
+   References has its own ('ref'), because its text uses <Subject N> tags the others do not have. */
+const VID_FRAMING = [['', 'Not set'], ['an extreme close-up', 'Extreme close-up'], ['a close-up', 'Close-up: a face or one object'],
+  ['a medium shot', 'Medium: waist up'], ['a medium-wide shot', 'Medium-wide: knees up'], ['a wide shot', 'Wide: whole body and place'],
+  ['an extreme wide shot', 'Very wide: mostly the place'], ['an over-the-shoulder shot', 'Over someone’s shoulder'],
+  ['a low-angle shot', 'From below'], ['a high-angle shot', 'From above'], ['an aerial shot', 'From the air']];
+const VID_SEEN = { join: ', revealing ', ask: 'What comes into view' };
+const VID_CAMERA = {
+  static: { label: 'Stays still', verb: 'holds a static shot', join: ' of ', ask: 'Of what', fixed: true },
+  push: { label: 'Moves closer (push in)', verb: 'pushes in', join: ' toward ', ask: 'Toward what' },
+  pull: { label: 'Moves back (pull out)', verb: 'pulls out', ...VID_SEEN },
+  track: { label: 'Follows (tracking shot)', verb: 'moves in a tracking shot', join: ', following ', to: 'the subject', ask: 'Following what' },
+  arc: { label: 'Circles around (arc)', verb: 'moves in an arc', join: ' around ', to: 'the subject', ask: 'Around what' },
+  panl: { label: 'Turns left (pan)', verb: 'pans left', ...VID_SEEN }, panr: { label: 'Turns right (pan)', verb: 'pans right', ...VID_SEEN },
+  tiltu: { label: 'Tilts up', verb: 'tilts up', ...VID_SEEN }, tiltd: { label: 'Tilts down', verb: 'tilts down', ...VID_SEEN },
+  truckl: { label: 'Slides left (truck)', verb: 'trucks left', ...VID_SEEN }, truckr: { label: 'Slides right (truck)', verb: 'trucks right', ...VID_SEEN },
+  pedu: { label: 'Rises (pedestal up)', verb: 'pedestals up', ...VID_SEEN }, pedd: { label: 'Sinks (pedestal down)', verb: 'pedestals down', ...VID_SEEN },
+  zoomi: { label: 'Zooms in', verb: 'zooms in', join: ' on ', ask: 'On what' }, zoomo: { label: 'Zooms out', verb: 'zooms out', ...VID_SEEN },
+  rollc: { label: 'Rolls clockwise', verb: 'rolls clockwise', ...VID_SEEN }, rolla: { label: 'Rolls counterclockwise', verb: 'rolls counterclockwise', ...VID_SEEN },
+  pov: { label: 'Someone’s own view (POV)', verb: 'holds a POV shot', join: ' from the eyes of ', to: 'the main subject', ask: 'Whose view', fixed: true },
+  shake: { label: 'Shakes slightly', verb: 'shakes slightly', fixed: true }, shakes: { label: 'Shakes strongly', verb: 'shakes strongly', fixed: true },
+};
+const VID_SAY = [['says', 'Says'], ['asks', 'Asks'], ['whispers', 'Whispers'], ['shouts', 'Shouts'], ['sings', 'Sings'], ['voiceover', 'Voice-over, lips closed']];
+// The languages MiniMax lists as stable. Others can be typed.
+const VID_LANGS = ['English', 'Chinese', 'Japanese', 'Korean', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Russian', 'Arabic'];
+const REF_ROLES = {
+  img: [['subject', 'Someone or something to show'], ['view', 'Another view of a subject'], ['style', 'A style to follow'],
+    ['first', 'The first frame'], ['last', 'The last frame']],
+  vid: [['subject', 'Someone, something or a movement in it'], ['edit', 'The clip to edit'], ['continue', 'The clip to continue'],
+    ['camera', 'Its camera moves and pacing']],
+  aud: [['voice', 'Someone’s voice'], ['music', 'The background music'], ['track', 'The whole soundtrack'],
+    ['tune', 'A style of music to follow'], ['none', 'Leave it out of the prompt']],
+};
+const REF_KEPT = { full: 'fully_preserved', partial: 'partially_preserved', transfer: 'attribute_transfer', weak: 'weak_reference' };
+const REF_TASKS = [['video editing', ['edit']], ['video continuation', ['continue']], ['keyframe completion', ['first', 'last']],
+  ['reference generation', ['subject', 'view', 'style', 'camera']], ['audio reuse', ['track', 'music']], ['audio reference', ['voice', 'tune']]];
+const VID_EXAMPLES = {
+  t2v: [
+    { label: 'Potter · one shot', style: 'live-action, cinematic', sound: 'the low hum of the wheel, wet hands sliding over clay, quiet birdsong outside the window',
+      shots: [{ frame: 'a medium-wide shot', cam: 'push', size: 'small', speed: 'slow', to: 'the hands',
+        what: 'a potter in a clay-stained apron presses both thumbs into a spinning lump of clay, and its walls rise into a bowl between the hands. Morning light falls from a window on the left and shines on the wet clay' }] },
+    { label: 'Bus stop · two shots, with speech', style: 'live-action, cinematic, neon light at night', sound: 'steady rain on the shelter roof, a car passing on the wet road',
+      music: 'slow solo piano with long pauses',
+      shots: [{ frame: 'a wide shot', cam: 'static', what: 'two students in raincoats wait under a bus shelter while rain runs off the roof and the wet road reflects a green sign' },
+        { at: 2.5, frame: 'a close-up', what: 'the student with round glasses looks up from a phone and smiles',
+          lines: [{ who: 'the student with round glasses and a soft, amused voice', say: 'says', words: 'We could just walk, you know.' }] }] },
+    { label: 'Paper town · animation', style: '2D-animated, layered cut paper, muted colours', sound: 'paper rustling, a small bicycle bell, light wind',
+      music: 'soft acoustic guitar at a moderate tempo',
+      shots: [{ frame: 'a close-up', cam: 'pull', size: 'large', speed: 'slow', to: 'a whole street of paper houses',
+        what: 'a paper cyclist wobbles over a folded bridge, and paper leaves flip over in the wind behind the wheels' }] },
+  ],
+  first: [
+    { label: 'A photo comes to life', sound: 'quiet room tone, the rustle of clothing',
+      shots: [{ cam: 'push', size: 'small', speed: 'slow', what: 'the person in <Picture 1> breathes in, blinks and slowly turns towards the light, and a few strands of hair move in the air' }] },
+    { label: 'Someone speaks to the camera', sound: 'quiet room tone',
+      shots: [{ cam: 'static', what: 'the person in <Picture 1> looks into the camera, smiles and lifts one hand to greet the viewer',
+        lines: [{ who: 'the person in <Picture 1> with a calm, clear voice', say: 'says', words: 'Hello, and welcome to the studio.' }] }] },
+  ],
+  firstlast: [
+    { label: 'One smooth movement', sound: 'quiet room tone, footsteps',
+      shots: [{ what: 'the subject moves from the first position to the last in one continuous motion, first shifting its weight, then turning, then slowing down' }] },
+    { label: 'Day turns into night', sound: 'distant traffic that thins out, then crickets',
+      shots: [{ cam: 'static', what: 'the place stays the same while daylight fades, shadows grow longer, lamps switch on one after another and the sky turns dark blue' }] },
+  ],
+  ref: [
+    { label: 'Someone in a place · two pictures', style: 'live-action, cinematic', sound: 'quiet café room tone, a page turning, cups clinking in the background',
+      summary: 'shows <Subject 1> reading alone in <Subject 2>',
+      next: { img: [{ what: 'a young woman with long dark hair and a blue cardigan' }, { what: 'a small café with a brick wall and a green sofa' }] },
+      shots: [{ frame: 'a medium-wide shot', cam: 'push', size: 'small', speed: 'slow', to: '<Subject 1>',
+        what: '<Subject 1> sits on the sofa in <Subject 2> with a book in her lap, turns a page and looks up towards the window' }] },
+    { label: 'Change one thing · one clip', summary: 'the red jacket is now dark green',
+      next: { vid: [{ role: 'edit', detail: 'the people, their movements, the background and the camera movement' }] },
+      shots: [{ what: 'the jacket is dark green from the first frame to the last, with the same folds and shading as before' }] },
+    { label: 'A voice from a recording · picture and audio', style: 'live-action, cinematic', sound: 'a crackling fireplace', summary: 'shows <Subject 1> inviting a guest in',
+      next: { img: [{ what: 'an elderly man with a grey beard and round glasses' }], aud: [{ role: 'voice', who: '<Subject 1>' }] },
+      shots: [{ frame: 'a medium shot', cam: 'static', what: '<Subject 1> opens a wooden door, sees the visitor and steps aside',
+        lines: [{ who: '<Subject 1>', say: 'says', how: 'with a warm smile', words: 'Come in, the tea is still warm.' }] }] },
+  ],
+};
+const vidLine = () => ({ who: '', say: 'says', how: '', lang: 'English', words: '' });
+const vidShot = (at = '') => ({ at, frame: '', what: '', cam: '', size: '', speed: '', to: '', lines: [] });
+const vidNote = () => ({ role: '', what: '', rel: 'full', detail: '', as: '', who: '' });
+// A saved draft or an example, with every part the writer and the cards read.
+function vidDraft(x) {
+  const objs = l => (Array.isArray(l) ? l.filter(isObj) : []), d = isObj(x) ? x : {};
+  const shots = objs(d.shots).map(s => ({ ...vidShot(), ...s, lines: objs(s.lines).map(l => ({ ...vidLine(), ...l })) }));
+  const notes = Object.fromEntries(Object.entries(isObj(d.notes) ? d.notes : {}).filter(([, n]) => isObj(n)).map(([k, n]) => [k, { ...vidNote(), ...n }]));
+  const next = isObj(d.next) ? d.next : {};
+  return { style: '', summary: '', sound: '', music: '', ...d, shots: shots.length ? shots : [vidShot()], notes,
+    next: { img: objs(next.img), vid: objs(next.vid), aud: objs(next.aud) }, tags: isObj(d.tags) ? d.tags : {} };
+}
+const vidSeconds = () => frameCount(+val('vSec')) / 24;   // what H3 makes: 5 s becomes 124 frames, 5.17 s
+const vidText = x => String(x ?? '').trim().replace(/\s+/g, ' ');
+const vidBare = x => vidText(x).replace(/[.,;:]+$/, '');
+const vidList = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+function vidStamp(sec) {
+  const ms = Math.round((+sec || 0) * 1000), pad = (n, w) => String(n).padStart(w, '0');
+  return `${pad(Math.floor(ms / 60000), 2)}:${pad(Math.floor(ms / 1000) % 60, 2)}.${pad(ms % 1000, 3)}`;
+}
+const vidSound = (text, empty) => { const t = vidText(text); return !t ? empty : /^(n\/?a|none|no (?:music|sound)|silence)\.?$/i.test(t) ? 'N/A' : bSent(t); };
+/* The same words for a speaker mean the same person, who keeps one number: S1 is whoever speaks first. */
+const vidWho = l => vidBare(l.who) || 'the speaker';
+function vidSpeakers(b) {
+  const ids = new Map();
+  for (const l of b.shots.flatMap(s => s.lines)) {
+    const who = vidWho(l).toLowerCase();
+    if (vidText(l.words) && !ids.has(who)) ids.set(who, `S${ids.size + 1}`);
+  }
+  return ids;
+}
+function vidSpeech(l, ids, voices) {
+  const who = bAddRef(vidWho(l)), key = vidWho(l).toLowerCase(), off = l.say === 'voiceover';
+  const how = [voices[key] && `in the voice referenced from ${voices[key]}`, vidBare(l.how)].filter(Boolean).join(' ');
+  return `${who.charAt(0).toUpperCase()}${who.slice(1)} (${ids.get(key)}) `
+    + (off ? `says in an off-screen voiceover${how && ', ' + how}` : `${l.say || 'says'}${how && ' ' + how}`)
+    + `: <d>[${vidText(l.lang) || 'English'}] ${vidText(l.words)}</d>${off ? ' while their lips remain completely closed.' : ''}`;
+}
+function vidCamera(s) {
+  const c = VID_CAMERA[s.cam], to = c && (vidBare(s.to) || c.to);
+  return !c ? '' : `The camera ${c.verb}${!c.fixed && s.size ? ` with ${s.size} amplitude` : ''}${!c.fixed && s.speed ? ` at ${s.speed} speed` : ''}${to && c.join ? c.join + to : ''}.`;
+}
+function vidShots(b, { style = '', opening = [], closing = '', voices = {} } = {}) {
+  const ids = vidSpeakers(b);
+  return b.shots.map((s, i) => {
+    const look = [vidBare(style), s.frame].filter(Boolean).join(', '), what = vidText(s.what);
+    return [`[Shot ${i + 1}]`, i ? `At ${vidStamp(s.at)}, the camera cuts to ${s.frame || 'a new view'}.` : look && bSent(look),
+      ...(i ? [] : opening), what && bSent(what), vidCamera(s), ...s.lines.filter(l => vidText(l.words)).map(l => vidSpeech(l, ids, voices)),
+      i === b.shots.length - 1 && closing].filter(Boolean).join(' ');
+  });
+}
+const vidStarted = b => [b.style, b.summary, b.sound, b.music, ...b.shots.flatMap(s => [s.what, s.frame, s.cam, ...s.lines.map(l => l.words)]),
+  ...(bldVariant() === 'ref' ? bldRefs(b).flatMap(r => [r.note.role, r.note.what, r.note.detail, r.note.who]) : [])].some(vidText);
+function writeVideoPrompt(b) {
+  if (!vidStarted(b)) return '';
+  if (bldVariant() === 'ref') return writeRefPrompt(b);
+  const vm = radio('vmode'), first = vm === 'first', both = vm === 'firstlast';
+  const shots = vidShots(b, { style: b.style,
+    opening: [first && 'The shot begins in the position and framing established by <Picture 1>, keeping its subjects, clothing, colours and setting.',
+      both && 'The shot begins in the position and framing established by Picture 1.'],
+    closing: both && 'By the end, everything settles into the pose, spacing and composition established by Picture 2.' });
+  return [first && 'For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.',
+    // MiniMax's own wording, dash included
+    both && `How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot ${shots.length}) aligns with the ${vidSeconds().toFixed(2)}-second mark of the target video.`,
+    `integrated_multimodal_description: ${shots.join(' ')}`,
+    `overall_soundscape: ${vidSound(b.sound, VID_SOUND)}`, `non_diegetic_music: ${vidSound(b.music, 'N/A')}`].filter(Boolean).join('\n\n');
+}
+const VID_SOUND = 'Natural sound that fits the place and the actions on screen.';
+/* Every reference with its tag, its card's note and the part it plays. ComfyUI numbers a clip's own sound before
+   the separate audio files. Notes are kept by file, so they stay with it when files are added, moved or removed. */
+function bldRefs(b) {
+  const out = [], times = {};
+  const add = (kind, asset, tag, extra) => {
+    const file = `${kind}:${asset.subfolder || ''}/${asset.filename}`, n = times[file] = (times[file] || 0) + 1, key = n > 1 ? `${file}#${n}` : file;
+    out.push({ kind, asset, tag, key, note: b.notes[key] || (b.notes[key] = { ...vidNote(), ...b.next[kind]?.shift() }), ...extra });
+  };
+  let audio = 0;
+  S.lists.refImg.forEach((a, i) => add('img', a, `<Picture ${i + 1}>`));
+  S.lists.refVid.forEach((a, i) => { add('vid', a, `<Video ${i + 1}>`); if (val('refVidAudio')) add('snd', a, `<Audio ${++audio}>`, { video: out[out.length - 1] }); });
+  S.lists.refAud.forEach(a => add('aud', a, `<Audio ${++audio}>`));
+  for (const r of out) r.role = r.note.role || { snd: r.video?.role === 'edit' ? 'track' : 'none', aud: 'voice' }[r.kind] || 'subject';
+  const own = out.filter(r => r.role === 'subject');
+  for (const r of out) if (r.role === 'view') { r.of = own.find(o => o.key === r.note.as) || own[0]; if (!r.of) r.role = 'subject'; }
+  let n = 0;
+  for (const r of out) if (r.role === 'subject' || r.role === 'style') r.subject = `<Subject ${++n}>`;
+  for (const r of out) if (r.role === 'view') r.subject = r.of.subject;
+  return out;
+}
+/* Adding, moving or removing a reference, or changing what it is for, renumbers the others. Text that names one
+   has to follow, or "<Subject 2> waves" quietly becomes somebody else. A tag whose reference is gone reads <Subject ?>. */
+function bldFollowTags(b) {
+  const now = Object.fromEntries(bldRefs(b).map(r => [r.key, [r.tag, r.subject || r.tag]])), to = {};
+  for (const [key, old] of Object.entries(b.tags)) if (Array.isArray(old)) old.forEach((t, i) => { to[t] = now[key]?.[i] ?? String(t).replace(/\d+/, '?'); });
+  const moved = Object.keys(now).some(key => b.tags[key] && String(b.tags[key]) !== String(now[key]));
+  if (moved) for (const k of ['style', 'summary', 'sound', 'music', 'shots', 'notes'])
+    b[k] = JSON.parse(JSON.stringify(b[k]).replace(/<(?:Subject|Picture|Video|Audio) \d+>/g, t => to[t] ?? t));
+  if (JSON.stringify(b.tags) !== JSON.stringify(now)) { b.tags = now; saveBld(); }
+}
+/* What a subject is, with its source next to the noun: "the woman in <Picture 1> with long hair". */
+function refSubject(r, refs) {
+  const from = vidList(refs.filter(x => x.subject === r.subject).map(x => x.tag)), what = vidBare(r.note.what);
+  if (!what) return `the main subject of ${from}`;
+  if (/<(?:Picture|Video) /.test(what)) return bAddRef(what);
+  const [, noun, rest] = what.match(/^(.+?)((?:,|\s(?:with|wearing|holding|featuring)\s).*)?$/i), bare = noun.replace(/^(the|a|an)\s+/i, '');
+  return `${/^[A-Z]/.test(bare) ? '' : 'the '}${bare} in ${from}${rest || ''}`;
+}
+function writeRefPrompt(b) {
+  const refs = bldRefs(b), as = role => refs.filter(r => r.role === role), one = role => as(role)[0]?.tag;
+  const ids = vidSpeakers(b), last = b.shots.length, voices = {}, defs = [], kept = [];
+  const speaker = r => vidBare(r.note.who) || (ids.size === 1 ? vidWho(b.shots.flatMap(s => s.lines).find(l => vidText(l.words))) : 'the speaker');
+  as('voice').forEach(r => { voices[speaker(r).toLowerCase()] = r.tag; });
+  const edit = one('edit'), more = one('continue'), track = one('track'), styles = as('style').map(r => r.subject);
+  const shots = vidShots(b, { voices, closing: one('last') && `The shot ends on ${one('last')}.`,
+    opening: [one('first') && `The shot begins from ${one('first')}.`,
+      edit && `The shot follows the action, camera movement and timing of ${edit}, with the changes described here.`,
+      more && `The shot continues directly from the end of ${more}.`,
+      one('camera') && `The camera movement, cuts and pacing follow ${one('camera')}.`,
+      track && `${track} is heard from the start of the video to the end.`] });
+  const seen = tag => shots.flatMap((s, i) => (s.includes(tag) ? [`[Shot ${i + 1}]`] : []));
+  const added = ids.size || vidText(b.sound) || vidText(b.music);
+  const write = {
+    subject(r, d) {
+      defs.push(`${r.subject} is ${refSubject(r, refs)}.`);
+      kept.push(`${r.subject}${seen(r.subject).length ? ` (appears in ${seen(r.subject).join(', ')})` : ''}: ${REF_KEPT[r.note.rel] || REF_KEPT.full} - `
+        + ({ partial: d || 'the main features stay while the requested changes are applied', transfer: d || 'its main characteristic is transferred to the target subject',
+          weak: d || 'only the general look and mood are followed' }[r.note.rel] || `kept as in ${vidList(refs.filter(x => x.subject === r.subject).map(x => x.tag))}`) + '.');
+    },
+    style(r, d, what) { defs.push(`${r.subject} is the visual style of ${r.tag}${what && ': ' + what}.`); kept.push(`${r.subject} (visual style): fully_preserved - the target video follows this style throughout.`); },
+    first(r, d, what) { defs.push(`${r.tag} is the first frame of [Shot 1]${what && ', showing ' + what}.`); kept.push(`${r.tag} ([Shot 1] first frame): fully_preserved - the target video begins from this picture.`); },
+    last(r, d, what) { defs.push(`${r.tag} is the last frame of [Shot ${last}]${what && ', showing ' + what}.`); kept.push(`${r.tag} ([Shot ${last}] last frame): fully_preserved - the target video ends on this picture.`); },
+    edit(r, d) { defs.push(`${r.tag} is the source video for the target video edit.`); kept.push(`${r.tag} (source video): partially_preserved - ${d ? 'these stay as they are: ' + d : 'everything stays as it is except for the changes described'}.`); },
+    continue(r) { defs.push(`${r.tag} is the source video that the target video continues.`); kept.push(`${r.tag} (source video): fully_preserved - the target video carries on from its last moment with the same people, place and look.`); },
+    camera(r) { defs.push(`${r.tag} is the reference for the camera movement, cuts and pacing of the target video.`); kept.push(`${r.tag} (camera movement, cuts and pacing): fully_preserved - they are followed without copying what the clip shows.`); },
+    voice(r) {
+      const who = speaker(r), id = ids.get(who.toLowerCase());
+      defs.push(`${r.tag} is the voice-timbre reference for ${bAddRef(who)}${id ? ` (${id})` : ''}.`);
+      kept.push(`${r.tag}: reference - ${bAddRef(who)} follows the voice timbre and delivery of ${r.tag} without copying the original signal.`);
+    },
+    track(r) {
+      defs.push(r.video ? `${r.tag} is the synchronized audio track of ${r.video.tag} and is reused in the target video.` : `${r.tag} is the complete audio track of the target video.`);
+      kept.push(added ? `${r.tag}: partially_copy - ${r.tag} is reused, with the other sounds described here added to it.` : `${r.tag}: fully_copy - ${r.tag} is reused 1:1 as the target video's complete final audio track.`);
+    },
+    music(r) { defs.push(`${r.tag} is the background music of the target video.`); kept.push(`${r.tag}: partially_copy - ${r.tag} is reused as the music, with the other sounds of the video added to it.`); },
+    tune(r, d, what) { defs.push(`${r.tag} is the reference for the music style of the target video${what && ': ' + what}.`); kept.push(`${r.tag}: reference - the music follows the instruments, tempo and rhythm of ${r.tag} without copying the original signal.`); },
+  };
+  // Subjects first, then whole pictures, clips and sounds, as MiniMax's own examples list them.
+  for (const r of [...refs].sort((x, y) => !!y.subject - !!x.subject)) write[r.role]?.(r, vidBare(r.note.detail), vidBare(r.note.what));
+  const tasks = REF_TASKS.filter(([, roles]) => refs.some(r => roles.includes(r.role))).map(([t]) => t);
+  const lead = edit ? `The target video is an edited version of ${edit}.` : more ? `The target video continues ${more}.` : '', said = vidText(b.summary);
+  const people = as('subject').map(r => r.subject);
+  const summary = [lead, !said ? lead ? '' : `The target video shows ${vidList(people) || 'the scene described below'}.`
+    : bSent(lead || /^the target video\b/i.test(said) ? said : `the target video ${said.charAt(0).toLowerCase()}${said.slice(1)}`)].filter(Boolean).join(' ');
+  const look = [vidBare(b.style) && `The visual style of the target video is ${vidBare(b.style)}.`, styles.length ? `The visual style follows ${vidList(styles)}.` : '',
+    !vidBare(b.style) && !styles.length && (edit || more) ? `The visual style matches ${edit || more}.` : ''].filter(Boolean).join(' ');
+  const sound = [track && `${track} is reused as the audio track of the target video.`, vidText(b.sound) && vidSound(b.sound)].filter(Boolean).join(' ');
+  const music = [one('music') && `${one('music')} is directly reused as the complete audience-only score.`, one('tune') && `The music follows the style of ${one('tune')} without copying it.`,
+    vidText(b.music) && vidSound(b.music)].filter(Boolean).join(' ');
+  return [['subject_definitions', defs], ['summary', [`[${tasks.join(' + ') || 'reference generation'}] ${summary}`]], ['retention_analysis', kept],
+    ['detailed_description', [look, ...shots].filter(Boolean)], ['overall_soundscape', [sound || VID_SOUND]],
+    ['non_diegetic_music', [music || (track ? `${track} supplies the whole audio track. No other music is added.` : 'N/A')]]]
+    .filter(([, lines]) => lines.length).map(([name, lines]) => `${name}:\n${lines.join('\n')}`).join('\n\n');
+}
+/* The first thing in a video draft that would confuse the model, or null. */
+function vidWarning(b, txt) {
+  const end = vidSeconds(), ref = bldVariant() === 'ref', refs = ref ? bldRefs(b) : [];
+  for (let i = 1; i < b.shots.length; i++) {
+    const at = +b.shots[i].at || 0, before = i > 1 ? +b.shots[i - 1].at || 0 : 0;
+    if (at >= end) return `Shot ${i + 1} starts at ${at} s, but the video is ${end.toFixed(2)} s long. Start it earlier, or make the video longer under Canvas & Duration.`;
+    if (at <= before) return `Shot ${i + 1} has to start after ${i > 1 ? `Shot ${i}, which starts at ${before} s` : 'the video begins'}.`;
+  }
+  const have = ref ? refs.flatMap(r => [r.tag, r.subject]) : { first: ['<Picture 1>'], firstlast: ['<Picture 1>', '<Picture 2>'] }[radio('vmode')] || [];
+  const lost = (txt.match(/<(?:Subject|Picture|Video|Audio) (?:\d+|\?)>/g) || []).find(t => !have.includes(t));
+  if (lost) return lost.includes('?') ? `${lost} in your text named a reference that is gone. Put in the right tag, or take it out.`
+    : ref ? `The prompt mentions ${lost}, but no reference has that tag. Add it under Your references, or change the text.`
+    : `The prompt mentions ${lost}, but this video type has no such ${/Picture/.test(lost) ? 'picture' : 'reference'}.`;
+  const written = JSON.stringify(b.shots), idle = b.shots.some(s => vidText(s.what)) && refs.find(r => r.role === 'subject' && !written.includes(r.subject));
+  return idle ? `${idle.subject} is not in any shot yet. Put its tag in the shot where it appears.` : null;
+}
 /* An example, typed text or a removed picture can leave the prompt naming a picture the model never gets. */
 function bldMissingPicture(text) {
   if (!bldInstructs() || bldVariant() !== 'edit') return null;
@@ -794,15 +1068,15 @@ function bldMissingPicture(text) {
   const top = Math.max(0, ...[...text.matchAll(/\bimage (\d+)\b/gi)].map(m => +m[1]));
   return top > have ? { top, have } : null;
 }
-const assemblePrompt = () => (mossImage() ? writeMossPrompt : flux2Klein4B() ? writeFlux2Prompt : writeH3Prompt)(bldState());
+const assemblePrompt = () => (bldVideo() ? writeVideoPrompt : mossImage() ? writeMossPrompt : flux2Klein4B() ? writeFlux2Prompt : writeH3Prompt)(bldState());
 
 function renderBuilder() {
   const host = $('#builder'), v = bldVariant();
   if (!host) return;
-  if (!v) { closeBuilder(); return; }
+  if (v === 'ref') bldFollowTags(bldState());   // even while closed, so a draft keeps up with the composer
   const flux2 = flux2Klein4B(), family = imageFamily();
   $$('#bldBody [data-bld], #bldBody [data-family]').forEach(el => el.classList.toggle('hidden',
-    (!!el.dataset.bld && el.dataset.bld !== v) || (!!el.dataset.family && !el.dataset.family.split(' ').includes(family))));
+    (!!el.dataset.bld && !el.dataset.bld.split(' ').includes(v)) || (!!el.dataset.family && !el.dataset.family.split(' ').includes(family))));
   const b = bldState();
   for (const [id, key] of Object.entries(BLD_TEXT_FIELDS)) {
     const el = document.getElementById(id), v = b[key] ?? '';
@@ -819,16 +1093,17 @@ function renderBuilder() {
     $('#bOpenPreview').textContent = flux2 && FLUX2_STYLE[t[0]] ? `The prompt ends with “Style: ${FLUX2_STYLE[t[0]]}.”` : t[2] ? `The prompt starts “${t[2].trim()} …”` : 'The prompt starts with your Subject, word for word.';
     $('#bTextsT2i').classList.toggle('hidden', !flux2 && !!b.noText);
     $('[data-bld="t2i"] [data-addtext]').classList.toggle('hidden', !flux2 && !!b.noText);
-  } else { $('#bRefineHint').classList.toggle('hidden', !b.refine); renderBSubs(b); renderBAdds(b); }
-  renderBTexts(b);
+  } else if (bldVideo()) { if (bldOpen()) renderVideoSteps(b); }   // cards hold media, so not on every keystroke in the composer
+  else { $('#bRefineHint').classList.toggle('hidden', !b.refine); renderBSubs(b); renderBAdds(b); }
+  if (!bldVideo()) renderBTexts(b);
+  $('#bAppend').classList.toggle('hidden', bldVideo());   // a video prompt is one whole form; two in a row would confuse the model
   renderBExample();
   updateBldOut();
 }
 const bldOpen = () => !$('#builder').classList.contains('hidden');
 function openBuilder() {
-  if (!bldVariant()) return;
-  renderBuilder();
   $('#builder').classList.remove('hidden');
+  renderBuilder();
   $('#bldBtn').setAttribute('aria-expanded', 'true');
   ($$('#bldBody .bstep:not(.hidden) textarea').find(el => el.offsetParent) || $('#bUse')).focus();
 }
@@ -970,10 +1245,117 @@ function renderBTexts(b) {
     host.append(row);
   });
 }
+/* Video cards. A field writes straight into its object (el.bld) under the key in data-k; data-redraw marks the
+   fields that change which other fields show. */
+const bldOpts = (pairs, cur) => pairs.map(([v, l]) => `<option value="${esc(v)}"${v === (cur ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('');
+const bldBind = (host, obj) => $$('[data-k]', host).forEach(el => { el.bld ??= obj; });
+function bldField(el) {
+  el.bld[el.dataset.k] = el.value;
+  saveBld();
+  if (!('redraw' in el.dataset)) { updateBldOut(); return; }
+  const at = $$('#bldBody [data-k]').indexOf(el);
+  renderBuilder();
+  $$('#bldBody [data-k]')[at]?.focus();   // the cards were just rebuilt; the fields before this one are the same
+}
+const bldRemove = label => `<button type="button" class="ghost baddx" title="${label}" aria-label="${label}">${icon('x')}</button>`;
+function renderVShots(b) {
+  const host = $('#bShots');
+  host.innerHTML = '';
+  b.shots.forEach((s, i) => {
+    const card = document.createElement('div'), c = VID_CAMERA[s.cam]; card.className = 'bcard bshot';
+    card.innerHTML = `<div class="bcardhead"><b class="small">Shot ${i + 1}</b>
+        ${i ? `<label class="bat">starts at <input type="number" data-k="at" min="0.1" max="15" step="0.1" value="${esc(s.at)}"> s</label>` : ''}
+        ${b.shots.length > 1 ? bldRemove(`Remove shot ${i + 1}`) : ''}</div>
+      <label>What happens<textarea rows="3" data-k="what" placeholder="a woman in a red raincoat runs across a wet street and stops under a shop awning">${esc(s.what)}</textarea></label>
+      <div class="bvrow"><label>Framing <select data-k="frame">${bldOpts(VID_FRAMING, s.frame)}</select></label>
+        <label>Camera <select data-k="cam" data-redraw>${bldOpts([['', 'Not set'], ...Object.entries(VID_CAMERA).map(([k, x]) => [k, x.label])], s.cam)}</select></label>
+        ${c && !c.fixed ? `<label>How far <select data-k="size">${bldOpts([['', 'Normal'], ['small', 'A little'], ['large', 'A lot']], s.size)}</select></label>
+        <label>How fast <select data-k="speed">${bldOpts([['', 'Normal'], ['slow', 'Slow'], ['fast', 'Fast']], s.speed)}</select></label>` : ''}
+        ${c?.ask ? `<label class="bwide">${c.ask} <small class="muted">optional</small><input type="text" data-k="to" value="${esc(s.to)}"></label>` : ''}</div>
+      <div class="blines"></div>
+      <button type="button" class="ghost baddline">Add speech</button>`;
+    s.lines.forEach((l, j) => {
+      const row = document.createElement('div'); row.className = 'bvrow bline';
+      row.innerHTML = `<label class="bwide">Who speaks <input type="text" data-k="who" list="bWho" placeholder="the woman in the raincoat, with a low, calm voice" value="${esc(l.who)}"></label>
+        <label class="bwide">Exact words <input type="text" data-k="words" placeholder="We could just walk, you know." value="${esc(l.words)}"></label>
+        <label>How <select data-k="say">${bldOpts(VID_SAY, l.say)}</select></label>
+        <label>Language <input type="text" data-k="lang" list="bLangs" value="${esc(l.lang)}"></label>
+        <label>Tone <small class="muted">optional</small><input type="text" data-k="how" placeholder="with a small laugh" value="${esc(l.how)}"></label>
+        ${bldRemove('Remove speech')}`;
+      bldBind(row, l);
+      $('.baddx', row).onclick = () => { s.lines.splice(j, 1); saveBld(); renderBuilder(); $$('.bshot .baddline')[i]?.focus(); };
+      $('.blines', card).append(row);
+    });
+    bldBind(card, s);
+    $('.baddline', card).onclick = () => {
+      s.lines.push(vidLine()); saveBld(); renderBuilder();
+      [...$$('.bline [data-k="who"]', $$('#bShots .bshot')[i])].pop()?.focus();
+    };
+    if (b.shots.length > 1) $('.bcardhead .baddx', card).onclick = () => { b.shots.splice(i, 1); saveBld(); renderBuilder(); $('#bAddShot').focus(); };
+    host.append(card);
+  });
+}
+/* An edit only sees as much of the clip as the video is long, and reframes it when the shape differs. */
+function vidMatch(a) {
+  if (!a.dur || !a.w) return null;
+  const shape = x => Math.abs(Math.log(x.split(':')[0] / x.split(':')[1] / (a.w / a.h)));
+  return { vSec: String(Math.min(15, Math.max(0.5, Math.round(a.dur * 4) / 4))),
+    vAspect: [...$('#vAspect').options].map(o => o.value).filter(x => /^\d+:\d+$/.test(x)).sort((x, y) => shape(x) - shape(y))[0] };
+}
+function renderVRefs(b) {
+  const host = $('#bRefs'), refs = bldRefs(b), own = refs.filter(r => r.role === 'subject');
+  host.innerHTML = refs.length ? '' : '<p class="bhint mb8">Add the pictures, clips or sounds the video should follow.</p>';
+  for (const r of refs) {
+    const card = document.createElement('div'), n = r.note, others = own.filter(o => o !== r); card.className = 'bcard bref';
+    const roles = REF_ROLES[r.kind === 'snd' ? 'aud' : r.kind].filter(([k]) => k !== 'view' || others.length);
+    const text = (k, label, ph) => `<label>${label}<input type="text" data-k="${k}" placeholder="${esc(ph)}" value="${esc(n[k])}"></label>`;
+    const what = { img: 'a young woman with long dark hair and a blue cardigan', vid: 'the walking movement of the man' }[r.kind];
+    const match = r.role === 'edit' && vidMatch(r.asset), differs = match && Object.entries(match).some(([id, v]) => val(id) !== v);
+    card.innerHTML = `<div class="bcardhead">${r.kind === 'img' ? `<img class="bthumb" src="${viewUrl(r.asset)}" alt="">` : ''}
+        <span class="tag">${esc(r.tag)}</span>${r.subject ? `<span class="tag">${esc(r.subject)}</span>` : ''}
+        <span class="muted small bpicname" title="${esc(r.asset.filename)}">${r.video ? `sound of ${esc(r.video.tag)}` : esc(r.asset.filename)}</span></div>
+      <label>What is it for? <select data-k="role" data-redraw>${bldOpts(roles, r.role)}</select></label>`
+      + ({ subject: text('what', 'What it shows', what)
+          + `<label>What happens to it <select data-k="rel" data-redraw>${bldOpts(Object.entries(BLD_RELS), n.rel)}</select></label>`
+          + (n.rel === 'full' ? '' : text('detail', BLD_DET_LABEL[n.rel], { partial: 'her face and hair stay the same while her cardigan becomes dark green',
+            transfer: 'the walking movement is given to <Subject 1>', weak: 'only the mood and the colours' }[n.rel])),
+        view: `<label>Of which subject <select data-k="as" data-redraw>${bldOpts(others.map(o => [o.key, `${o.subject} ${vidText(o.note.what)}`]), r.of?.key)}</select></label>`,
+        style: text('what', 'What the style is <small class="muted">optional</small>', 'loose ink lines with pale watercolour washes'),
+        first: text('what', 'What it shows <small class="muted">optional</small>', 'a woman seated beside a café window'),
+        last: text('what', 'What it shows <small class="muted">optional</small>', 'the empty chair beside the window'),
+        edit: text('detail', 'What must stay the same', 'the people, their movements, the background and the camera movement')
+          + (differs ? `<p class="bhint">This clip is ${r.asset.dur.toFixed(1)} s and ${r.asset.w}×${r.asset.h}. An edit works best at the same length and shape.
+            <button type="button" class="ghost small bmatch">Set the video to ${esc(match.vSec)} s, ${esc(match.vAspect)}</button></p>` : ''),
+        voice: text('who', 'Whose voice', 'the same words as under “Who speaks” in the shot').replace('data-k="who"', 'data-k="who" list="bWho"'),
+        tune: text('what', 'What the music is like <small class="muted">optional</small>', 'a slow solo piano'),
+      }[r.role] || '')
+      + (r.kind === 'snd' && r.role === 'none' ? '<p class="bhint">H3 still hears it. To leave it out fully, untick “Use each reference video’s soundtrack” under References.</p>' : '');
+    bldBind(card, n);
+    const fit = $('.bmatch', card);
+    if (fit) fit.onclick = () => { Object.entries(match).forEach(([id, v]) => setVal(id, v)); persistForm(); refresh(); $('#bAddShot').focus(); };
+    host.append(card);
+  }
+  $$('[data-addref]').forEach(btn => btn.classList.toggle('hidden', S.lists[btn.dataset.addref].length >= pictureLimit(btn.dataset.addref)));
+}
+/* The steps differ between References and the other video types, so they are numbered as shown. */
+function renderVideoSteps(b) {
+  $$('#bldBody .bstep:not(.hidden)').forEach((el, i) => { el.dataset.step = i + 1; $('.num', el).textContent = i + 1; });
+  const vm = radio('vmode');
+  $('#bVLen').textContent = `The video is ${vidSeconds().toFixed(2)} s long. Change that under Canvas & Duration.`;
+  $('#bVFrames').textContent = { first: '<Picture 1> is the first frame. Describe what happens next, not what the picture already shows.',
+    firstlast: 'Picture 1 is the first frame and Picture 2 the last. Describe how one becomes the other. One shot works best.' }[vm] || '';
+  $('#bVFrames').classList.toggle('hidden', !['first', 'firstlast'].includes(vm));
+  if (vm !== 'ref') { renderVShots(b); return; }
+  const refs = bldRefs(b), clip = refs.find(r => r.role === 'edit') || refs.find(r => r.role === 'continue');
+  $('#bVSumHint').textContent = !clip ? 'Finish the sentence “The target video …”' : clip.role === 'edit' ? 'What is different from the clip, in a sentence.' : 'What happens after the clip ends, in a sentence.';
+  $('#b-vsummary').placeholder = !clip ? 'shows <Subject 1> reading alone in <Subject 2>' : clip.role === 'edit' ? 'the red jacket is now dark green' : 'she opens the door and steps out into the snow';
+  renderVRefs(b); renderVShots(b);
+}
 function updateBldOut() {
-  if (!bldVariant()) return;
   const b = bldState(), txt = assemblePrompt();
-  $('#bOut').textContent = txt || (bldVariant() === 't2i'
+  const vid = bldVideo();
+  $('#bOut').textContent = txt || (vid ? `Your prompt appears here as you fill in the steps. Start with ${bldVariant() === 'ref' ? 'what each reference is for' : 'what happens in Shot 1'}.`
+    : bldVariant() === 't2i'
     ? 'Your prompt appears here as you fill in the steps. Start with the Subject.'
     : 'Your prompt appears here as you fill in the steps. Start by saying what each picture shows.');
   $('#bOut').classList.toggle('muted', !txt);
@@ -986,9 +1368,9 @@ function updateBldOut() {
   $('#bNeg').classList.toggle('hidden', !neg);
   $('#bNeg').textContent = neg ? `Negative prompt: ${neg}` : '';
   const flux2 = compactImage(), words = txt.split(/\s+/).filter(Boolean).length;
-  $('#bCount').textContent = !txt ? '' : !flux2 ? `≈ ${est} of 4096 tokens`
+  $('#bCount').textContent = !txt ? '' : vid ? `${words} words · more detail helps` : !flux2 ? `≈ ${est} of 4096 tokens`
     : `${words} word${words === 1 ? '' : 's'}${bldVariant() !== 't2i' ? '' : mossImage() ? ' · more detail helps; Expand can add it' : ' · 30 to 80 suits most images'}`;
-  $('#bCount').classList.toggle('warn', !flux2 && est > 3500);
+  $('#bCount').classList.toggle('warn', !flux2 && !vid && est > 3500);
   const bud = $('#bBudget');
   if (bud) {
     $('#bBudgetFill').style.width = Math.min(100, est / 4096 * 100) + '%';
@@ -996,9 +1378,13 @@ function updateBldOut() {
     bud.classList.toggle('over', est > 4096);
   }
   const c = bldVariant() === 'edit' && txt ? bldConflict(b) : null;
-  const gap = bldMissingPicture(txt);
-  $('#bWarn').classList.toggle('hidden', !c && !gap);
-  if (gap) $('#bWarn').textContent = `The prompt mentions image ${gap.top}, but ${gap.have === 0 ? 'no pictures are' : gap.have === 1 ? 'only 1 picture is' : `only ${gap.have} pictures are`} added. `
+  const gap = bldMissingPicture(txt), odd = vid && txt ? vidWarning(b, txt) : null;
+  $('#bWarn').classList.toggle('hidden', !c && !gap && !odd);
+  if (vid) {
+    $('#bWarn').textContent = odd || '';
+    const who = new Set([...(bldVariant() === 'ref' ? bldRefs(b).flatMap(r => r.subject || []) : []), ...b.shots.flatMap(s => s.lines.map(l => vidText(l.who)))].filter(Boolean));
+    $('#bWho').innerHTML = [...who].map(w => `<option value="${esc(w)}"></option>`).join('');
+  } else if (gap) $('#bWarn').textContent = `The prompt mentions image ${gap.top}, but ${gap.have === 0 ? 'no pictures are' : gap.have === 1 ? 'only 1 picture is' : `only ${gap.have} pictures are`} added. `
     + (S.mode === 'i2i' ? 'Image to Image takes one picture; use Multi-image for more.' : 'Add the missing picture, or change the prompt.');
   else if (c) $('#bWarn').textContent = `“${c.word}” is ${c.kind}, so it touches the whole picture, `
     + 'but the prompt also asks for the rest to stay unchanged. The model usually does half of each. '
@@ -1011,7 +1397,9 @@ function updateBldOut() {
 function markBSteps(b) {
   const v = bldVariant(), flux2 = bldInstructs();
   const any = xs => xs.some(x => (x || '').trim());
-  const filled = v === 't2i'
+  const filled = bldVideo() ? [...(v === 'ref' ? [bldRefs(b).some(r => r.note.role || vidText(r.note.what)), any([b.summary])] : []),
+      any([b.style]), any(b.shots.map(s => s.what)), any([b.sound]), any([b.music])]
+    : v === 't2i'
     ? [b.type, any([b.subject]), any([b.layout]), (!flux2 && !!b.noText) || (b.texts || []).some(t => (t.text || '').trim()), any([b.light]),
        (!flux2 && any([b.exclude])) || !!b.ratio]
     : [(b.subs || []).some(s => (s.what || '').trim()), any([flux2 ? b.instruction : b.target]), (b.adds || []).some(a => (a.what || '').trim()), any([b.changes]), (b.texts || []).some(t => (t.text || '').trim())];
@@ -1025,7 +1413,9 @@ document.addEventListener('focusin', e => { if (e.target.matches('#bldBody texta
 function renderBTokChips() {
   const row = $('#bTokRow');
   const pics = (S.lists[S.mode] || []).length;
-  const tags = bldVariant() === 'edit' && pics
+  const tags = bldVideo() ? { ref: () => [...new Set(bldRefs(bldState()).filter(r => r.role !== 'none').map(r => r.subject || r.tag))],
+      video: () => ({ first: ['<Picture 1>'], firstlast: ['Picture 1', 'Picture 2'] }[radio('vmode')] || []) }[bldVariant()]()
+    : bldVariant() === 'edit' && pics
     ? [...Array.from({ length: pics }, (_, i) => pictureRef(i + 1)), ...(bldInstructs() ? [] : Array.from({ length: pics }, (_, i) => `<Subject ${i + 1}>`))]
     : [];
   $('#bTokWrap').classList.toggle('hidden', !tags.length);
@@ -1039,7 +1429,7 @@ function renderBTokChips() {
   });
 }
 function insertTag(t) {
-  const el = bLastField && document.contains(bLastField) && bLastField.offsetParent ? bLastField : $(bldInstructs() ? '#b-instruction' : '#b-target');
+  const el = bLastField && document.contains(bLastField) && bLastField.offsetParent ? bLastField : $(bldVideo() ? '#bShots textarea' : bldInstructs() ? '#b-instruction' : '#b-target');
   if (!el) return;
   const i0 = el.selectionStart ?? el.value.length, i1 = el.selectionEnd ?? i0;
   el.value = el.value.slice(0, i0) + t + el.value.slice(i1);
@@ -1049,6 +1439,7 @@ function insertTag(t) {
 }
 /* shared input pipeline for builder fields: state → save → live output */
 function syncBldField(el) {
+  if (el.bld) { bldField(el); return; }
   const b = bldState();
   if (el.id && BLD_TEXT_FIELDS[el.id]) b[BLD_TEXT_FIELDS[el.id]] = el.value;
   else if (el.dataset.add) {
@@ -1087,13 +1478,14 @@ async function bldExample(idx) {
   if (!ex) return;
   if (assemblePrompt().trim()
     && !await confirmDialog('Replace your draft with this example?', 'The steps you filled in are replaced. The prompt box is not touched.', { okLabel: 'Load Example', danger: false })) return;
-  S.bld[S.mode] = Object.assign(bldBlank(bldVariant()), JSON.parse(JSON.stringify(ex)));
+  const copy = JSON.parse(JSON.stringify(ex));
+  S.bld[bldKey()] = bldVideo() ? vidDraft(copy) : Object.assign(bldBlank(bldVariant()), copy);
   saveBld(); renderBuilder();
 }
 async function bldGuide() {
   const kind = bldVariant() === 't2i' ? 't2i' : 'edit', flux2 = flux2Klein4B();
-  const file = mossImage() ? 'prompt-notes-moss.md' : flux2 ? 'prompt-notes-flux2.md' : `prompt-guide-${kind}.md`;
-  const title = mossImage() ? 'MOSS-Image writing notes, based on the authors’ public advice'
+  const file = bldVideo() ? 'prompt-notes-video.md' : mossImage() ? 'prompt-notes-moss.md' : flux2 ? 'prompt-notes-flux2.md' : `prompt-guide-${kind}.md`;
+  const title = bldVideo() ? 'MiniMax H3 video writing notes, based on MiniMax’s public guides' : mossImage() ? 'MOSS-Image writing notes, based on the authors’ public advice'
     : flux2 ? 'FLUX.2 writing notes, based on Black Forest Labs’ public advice'
     : `Official MiniMax H3-Image ${kind === 't2i' ? 'text-to-image' : 'image-edit'} prompt writing guide`;
   try {
@@ -2645,6 +3037,7 @@ function init() {
   S.bld = load('builder', {});
   S.bld.t2i = Object.assign(bldBlank('t2i'), isObj(S.bld.t2i) ? S.bld.t2i : {});
   for (const m of ['i2i', 'multi']) S.bld[m] = Object.assign(bldBlank('edit'), isObj(S.bld[m]) ? S.bld[m] : {});
+  for (const m of ['video', 'ref']) S.bld[m] = vidDraft(S.bld[m]);
   const mode = load('mode', 't2i');
   S.mode = isMode(mode) ? mode : 't2i';
   applyTheme(storedTheme());
@@ -2687,7 +3080,7 @@ function init() {
     if (e.target.id === 'model' || e.target.id === 'profile') return;
     if (e.target.id === 'prompt') S.promptSource = 'raw';
     if (e.target.closest('#builder')) {   // builder fields write straight to state; only the preview refreshes
-      if (e.target.dataset.add) { syncBldField(e.target); return; }
+      if (e.target.bld || e.target.dataset.add) { syncBldField(e.target); return; }
       const key = BLD_TEXT_FIELDS[e.target.id];
       if (key) { bldState()[key] = e.target.value; saveBld(); }
       if (e.target.id === 'b-noText') { bldState().noText = e.target.checked; saveBld(); renderBuilder(); return; }
@@ -2785,12 +3178,19 @@ function init() {
   $('#bClear').onclick = async () => {
     if (assemblePrompt().trim()
       && !await confirmDialog('Clear the builder steps?', 'Your draft for this mode is erased. The prompt box is not touched.', { okLabel: 'Clear steps' })) return;
-    S.bld[S.mode] = bldBlank(bldVariant()); saveBld(); renderBuilder();
+    S.bld[bldKey()] = bldBlank(bldVariant()); saveBld(); renderBuilder();
   };
   $('#bExample').onchange = () => bldExample($('#bExample').value);
   $('#bGuide').onclick = bldGuide;
   $('#bldBtn').onclick = openBuilder;
   $('#bldClose').onclick = closeBuilder;
+  $('#bLangs').innerHTML = VID_LANGS.map(l => `<option value="${l}"></option>`).join('');
+  $('#bAddShot').onclick = () => {
+    const shots = bldState().shots, before = shots.length > 1 ? +shots[shots.length - 1].at || 0 : 0;
+    shots.push(vidShot(Math.round((before + vidSeconds()) * 5) / 10)); saveBld(); renderBuilder();
+    $$('#bShots textarea').pop().focus();
+  };
+  $$('[data-addref]').forEach(btn => btn.onclick = () => $(`[data-list="${btn.dataset.addref}"] .drop`)?.click());
   renderBSugg();
   $('#builder').onclick = e => { if (e.target.id === 'builder') closeBuilder(); };
   $('#go').onclick = generate;
