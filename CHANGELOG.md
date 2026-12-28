@@ -4,6 +4,10 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ## Unreleased
 
+## [v0.5.0-beta.1]: 2026-12-28
+
+Video gets the Prompt Builder, and References runs on the H3 model made for it. This release also closes ways for other web pages to reach SUTDio's local server.
+
 ### Added
 
 - **Expand** runs in the AI-use record: each run of the text model goes in `runs.jsonl` with what it was given and what it wrote. If the text model works for 10 minutes without an answer, Expand stops it and says so, instead of showing "Expanding…" forever.
@@ -22,7 +26,15 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 - Uploads larger than 1 GB are refused with a clear message. Uploads now pass through to ComfyUI as they arrive, so a large video no longer sits in memory first. A ComfyUI request that gets no answer for 5 minutes now fails instead of waiting forever.
 - **References** in Video uses H3's reference model (`ref2va`) and no longer runs on the text and frames model (`fl2va`), which was not made for references. If you do not have it, SUTDio says where to get it. The model menu lists only the files that fit the video type. **↺ Settings** on an older References run switches to the new model and tells you so.
 - Reference clips that are not 24 fps keep their speed. Before, a 30 fps phone clip reached H3 slowed down and out of step with its own sound. Reference videos now need ComfyUI 0.46 or newer.
+- **Models** deletes a file only when it is safe. If SUTDio cannot tell whether ComfyUI is busy, if the file is behind a link, or if two copies of ComfyUI could be in use, it deletes nothing and says why.
+- Setup checks the checksum of model files that are already there, instead of trusting a matching size. The first setup run after this update takes longer, because each file is read once.
 - The run log (`runs.jsonl`) takes only run records: anything else sent to it is refused and not written. On Linux and macOS the log is now readable by its owner only, including a log made by an earlier version.
+
+### Security
+
+- SUTDio's local server refuses requests from other web pages. Before, a site open in the same browser could start or stop ComfyUI, queue work, or add false records to the run log.
+- Text from saved runs or from ComfyUI can no longer run as script inside the app.
+- The desktop window opens only SUTDio's own pages, and each page can use only the desktop features it needs.
 
 ## [v0.4.0-beta.2]: 2026-12-21
 
@@ -153,3 +165,4 @@ Status: **pre-release**.
 [v0.2.0-beta.2]: https://github.com/PyaesoneP/SUTDio/releases/tag/v0.2.0-beta.2
 [v0.3.0-beta.1]: https://github.com/PyaesoneP/SUTDio/releases/tag/v0.3.0-beta.1
 [v0.4.0-beta.2]: https://github.com/PyaesoneP/SUTDio/releases/tag/v0.4.0-beta.2
+[v0.5.0-beta.1]: https://github.com/PyaesoneP/SUTDio/releases/tag/v0.5.0-beta.1
