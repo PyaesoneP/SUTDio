@@ -2447,23 +2447,28 @@ async function refineResult(asset) {
   const what = $('#bSubjects .bwhat'); if (what) what.focus();
 }
 function restore(run) {
-  const r = run.restore;
+  const r = run.restore, form = cleanSnap(r.form), used = form.v.model;
+  // References once ran on the text and frames model. Ask for the same build of the model that fits.
+  if (r.mode === 'video' && typeof used === 'string') form.v = { ...form.v, model: asVideoType(used, form.v['radio:vmode']) };
   persistForm();
   S.mode = r.mode; save('mode', r.mode);
   $$('#tabs button').forEach(b => { const on = b.dataset.mode === r.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   S.sel.clear(); updateBulk();
   fillModeOptions();
-  applySnap(cleanSnap(r.form));
+  applySnap(form);
   // The first pass selects the run's model. Rebuild loader options for that model,
   // then apply the form again so its encoder and VAE are available.
   fillModeOptions();
-  applySnap(cleanSnap(r.form));
+  applySnap(form);
   S.lists = { control: [], regions: [], ...JSON.parse(JSON.stringify(cleanLists(r.lists))) };
   S.guides = Array.isArray(r.guides) ? JSON.parse(JSON.stringify(r.guides.filter(validGuide))) : [];
   S.mossTask = mossTask();   // the run's own settings stand
   setVal('seed', run.seed);
   renderLoras(); changed(); persistForm();
   syncLastModel();
+  if (form.v.model !== used)
+    toast('warn', 'This run used a different model', `It ran on ${used}, which is not made for ${radio('vmode') === 'ref' ? 'References' : 'this video type'}. `
+      + (val('model') ? `${val('model')} is selected instead, so the result will differ.` : 'No model that fits is selected.'));
 }
 function modal(html) {
   rememberFocus();

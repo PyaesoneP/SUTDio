@@ -10,20 +10,31 @@ const FL = "minimax_h3_fl2va_pruned_", REF = "minimax_h3_ref2va_pruned_", INT8 =
 
 // A <select> as the browser treats it: new options pick the first one, and an unknown value picks none.
 class Select {
-  options = []; #v = "";
-  set innerHTML(html) { this.options = [...html.matchAll(/value="([^"]*)"/g)].map((m) => m[1]); this.#v = this.options[0] ?? ""; }
+  tagName = "SELECT"; options = []; #v = "";
+  set innerHTML(html) { this.options = [...html.matchAll(/value="([^"]*)"/g)].map((m) => ({ value: m[1] })); this.#v = this.names[0] ?? ""; }
+  get names() { return this.options.map((o) => o.value); }
   get value() { return this.#v; }
-  set value(v) { this.#v = this.options.includes(v) ? v : ""; }
+  set value(v) { this.#v = this.names.includes(v) ? v : ""; }
 }
 function menu(installed) {
-  const els = {}, el = (id) => (els[id] ??= new Select()), store = {}, S = { mode: "video" }, form = { vmode: "t2v" };
+  const els = {}, el = (id) => (els[id] ??= new Select()), store = {}, form = { vmode: "t2v" }, toasts = [], nothing = () => {};
+  const S = { mode: "video", sel: new Set(), lists: { refVid: [] } };
   const src = between("const isH3VideoModelName", "/* The H3 Studio nodes' own shapes") + between("function fill(", "async function loadInfo")
-    + between("function fillModeOptions", "/* ───────── form snapshots");
-  const env = { S, document: { getElementById: el }, esc: String, val: (id) => el(id).value, radio: () => form.vmode, renderLoras() {},
+    + between("function fillModeOptions", "/* ───────── form snapshots") + between("const shapeOf", "const load = ")
+    + between("function applySnap(s)", "const persistForm") + between("function restore(run)", "function modal(html)");
+  const env = { S, document: { getElementById: el }, esc: String, val: (id) => el(id).value, radio: () => form.vmode, renderLoras: nothing,
+    setVal: (id, v) => { el(id).value = v; }, $$: () => [], toast: (...t) => toasts.push(t.join(" ")),
+    $: (q) => ({ set checked(_) { form.vmode = q.match(/value="(.+)"/)[1]; } }),   // picks a radio button
+    renderLayout: nothing, placeAllSegs: nothing, updateBulk: nothing, changed: nothing, persistForm: nothing, syncLastModel: nothing, mossTask: nothing,
     group: () => "video", DEFAULTS: { video: { sampler: "euler" } }, load: (k, d) => store[k] ?? d, save: (k, v) => { store[k] = v; },
     opts: (node) => (node === "UNETLoader" ? installed : []) };
-  const fillMode = new Function(...Object.keys(env), `${src}; return fillModeOptions;`)(...Object.values(env));
-  return { S, el: el("model"), type(vm) { form.vmode = vm; fillMode(); return el("model").value; } };
+  const page = new Function(...Object.keys(env), `${src}; return { fillModeOptions, restore };`)(...Object.values(env));
+  return { S, el: el("model"), type(vm) { form.vmode = vm; page.fillModeOptions(); return el("model").value; },
+    restore(vm, model) {
+      toasts.length = 0;
+      page.restore({ seed: 1, restore: { mode: "video", form: { v: { "radio:vmode": vm, model } }, lists: {}, guides: [] } });
+      return { type: form.vmode, model: el("model").value, toasts: [...toasts] };
+    } };
 }
 
 test("each video type lists only the checkpoint made for it, and keeps the same build", () => {
@@ -31,9 +42,9 @@ test("each video type lists only the checkpoint made for it, and keeps the same 
   assert.equal(m.type("t2v"), FL + INT8);
   m.el.value = FL + W6;
   assert.equal(m.type("ref"), REF + W6);
-  assert.deepEqual(m.el.options, [REF + INT8, REF + W6]);
+  assert.deepEqual(m.el.names, [REF + INT8, REF + W6]);
   assert.equal(m.type("firstlast"), FL + W6);
-  assert.deepEqual(m.el.options, [FL + INT8, FL + W6]);
+  assert.deepEqual(m.el.names, [FL + INT8, FL + W6]);
   assert.equal(m.S.modelsFor, "firstlast");
 });
 
@@ -47,6 +58,33 @@ test("without the reference checkpoint References lists nothing, and going back 
 test("a file whose name says neither checkpoint is offered for every video type", () => {
   const m = menu(["my_minimax_h3_merge.safetensors"]);
   for (const vm of ["t2v", "first", "firstlast", "ref"]) assert.equal(m.type(vm), "my_minimax_h3_merge.safetensors");
+});
+
+test("restoring a References run made on the text and frames model says which model replaced it", () => {
+  for (const from of ["t2v", "ref"]) {
+    const m = menu([FL + INT8, FL + W6, REF + INT8, REF + W6]);
+    m.type(from);
+    const { type, model, toasts } = m.restore("ref", FL + W6);
+    assert.equal(type, "ref");
+    assert.equal(toasts.length, 1);
+    assert.ok(toasts[0].includes(FL + W6) && toasts[0].includes(`${model} is selected instead`), toasts[0]);
+    assert.equal(model, REF + W6);   // the run's own build, whatever was selected before
+  }
+  const other = menu([FL + W6, REF + INT8]);
+  assert.ok(other.restore("ref", FL + W6).toasts[0].includes(`${REF + INT8} is selected instead`));
+  const none = menu([FL + INT8, FL + W6]);
+  none.type("t2v");
+  const { model, toasts } = none.restore("ref", FL + W6);
+  assert.equal(model, "");
+  assert.match(toasts.join(), /No model that fits is selected/);
+});
+
+test("restoring a run whose model fits its video type brings that model back without a notice", () => {
+  for (const [vm, file] of [["ref", REF + W6], ["first", FL + W6]]) for (const from of ["t2v", "ref"]) {
+    const m = menu([FL + INT8, FL + W6, REF + INT8, REF + W6]);
+    m.type(from);
+    assert.deepEqual(m.restore(vm, file), { type: vm, model: file, toasts: [] });
+  }
 });
 
 test("reference clips are refused before the run on a ComfyUI that cannot join different frame rates", () => {
