@@ -1,5 +1,5 @@
 """Resource limits: uploads stream through capped, the server's own endpoints take small bodies,
-WebSocket frames are bounded, and a ComfyUI that stops answering does not hold a request."""
+WebSocket frames are bounded, a ComfyUI that stops answering does not hold a request, and files can be fetched in parts."""
 import asyncio
 import pathlib
 import sys
@@ -130,3 +130,22 @@ def test_an_answer_that_stalls_midway_ends_cleanly(tmp_path, monkeypatch):
         body = await asyncio.wait_for(fetch(), 10)  # a proxy that waits on a stalled answer fails here, not hangs
         assert body.startswith(b"first part") and b"never sent" not in body
     with_upstream(tmp_path, [("GET", "/view", half)], check)
+
+
+def test_part_of_a_video_says_which_part_it_is(tmp_path):
+    # Browsers ask for videos in parts. Chromium refuses a part without Content-Range, so no video would load.
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(bytes(range(200)))
+
+    async def view(_):
+        return web.FileResponse(clip)  # what ComfyUI answers /view with
+
+    async def check(client):
+        r = await client.get("/comfy/view?filename=clip.mp4&type=output", headers={**AUTH, "Range": "bytes=50-99"})
+        assert r.status == 206
+        assert r.headers["Content-Range"] == "bytes 50-99/200"
+        assert await r.read() == bytes(range(50, 100))
+        whole = await client.get("/comfy/view?filename=clip.mp4&type=output", headers=AUTH)
+        assert whole.status == 200 and whole.headers["Accept-Ranges"] == "bytes" and "Content-Range" not in whole.headers
+        assert await whole.read() == clip.read_bytes()
+    with_upstream(tmp_path, [("GET", "/view", view)], check)
