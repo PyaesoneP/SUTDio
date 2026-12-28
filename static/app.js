@@ -140,7 +140,7 @@ function samplingProfileForProfiles(previousProfile, nextProfile, previousSteps,
 }
 
 const S = {
-  mode: 't2i', info: {}, online: false, runs: [], byId: {}, ws: null, active: null,
+  mode: 't2i', info: {}, comfy: '', online: false, runs: [], byId: {}, ws: null, active: null,
   loras: [], bld: null, promptSource: 'raw', lastModel: null, lastProfile: null,
   mpChosen: false, prevH3Mp: null,
   layout: [], layoutSel: -1, expanded: null, mossTask: null,
@@ -1796,7 +1796,13 @@ function mossErrors() {
    own sound. ComfyUI has no node that only changes the rate, but Concatenate Video brings every clip to
    the rate of the first: put one frame at 24 fps in front, then drop it. That frame is encoded on the
    way, and 4:4:4 lets it have an odd width or height, as GIFs often do. A clip already at 24 fps skips
-   all this, because the switch runs only the side it picks. */
+   all this, because the switch runs only the side it picks.
+   Before 0.46, Concatenate Video stops with an error when the rates differ. The node looks the same in
+   both, so check() goes by ComfyUI's version. */
+const comfyBefore = (major, minor) => {
+  const v = /^v?(\d+)\.(\d+)/.exec(S.comfy);
+  return Boolean(v) && (+v[1] - major || +v[2] - minor) < 0;
+};
 function refFrames(g, video, comps) {
   const lead = g.add('CreateVideo', { images: L(g.add('ImageFromBatch', { image: L(comps, 0), batch_index: 0, length: 1 })), fps: 24, chroma_subsampling: '444' });
   const joined = g.add('ConcatenateVideo', { 'videos.video0': L(lead), 'videos.video1': L(video), codec: 'auto', complete_audio: L(comps, 1) });
@@ -1888,7 +1894,8 @@ function check() {
   if (m === 'video') {
     if ((vm === 'first' || vm === 'firstlast') && !S.lists.first.length) errs.push('Add the first frame.');
     if (vm === 'firstlast' && !S.lists.last.length) errs.push('Add the last frame.');
-    if (vm === 'ref' && S.lists.refVid.length && !S.info.ConcatenateVideo) errs.push('Reference videos need a newer ComfyUI. Update it, then reload this page.');
+    if (vm === 'ref' && S.lists.refVid.length && (!S.info.ConcatenateVideo || comfyBefore(0, 46)))
+      errs.push('Reference videos need ComfyUI 0.46 or newer. Update it, then reload this page.');
     if (!val('avae')) errs.push('No MiniMax H3 audio VAE found.');
     if (S.guides.some(gd => !gd.asset)) errs.push('A keyframe guide has no file; add one or remove the guide.');
   }
@@ -2495,11 +2502,12 @@ async function heartbeat() {
   try {
     const st = await api('system_stats');
     const was = S.online; S.online = true;
+    S.comfy = String(st.system?.comfyui_version || '');
     const d = st.devices?.[0];
     const gpu = d ? d.name.replace(/^cuda:\d+\s*/, '').split(':')[0].trim() : '';
     $('#vram').textContent = d ? `${(d.vram_free / 2 ** 30).toFixed(1)} GB free` : '';
     $('#connText').textContent = 'Connected';
-    $('#statusInfo').innerHTML = [`Connected · version ${esc(st.system?.comfyui_version || 'unknown')}`,
+    $('#statusInfo').innerHTML = [`Connected · version ${esc(S.comfy || 'unknown')}`,
       d && esc(gpu), d && `VRAM ${(d.vram_free / 2 ** 30).toFixed(1)} of ${(d.vram_total / 2 ** 30).toFixed(1)} GB free`]
       .filter(Boolean).map(x => `<span>${x}</span>`).join('');
     $$('[data-act="start"]').forEach(b => b.classList.add('hidden'));

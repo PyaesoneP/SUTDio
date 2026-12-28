@@ -49,6 +49,20 @@ test("a file whose name says neither checkpoint is offered for every video type"
   for (const vm of ["t2v", "first", "firstlast", "ref"]) assert.equal(m.type(vm), "my_minimax_h3_merge.safetensors");
 });
 
+test("reference clips are refused before the run on a ComfyUI that cannot join different frame rates", () => {
+  const src = between("const comfyBefore", "function refFrames(") + between("const noVideoModel", "/* ───────── toasts");
+  const blocked = (comfy, { clips = 1, vm = "ref", info = { ConcatenateVideo: {} } } = {}) => {
+    const S = { mode: "video", comfy, info, guides: [], lists: { refVid: Array(clips).fill({}), first: [{}], last: [{}] } };
+    const errs = new Function("S", "val", "radio", "mossImage", `${src}; return check();`)(S, () => "set", () => vm, () => false);
+    assert.ok(errs.every((e) => /need ComfyUI 0\.46/.test(e)), errs.join());
+    return errs.length > 0;
+  };
+  for (const v of ["0.43.0", "0.44.2", "0.45.6"]) assert.ok(blocked(v), v);
+  for (const v of ["0.46.0", "v0.46.1", "0.49.0", "0.100.0", "1.0.0", ""]) assert.ok(!blocked(v), v);
+  assert.ok(blocked("", { info: {} }), "a ComfyUI without the node");
+  assert.ok(!blocked("0.45.6", { clips: 0 }) && !blocked("0.45.6", { vm: "first" }), "nothing to convert");
+});
+
 test("the message for a missing model names a set the app offers, and its file", () => {
   const msg = (vm, window) => new Function("window", `${between("const noVideoModel", "function check()")}; return noVideoModel;`)(window)(vm);
   for (const [vm, file] of [["ref", REF + W6], ["t2v", FL + W6]]) {
