@@ -14,6 +14,8 @@ ON_WINDOWS = os.name == "nt"
 STUDIO_MARKER = "<title>SUTDio</title>"
 DROP = {"host", "origin", "referer", "content-length", "transfer-encoding", "connection", "upgrade",
         "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "accept-encoding", "x-sutdio-token"}
+# What the page gets back from ComfyUI. A part of a file has to say which part it is, or Chromium will not play the video.
+KEEP = {"content-type", "content-disposition", "cache-control", "accept-ranges", "content-range"}
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 TOKEN_HEADER = "X-SUTDio-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -372,7 +374,7 @@ def make_app(comfy, comfy_dir, log_path, ui_url=None, token=None):
                                             data=body, allow_redirects=False, timeout=timeout) as up:
                 resp = web.StreamResponse(status=up.status)
                 for k, v in up.headers.items():
-                    if k.lower() in ("content-type", "content-disposition", "cache-control"):
+                    if k.lower() in KEEP:
                         resp.headers[k] = v
                 await resp.prepare(request)
                 async for chunk in up.content.iter_chunked(1 << 16):
