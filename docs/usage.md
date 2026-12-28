@@ -141,9 +141,9 @@ References has its own draft, and two steps before the ones above:
    - A sound can be a voice, the background music, the whole soundtrack or a style of music. A clip's own sound gets a card too, unless **Use each reference video's soundtrack** is off.
 2. The video in one sentence.
 
-To edit a clip, set its card to **The clip to edit**, say what must stay the same, and describe the change in step 2 and in the shot. If the video's length or shape differs from the clip's, the card offers to match them.
+To edit a clip, set its card to **The clip to edit**, say what must stay the same, and describe the change in step 2 and in the shot. If the video's length or shape does not suit the clip, the card offers to set them. It picks the longest length H3 can fill from the clip, so a 7 s clip gives 6.58 s.
 
-Everything you want to show gets a `<Subject N>` tag. Put it in each shot where it appears, using the chips in the Preview column. The numbers can change when you add, move or remove a reference, and the builder updates the tags in its steps to match. It does not touch a prompt you already placed in the prompt box, so press **Use Prompt** again. A tag whose reference is gone reads `<Subject ?>`.
+Everything you want to show gets a `<Subject N>` tag. Put it in each shot where it appears, using the chips in the Preview column. The numbers can change when you add, move or remove a reference, and the builder updates the tags in its steps to match. It does not touch a prompt you already placed in the prompt box, so press **Use Prompt** again. If you remove a reference, its tag reads `<Subject ?>` until you change it or take it out. Adding a new reference does not fill it in.
 
 In Video the Preview column warns about shots that start too late or out of order, tags with no reference, and subjects that are in no shot. The format comes from MiniMax's guides: see the [writing notes](prompt-notes-video.md).
 
@@ -182,7 +182,7 @@ Variables:
 - **Reference clip speed**: H3 reads every clip as 24 fps, so SUTDio converts clips at other frame rates first and their speed stays right. Reference videos need ComfyUI 0.46 or newer. Only the first part of a clip is used, up to the duration you set. Converting holds several copies of the clip in RAM for a moment, so cut long 1080p clips down first if memory is short.
 - **Reference image size**: `match` (generation area, faster) or `max` (2048 px, best identity, slower).
 - **Duration**: 0.5–15 s slider; output frame count is `max(5, round(sec × 24))` advanced to `n % 17 === 5` (H3 samples on a 17k+5 frame grid; the trained range is ≈ 5–15 s / 124–362 frames).
-- **Frame rate (output)**: default 24 fps.
+- **Frame rate (output)**: default 24 fps. H3 always makes 24 frames a second, so another value only makes the saved file play faster or slower, and its sound no longer matches the picture. Times in the Prompt Builder follow H3's 24 fps.
 - **Output**: container (auto/mp4/mkv/webm), codec (auto/h264/av1), optional H.264 CRF (blank = auto), bit depth (auto/8/10), colour space (sRGB/HDR/HDR PQ), and a **Include generated audio track** toggle.
 - **Sigma shift**: optional override for video and audio (off by default; the node chain applies its own shift when unchecked).
 

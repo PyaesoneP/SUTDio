@@ -896,6 +896,13 @@ function vidDraft(x) {
     next: { img: objs(next.img), vid: objs(next.vid), aud: objs(next.aud) }, tags: isObj(d.tags) ? d.tags : {} };
 }
 const vidSeconds = () => frameCount(+val('vSec')) / 24;   // what H3 makes: 5 s becomes 124 frames, 5.17 s
+/* H3 always works at 24 fps and is never told the output rate, so the prompt's times stay on that clock.
+   Another output rate only changes how fast the saved file plays, and its sound keeps its own speed. */
+function vidLength() {
+  const fps = +val('vFps') || 24, made = vidSeconds();
+  return fps === 24 ? `The video is ${made.toFixed(2)} s long.` : `The video is ${made.toFixed(2)} s long at H3's 24 fps. Use that clock for the times here. `
+    + `Your output is set to ${fps} fps, so the saved file plays in ${(made * 24 / fps).toFixed(2)} s${val('vAudio') ? ' and its sound will not match the picture' : ''}.`;
+}
 const vidText = x => String(x ?? '').trim().replace(/\s+/g, ' ');
 const vidBare = x => vidText(x).replace(/[.,;:]+$/, '');
 const vidList = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
@@ -965,19 +972,26 @@ function bldRefs(b) {
   S.lists.refAud.forEach(a => add('aud', a, `<Audio ${++audio}>`));
   for (const r of out) r.role = r.note.role || { snd: r.video?.role === 'edit' ? 'track' : 'none', aud: 'voice' }[r.kind] || 'subject';
   const own = out.filter(r => r.role === 'subject');
-  for (const r of out) if (r.role === 'view') { r.of = own.find(o => o.key === r.note.as) || own[0]; if (!r.of) r.role = 'subject'; }
+  // A view whose subject was removed still shows it, so it takes over rather than joining somebody else.
+  for (const r of out) if (r.role === 'view') { r.of = r.note.as ? own.find(o => o.key === r.note.as) : own[0]; if (!r.of) r.role = 'subject'; }
   let n = 0;
   for (const r of out) if (r.role === 'subject' || r.role === 'style') r.subject = `<Subject ${++n}>`;
   for (const r of out) if (r.role === 'view') r.subject = r.of.subject;
   return out;
 }
 /* Adding, moving or removing a reference, or changing what it is for, renumbers the others. Text that names one
-   has to follow, or "<Subject 2> waves" quietly becomes somebody else. A tag whose reference is gone reads <Subject ?>. */
+   has to follow, or "<Subject 2> waves" quietly becomes somebody else. A tag whose reference is gone reads <Subject ?>,
+   unless a new reference took its number in the same step: that is a swap, and the text is meant for the new one. */
 function bldFollowTags(b) {
-  const now = Object.fromEntries(bldRefs(b).map(r => [r.key, [r.tag, r.subject || r.tag]])), to = {};
-  for (const [key, old] of Object.entries(b.tags)) if (Array.isArray(old)) old.forEach((t, i) => { to[t] = now[key]?.[i] ?? String(t).replace(/\d+/, '?'); });
-  const moved = Object.keys(now).some(key => b.tags[key] && String(b.tags[key]) !== String(now[key]));
-  if (moved) for (const k of ['style', 'summary', 'sound', 'music', 'shots', 'notes'])
+  const refs = bldRefs(b), to = {};
+  for (const r of refs) if (r.role === 'view') r.note.as = r.of.key;
+  const now = Object.fromEntries(refs.map(r => [r.key, [r.tag, r.subject || r.tag, r.role === 'view']]));
+  const swapped = Object.keys(now).filter(key => !b.tags[key]).flatMap(key => now[key]);
+  // A subject's own reference decides where its tag goes, then other views of it, then the removed ones.
+  const rank = ([key, old]) => (!now[key] ? 2 : old[2] ? 1 : 0);
+  for (const [key, old] of Object.entries(b.tags).filter(([, old]) => Array.isArray(old)).sort((x, y) => rank(x) - rank(y)))
+    for (const i of [1, 0]) to[old[i]] ??= now[key]?.[i] ?? (swapped.includes(old[i]) ? old[i] : String(old[i]).replace(/\d+/, '?'));
+  if (Object.entries(to).some(([was, tag]) => was !== tag)) for (const k of ['style', 'summary', 'sound', 'music', 'shots', 'notes'])
     b[k] = JSON.parse(JSON.stringify(b[k]).replace(/<(?:Subject|Picture|Video|Audio) \d+>/g, t => to[t] ?? t));
   if (JSON.stringify(b.tags) !== JSON.stringify(now)) { b.tags = now; saveBld(); }
 }
@@ -1002,7 +1016,8 @@ function writeRefPrompt(b) {
       one('camera') && `The camera movement, cuts and pacing follow ${one('camera')}.`,
       track && `${track} is heard from the start of the video to the end.`] });
   const seen = tag => shots.flatMap((s, i) => (s.includes(tag) ? [`[Shot ${i + 1}]`] : []));
-  const added = ids.size || vidText(b.sound) || vidText(b.music);
+  const sounds = refs.filter(r => ['voice', 'music', 'track', 'tune'].includes(r.role));
+  const added = ids.size || vidText(b.sound) || vidText(b.music) || sounds.length > 1;   // more than the reused track
   const write = {
     subject(r, d) {
       defs.push(`${r.subject} is ${refSubject(r, refs)}.`);
@@ -1022,7 +1037,7 @@ function writeRefPrompt(b) {
       kept.push(`${r.tag}: reference - ${bAddRef(who)} follows the voice timbre and delivery of ${r.tag} without copying the original signal.`);
     },
     track(r) {
-      defs.push(r.video ? `${r.tag} is the synchronized audio track of ${r.video.tag} and is reused in the target video.` : `${r.tag} is the complete audio track of the target video.`);
+      defs.push(r.video ? `${r.tag} is the synchronized audio track of ${r.video.tag} and is reused in the target video.` : `${r.tag} is ${added ? 'reused in the audio track' : 'the complete audio track'} of the target video.`);
       kept.push(added ? `${r.tag}: partially_copy - ${r.tag} is reused, with the other sounds described here added to it.` : `${r.tag}: fully_copy - ${r.tag} is reused 1:1 as the target video's complete final audio track.`);
     },
     music(r) { defs.push(`${r.tag} is the background music of the target video.`); kept.push(`${r.tag}: partially_copy - ${r.tag} is reused as the music, with the other sounds of the video added to it.`); },
@@ -1042,7 +1057,7 @@ function writeRefPrompt(b) {
     vidText(b.music) && vidSound(b.music)].filter(Boolean).join(' ');
   return [['subject_definitions', defs], ['summary', [`[${tasks.join(' + ') || 'reference generation'}] ${summary}`]], ['retention_analysis', kept],
     ['detailed_description', [look, ...shots].filter(Boolean)], ['overall_soundscape', [sound || VID_SOUND]],
-    ['non_diegetic_music', [music || (track ? `${track} supplies the whole audio track. No other music is added.` : 'N/A')]]]
+    ['non_diegetic_music', [music || (track ? `${added ? `Any music in ${track} is kept` : `${track} supplies the whole audio track`}. No other music is added.` : 'N/A')]]]
     .filter(([, lines]) => lines.length).map(([name, lines]) => `${name}:\n${lines.join('\n')}`).join('\n\n');
 }
 /* The first thing in a video draft that would confuse the model, or null. */
@@ -1295,11 +1310,14 @@ function renderVShots(b) {
     host.append(card);
   });
 }
-/* An edit only sees as much of the clip as the video is long, and reframes it when the shape differs. */
+/* ComfyUI cuts a clip to the video's length and then down to 17k+5 frames, so the best match is the longest length
+   the clip fills. A longer video would have no source for its last frames. It also reframes a clip of another shape. */
 function vidMatch(a) {
   if (!a.dur || !a.w) return null;
+  let frames = Math.min(362, Math.max(22, Math.round(a.dur * 24)));   // the slider's ends, 0.5 and 15 s
+  while (frames % 17 !== 5) frames--;
   const shape = x => Math.abs(Math.log(x.split(':')[0] / x.split(':')[1] / (a.w / a.h)));
-  return { vSec: String(Math.min(15, Math.max(0.5, Math.round(a.dur * 4) / 4))),
+  return { frames, vSec: String(Math.floor(frames / 6) / 4),   // the slider's step just below; frameCount() rounds it back up
     vAspect: [...$('#vAspect').options].map(o => o.value).filter(x => /^\d+:\d+$/.test(x)).sort((x, y) => shape(x) - shape(y))[0] };
 }
 function renderVRefs(b) {
@@ -1310,7 +1328,7 @@ function renderVRefs(b) {
     const roles = REF_ROLES[r.kind === 'snd' ? 'aud' : r.kind].filter(([k]) => k !== 'view' || others.length);
     const text = (k, label, ph) => `<label>${label}<input type="text" data-k="${k}" placeholder="${esc(ph)}" value="${esc(n[k])}"></label>`;
     const what = { img: 'a young woman with long dark hair and a blue cardigan', vid: 'the walking movement of the man' }[r.kind];
-    const match = r.role === 'edit' && vidMatch(r.asset), differs = match && Object.entries(match).some(([id, v]) => val(id) !== v);
+    const match = r.role === 'edit' && vidMatch(r.asset), differs = match && (frameCount(+val('vSec')) !== match.frames || val('vAspect') !== match.vAspect);
     card.innerHTML = `<div class="bcardhead">${r.kind === 'img' ? `<img class="bthumb" src="${viewUrl(r.asset)}" alt="">` : ''}
         <span class="tag">${esc(r.tag)}</span>${r.subject ? `<span class="tag">${esc(r.subject)}</span>` : ''}
         <span class="muted small bpicname" title="${esc(r.asset.filename)}">${r.video ? `sound of ${esc(r.video.tag)}` : esc(r.asset.filename)}</span></div>
@@ -1324,15 +1342,16 @@ function renderVRefs(b) {
         first: text('what', 'What it shows <small class="muted">optional</small>', 'a woman seated beside a café window'),
         last: text('what', 'What it shows <small class="muted">optional</small>', 'the empty chair beside the window'),
         edit: text('detail', 'What must stay the same', 'the people, their movements, the background and the camera movement')
-          + (differs ? `<p class="bhint">This clip is ${r.asset.dur.toFixed(1)} s and ${r.asset.w}×${r.asset.h}. An edit works best at the same length and shape.
-            <button type="button" class="ghost small bmatch">Set the video to ${esc(match.vSec)} s, ${esc(match.vAspect)}</button></p>` : ''),
+          + (differs ? `<p class="bhint">This clip is ${r.asset.dur.toFixed(1)} s and ${r.asset.w}×${r.asset.h}. An edit works best at the same shape and the longest length H3 can fill from the clip.
+            <button type="button" class="ghost small bmatch">Set the video to ${(match.frames / 24).toFixed(2)} s, ${esc(match.vAspect)}</button></p>` : ''),
         voice: text('who', 'Whose voice', 'the same words as under “Who speaks” in the shot').replace('data-k="who"', 'data-k="who" list="bWho"'),
         tune: text('what', 'What the music is like <small class="muted">optional</small>', 'a slow solo piano'),
       }[r.role] || '')
       + (r.kind === 'snd' && r.role === 'none' ? '<p class="bhint">H3 still hears it. To leave it out fully, untick “Use each reference video’s soundtrack” under References.</p>' : '');
     bldBind(card, n);
+    $('[data-k="role"]', card).addEventListener('input', () => { if (!others.some(o => o.key === n.as)) n.as = ''; });   // its old subject may be gone
     const fit = $('.bmatch', card);
-    if (fit) fit.onclick = () => { Object.entries(match).forEach(([id, v]) => setVal(id, v)); persistForm(); refresh(); $('#bAddShot').focus(); };
+    if (fit) fit.onclick = () => { setVal('vSec', match.vSec); setVal('vAspect', match.vAspect); persistForm(); refresh(); $('#bAddShot').focus(); };
     host.append(card);
   }
   $$('[data-addref]').forEach(btn => btn.classList.toggle('hidden', S.lists[btn.dataset.addref].length >= pictureLimit(btn.dataset.addref)));
@@ -1341,7 +1360,7 @@ function renderVRefs(b) {
 function renderVideoSteps(b) {
   $$('#bldBody .bstep:not(.hidden)').forEach((el, i) => { el.dataset.step = i + 1; $('.num', el).textContent = i + 1; });
   const vm = radio('vmode');
-  $('#bVLen').textContent = `The video is ${vidSeconds().toFixed(2)} s long. Change that under Canvas & Duration.`;
+  $('#bVLen').textContent = `${vidLength()} Change that under Canvas & Duration.`;
   $('#bVFrames').textContent = { first: '<Picture 1> is the first frame. Describe what happens next, not what the picture already shows.',
     firstlast: 'Picture 1 is the first frame and Picture 2 the last. Describe how one becomes the other. One shot works best.' }[vm] || '';
   $('#bVFrames').classList.toggle('hidden', !['first', 'firstlast'].includes(vm));

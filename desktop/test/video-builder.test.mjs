@@ -6,16 +6,17 @@ import fs from "node:fs";
 const app = fs.readFileSync(new URL("../../static/app.js", import.meta.url), "utf8");
 const html = fs.readFileSync(new URL("../../static/index.html", import.meta.url), "utf8");
 const between = (a, b) => app.slice(app.indexOf(a), app.indexOf(b, app.indexOf(a)));
-const source = between("const shapeOf", "const isMode") + between("const BLD_TYPES", "function renderBuilder")
+const source = between("const shapeOf", "const isMode") + between("const BLD_TYPES", "function renderBuilder") + between("function vidMatch", "function renderVRefs")
   + between("function frameCount", "function updateDuration") + between("function staleEnd", "function tagsForMode");
 
 const file = (filename) => ({ filename, type: "input" });
 function builder(vmode, draft = {}, { img = [], vid = [], aud = [], sec = 5, soundtrack = true } = {}) {
-  const form = { vmode, vSec: sec, refVidAudio: soundtrack, prompt: "" };
+  const form = { vmode, vSec: sec, vFps: 24, vAudio: true, refVidAudio: soundtrack, prompt: "" };
   const S = { mode: "video", bld: {}, lists: { refImg: img.map(file), refVid: vid.map(file), refAud: aud.map(file) } };
-  const api = new Function("S", "val", "radio", "save", "flux2Klein4B", "mossImage", "IMG_MODES", `${source}
-    return { assemblePrompt, vidDraft, vidWarning, bldState, bldKey, bldExamples, bldFollowTags, bldRefs, staleEnd, VID_CAMERA };`)(
-    S, (id) => form[id], (name) => form[name], () => {}, () => false, () => false, ["t2i", "i2i", "multi"]);
+  const api = new Function("S", "val", "radio", "save", "flux2Klein4B", "mossImage", "IMG_MODES", "$", `${source}
+    return { assemblePrompt, vidDraft, vidWarning, bldState, bldKey, bldExamples, bldFollowTags, bldRefs, staleEnd, VID_CAMERA, vidMatch, vidLength, frameCount };`)(
+    S, (id) => form[id], (name) => form[name], () => {}, () => false, () => false, ["t2i", "i2i", "multi"],
+    () => ({ options: ["16:9", "9:16", "1:1", "4:3", "3:4", "custom"].map((value) => ({ value })) }));
   S.bld[api.bldKey()] = api.vidDraft(draft);
   const warn = () => api.vidWarning(api.bldState(), api.assemblePrompt());
   return { ...api, S, form, draft: S.bld[api.bldKey()], write: api.assemblePrompt, warn };
@@ -113,6 +114,40 @@ test("editing a clip keeps its own sound unless told otherwise, and says so in e
   assert.doesNotMatch(write("ref", draft, { vid: ["clip.mp4"], soundtrack: false }), /<Audio/);
 });
 
+test("a clip's track is not a full copy when another sound joins it", () => {
+  for (const role of ["voice", "music", "tune", "track"]) {
+    const draft = { summary: "the jacket is now green", next: { vid: [{ role: "edit" }], aud: [{ role }] }, shots: [{ what: "the jacket is green" }] };
+    const text = write("ref", draft, { vid: ["clip.mp4"], aud: ["extra.wav"] });
+    assert.match(text, /\n<Audio 1>: partially_copy - /, role);
+    assert.doesNotMatch(text, /fully_copy|complete final audio track|whole audio track|complete audio track/, role);
+  }
+  const alone = write("ref", { summary: "the jacket is now green", next: { vid: [{ role: "edit" }], aud: [{ role: "none" }] }, shots: [{ what: "the jacket is green" }] }, { vid: ["clip.mp4"], aud: ["extra.wav"] });
+  assert.match(alone, /\n<Audio 1>: fully_copy - /);
+});
+
+test("matching a clip picks the longest length H3 can fill from it", () => {
+  const b = builder("ref"), match = (dur, w = 1920, h = 1080) => b.vidMatch({ dur, w, h });
+  // ComfyUI cuts a clip down to 17k+5 frames, so a longer video would have no source for its last frames.
+  for (const [dur, frames] of [[2.5, 56], [7, 158], [5.17, 124], [124 / 24, 124], [15, 345], [40, 362], [0.5, 22]]) {
+    const m = match(dur);
+    assert.equal(m.frames, frames, `${dur} s`);
+    assert.equal(b.frameCount(+m.vSec), frames, `the slider at ${m.vSec} s`);
+    assert.ok(m.vSec >= 0.5 && m.vSec <= 15 && Number.isInteger(m.vSec * 4), m.vSec);
+  }
+  assert.equal(match(5, 270, 480).vAspect, "9:16");
+  assert.equal(b.vidMatch({ w: 10, h: 10 }), null);
+});
+
+test("times stay on H3's own 24 fps, and another output rate is explained", () => {
+  const b = builder("firstlast", { shots: [{ what: "she stands up" }] });
+  assert.equal(b.vidLength(), "The video is 5.17 s long.");
+  b.form.vFps = 30;
+  assert.match(b.write(), /aligns with the 5\.17-second mark/);
+  assert.match(b.vidLength(), /^The video is 5\.17 s long at H3's 24 fps\. .+ 30 fps, .+ 4\.13 s.+sound/);
+  b.form.vAudio = false;
+  assert.doesNotMatch(b.vidLength(), /sound/);
+});
+
 test("first and last frames, continuing a clip, and styles use their own wording", () => {
   const text = write("ref", { shots: [{ what: "<Subject 1> looks up" }, { at: 2, what: "<Subject 1> leaves" }],
     next: { img: [{ role: "first", what: "a woman by a window" }, { role: "last" }, { what: "the woman" }, { role: "style", what: "loose ink lines" }], vid: [{ role: "camera" }] } },
@@ -145,6 +180,42 @@ test("tags in the text follow their reference when the numbers move", () => {
   b.S.lists.refImg.pop();
   assert.equal(sync(), "<Subject 1> runs to <Subject ?>");
   assert.match(b.warn(), /<Subject \?> .+ gone/);
+});
+
+test("a removed reference leaves <Subject ?>, even when no other number moves", () => {
+  const text = "<Subject 1> hands <Subject 2> to a friend";
+  const b = builder("ref", { shots: [{ what: text }] }, { img: ["her.png", "cup.png"] });
+  const sync = () => { b.bldFollowTags(b.draft); return b.draft.shots[0].what; };
+  assert.equal(sync(), text);
+  b.S.lists.refImg.pop();
+  assert.equal(sync(), "<Subject 1> hands <Subject ?> to a friend");
+  // The next picture also gets number 2, and must not slip into the old text.
+  b.S.lists.refImg.push(file("dog.png"));
+  assert.equal(sync(), "<Subject 1> hands <Subject ?> to a friend");
+  assert.match(b.warn(), /<Subject \?> .+ gone/);
+  // Swapped in one step, the new picture takes over the number on purpose.
+  const swap = builder("ref", { shots: [{ what: text }] }, { img: ["her.png", "cup.png"] });
+  swap.bldFollowTags(swap.draft);
+  swap.S.lists.refImg.splice(1, 1, file("mug.png"));
+  swap.bldFollowTags(swap.draft);
+  assert.equal(swap.draft.shots[0].what, text);
+});
+
+test("another view of a subject can come and go without breaking the subject's tag", () => {
+  const make = () => {
+    const b = builder("ref", { shots: [{ what: "<Subject 1> walks into <Subject 2>" }], next: { img: [{ what: "a woman" }, { role: "view" }, { what: "a café" }] } }, { img: ["her.png", "side.png", "cafe.png"] });
+    b.sync = () => { b.bldFollowTags(b.draft); return b.draft.shots[0].what; };
+    assert.equal(b.sync(), "<Subject 1> walks into <Subject 2>");
+    return b;
+  };
+  const side = make();
+  side.S.lists.refImg.splice(1, 1);
+  assert.equal(side.sync(), "<Subject 1> walks into <Subject 2>");
+  // Without the main picture, the other view still shows her. It must not become a view of the café.
+  const main = make();
+  main.S.lists.refImg.splice(0, 1);
+  assert.equal(main.sync(), "<Subject 1> walks into <Subject 2>");
+  assert.deepEqual(main.bldRefs(main.draft).map((r) => [r.asset.filename, r.role, r.subject]), [["side.png", "subject", "<Subject 1>"], ["cafe.png", "subject", "<Subject 2>"]]);
 });
 
 test("replacing every reference leaves the text alone", () => {
