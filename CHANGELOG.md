@@ -4,6 +4,10 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ## Unreleased
 
+### Fixed
+
+- Switching to **Video** works again when Aspect was left on **source image** in Image to Image or Multi-image. Before, the switch stopped halfway and the last tab's settings stayed on screen.
+
 ## [v0.5.0-beta.1]: 2026-12-28
 
 Video gets the Prompt Builder, and References runs on the H3 model made for it. This release also closes ways for other web pages to reach SUTDio's local server.

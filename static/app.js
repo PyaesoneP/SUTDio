@@ -1519,7 +1519,7 @@ function imgCanvas() {
   if (a === 'custom pixels') return [r32(+val('width')), r32(+val('height'))];
   let ratio = 1;
   if (a === 'source image') {
-    const p = S.mode === 't2i' ? S.lists.control[0] || S.lists.regions[0] : S.lists[S.mode][0];
+    const p = S.mode === 't2i' ? S.lists.control[0] || S.lists.regions[0] : (S.lists[S.mode] || [])[0];   // Video has no list of its own
     if (!p?.w) return null;
     ratio = p.w / p.h;
   } else {
