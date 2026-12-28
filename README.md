@@ -36,7 +36,7 @@ The public page lives in [`site/`](site/) and publishes to [pyaesonep.github.io/
 | MiniMax H3 Image | The default. Detailed pictures up to 16 MP, and edits | 29 to 49 GB | 8 GB of VRAM with 32 GB of RAM, or a 24 GB card |
 | FLUX.2 Klein 4B | Smaller and faster: pictures and edits at about 1 MP | 12.5 GB | 8 GB of VRAM with 16 GB of RAM. 6 GB cards may be slow; 4 GB cards and 8 GB of RAM are experimental |
 | MOSS-Image | Words and layout: posters, notices, infographics | 14.4 GB | Tested on a 12 GB card |
-| MiniMax H3 Video | Video with sound | 37.5 GB | Lightly tested, on a 12 GB card with 32 GB of RAM |
+| MiniMax H3 Video | Video with sound | 37.5 GB, plus 16 GB for References | Lightly tested, on a 12 GB card with 32 GB of RAM |
 
 You need an NVIDIA GPU for the models the app offers. The figures for FLUX.2 on smaller cards come from a simulation on a 12 GB card, not from real 4, 6 or 8 GB hardware: see [`docs/hardware-qa.md`](docs/hardware-qa.md). Weights are never part of this repo or the installer. The desktop app downloads them when you ask, from the official Hugging Face repositories.
 

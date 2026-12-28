@@ -24,5 +24,5 @@ test("Video lists every H3 video checkpoint in the manifest and none of the imag
   const { isH3VideoModelName } = load(() => []);
   const { files } = JSON.parse(fs.readFileSync(new URL("../wizard/models.json", import.meta.url), "utf8"));
   const video = Object.keys(files).filter((n) => files[n].subfolder === "diffusion_models" && isH3VideoModelName(n));
-  assert.deepEqual(video, ["minimax_h3_fl2va_pruned_w6a8.safetensors"]);
+  assert.deepEqual(video, ["minimax_h3_fl2va_pruned_w6a8.safetensors", "minimax_h3_ref2va_pruned_w6a8.safetensors"]);
 });

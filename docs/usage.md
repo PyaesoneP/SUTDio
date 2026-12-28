@@ -153,6 +153,8 @@ Variables:
 
 - **Video mode**: Text to Video / First frame / First + last frame / References.
 - **Reference images**: up to 9, `<Picture N>`; draggable to reorder. **Reference videos**: up to 3, `<Video N>`, 2–15 s each. **Reference audio**: up to 3, `<Audio N>`. Toggle **Use each reference video's soundtrack** to also pass each video's audio as `<Audio N>` input.
+- **Model for References**: H3 has a separate video model for references. Its files have `ref2va` in the name, and the other video types use `fl2va`. The model menu lists only the files that fit the video type, and switches to the same build of the other model when you have it. The desktop app downloads it as **MiniMax H3 Video, References**, which adds 16 GB if you already have MiniMax H3 Video. To do it by hand, put `minimax_h3_ref2va_pruned_w6a8.safetensors` from [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3) in ComfyUI's `models/diffusion_models` folder.
+- **Reference clip speed**: H3 reads every clip as 24 fps, so SUTDio converts clips at other frame rates first and their speed stays right. Reference videos need ComfyUI 0.46 or newer. Only the first part of a clip is used, up to the duration you set. Converting holds several copies of the clip in RAM for a moment, so cut long 1080p clips down first if memory is short.
 - **Reference image size**: `match` (generation area, faster) or `max` (2048 px, best identity, slower).
 - **Duration**: 0.5–15 s slider; output frame count is `max(5, round(sec × 24))` advanced to `n % 17 === 5` (H3 samples on a 17k+5 frame grid; the trained range is ≈ 5–15 s / 124–362 frames).
 - **Frame rate (output)**: default 24 fps.
@@ -174,7 +176,7 @@ Every queued run appears immediately and updates live over the websocket (`execu
 
 An image card's **Refine** action (the wand) is for fixing one thing in a result that is nearly right. It makes the image Picture 1 in Image to Image and opens the Prompt Builder on a follow-up draft: a card set to **Keep, but change**, a Result that starts "is the same image with one change:", and What changes set to keep everything outside the edited area and the framing. Name the part to fix, finish the sentence and generate. Then refine the new result for the next fix. One change per round works better than regenerating with a longer prompt. If you already have an Image to Image draft, it asks before replacing it.
 
-Drag any result image into a drop zone, or paste with Ctrl+V, to use it as an input. On a card: **Send to Edit**, **↺ Settings** (restores mode + every form setting + lists + guides), copy seed.
+Drag any result image into a drop zone, or paste with Ctrl+V, to use it as an input. On a card: **Send to Edit**, **↺ Settings** (restores mode + every form setting + lists + guides; a References run made before that mode had its own model gets the new model, and a notice names both), copy seed.
 
 **Show API JSON** (bottom of the inspector) shows or downloads the exact graph for the current seed. Repeat a run from a script with it.
 

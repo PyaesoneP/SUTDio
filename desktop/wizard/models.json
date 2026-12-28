@@ -62,6 +62,12 @@
       "size": 15983746636,
       "subfolder": "diffusion_models"
     },
+    "minimax_h3_ref2va_pruned_w6a8.safetensors": {
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_ref2va_pruned_w6a8.safetensors",
+      "sha256": "ece96bbbce76670ec782de84acc888fd9d9b210bd2ab97c1957b39896734f9f1",
+      "size": 15983746636,
+      "subfolder": "diffusion_models"
+    },
     "minimax_h3_video_vae_fp16.safetensors": {
       "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_video_vae_fp16.safetensors",
       "sha256": "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522",
@@ -204,6 +210,20 @@
         "minimax_h3_audio_vae_fp32.safetensors"
       ],
       "note": "Video with sound, from a prompt or from first and last frames."
+    },
+    "h3-video-ref-w6a8": {
+      "label": "MiniMax H3 Video, References (w6a8)",
+      "family": "h3",
+      "setup": false,
+      "license": "MiniMax H3 Community License",
+      "licenseUrl": "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE",
+      "files": [
+        "minimax_h3_ref2va_pruned_w6a8.safetensors",
+        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "minimax_h3_video_vae_fp16.safetensors",
+        "minimax_h3_audio_vae_fp32.safetensors"
+      ],
+      "note": "Video that follows your pictures, clips and sounds, for References in Video. Shares everything but its main file with MiniMax H3 Video."
     },
     "moss-image-int8": {
       "label": "MOSS-Image (int8)",

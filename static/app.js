@@ -17,7 +17,7 @@ const NODES = ['H3StudioModels', 'H3StudioEdit', 'H3StudioGenerate', 'H3StudioRe
   'CLIPLoader', 'VAELoader', 'KSamplerSelect', 'BasicScheduler', 'LoraLoaderModelOnly', 'MiniMaxH3ReferenceToVideo', 'KSampler',
   'CFGGuider', 'Flux2Scheduler', 'EmptyFlux2LatentImage', 'CLIPTextEncode', 'ConditioningZeroOut', 'RandomNoise',
   'SamplerCustomAdvanced', 'VAEDecode', 'SkipLayerGuidanceDiTSimple', 'TextEncodeMOSSImageEdit', 'MOSSImageControl',
-  'LoadMoGeModel', 'TextGenerateV2'];
+  'LoadMoGeModel', 'TextGenerateV2', 'ConcatenateVideo'];
 const IMG_CKPT = 'minimax_h3_image_pruned_int8_convrot.safetensors';
 const isFlux2KleinName = name => /(?:^|\/)flux-2-klein-(?:base-)?4b(?:-fp8)?\.safetensors$/i.test(name);
 const isFlux2BaseName = name => /(?:^|\/)flux-2-klein-base-4b(?:-fp8)?\.safetensors$/i.test(name);
@@ -57,6 +57,10 @@ const isProfileFamilyChange = (previousProfile, nextProfile) =>
 const isH3ModelName = name => /h3|fl2va|minimax/i.test(name);
 // The image-only checkpoints cannot make video, so Video never lists them.
 const isH3VideoModelName = name => /h3/i.test(name) && !/h3_image/i.test(name);
+// H3 has two video checkpoints: ref2va for References, fl2va for text and first or last frames.
+// A name that says neither (a renamed or merged file) is offered for both.
+const fitsVideoType = (name, vm) => !(vm === 'ref' ? /fl2v/i : /ref2v/i).test(name);
+const asVideoType = (name, vm) => vm === 'ref' ? name.replace(/fl2v/i, 'ref2v') : name.replace(/ref2v/i, 'fl2v');
 /* The H3 Studio nodes' own shapes. ComfyUI's built-in H3 nodes take a plain width and height and
    list none, and the setup wizard installs only those. */
 const H3_ASPECTS = ['1:1 square', '4:5 portrait', '3:4 portrait', '2:3 portrait', '9:16 portrait',
@@ -136,7 +140,7 @@ function samplingProfileForProfiles(previousProfile, nextProfile, previousSteps,
 }
 
 const S = {
-  mode: 't2i', info: {}, online: false, runs: [], byId: {}, ws: null, active: null,
+  mode: 't2i', info: {}, comfy: '', online: false, runs: [], byId: {}, ws: null, active: null,
   loras: [], bld: null, promptSource: 'raw', lastModel: null, lastProfile: null,
   mpChosen: false, prevH3Mp: null,
   layout: [], layoutSel: -1, expanded: null, mossTask: null,
@@ -244,9 +248,15 @@ function fillModeOptions({ applyDefaults = false } = {}) {
   fill('sampler', samplers, DEFAULTS[group(m)].sampler);
   fill('scheduler', schedulers, 'simple');
   if (m === 'video') {
+    const vm = radio('vmode');
     const unet = opts('UNETLoader', 'unet_name').filter(n => isH3VideoModelName(n) && /minimax/i.test(n));
     const gguf = opts('UnetLoaderGGUF', 'unet_name').filter(isH3VideoModelName);
-    fill('model', [...unet, ...gguf], 'minimax_h3_fl2va_pruned_int8_convrot.safetensors');
+    const models = [...unet, ...gguf].filter(n => fitsVideoType(n, vm));
+    // Changing the video type keeps the same build (w6a8, int8…) of the other checkpoint when it is there.
+    fill('model', models, [val('model') || load('videoModel', ''), 'minimax_h3_fl2va_pruned_int8_convrot.safetensors']
+      .map(n => asVideoType(n, vm)).find(n => models.includes(n)));
+    if (val('model')) save('videoModel', val('model'));
+    S.modelsFor = vm;
     fill('te', opts('CLIPLoader', 'clip_name').filter(n => /minimax|qwen3vl/i.test(n)));
     const vaes = opts('VAELoader', 'vae_name');
     fill('vae', vaes.filter(n => /minimax_h3_video_vae/i.test(n)), 'minimax_h3_video_vae_fp16.safetensors');
@@ -346,6 +356,8 @@ function setMode(m) {
   setVal('sampler', d.sampler); setVal('scheduler', d.scheduler);
   const saved = cleanSnap(load('form.' + m, null));
   applySnap(saved);
+  // The saved video type decides which models are listed, so its model may only be on offer now.
+  if (m === 'video' && S.modelsFor !== radio('vmode')) { fillModeOptions(); applySnap(saved); }
   // First visit to an edit tab with a compact model: keep the source picture's shape, not the last tab's ratio.
   if (!saved && ['i2i', 'multi'].includes(m)) setVal('aspect', 'source image');
   if (m !== 'video' && +val('steps') === d.steps && val('sampler') === d.sampler) {
@@ -391,6 +403,7 @@ function refresh() {
     if (staleFamily || outsideLists) fillModeOptions();
   }
   const m = S.mode, vm = radio('vmode');
+  if (m === 'video' && S.info.UNETLoader && S.modelsFor !== vm) { fillModeOptions(); persistForm(); syncLastModel(); }
   const flux2Image = m !== 'video' && flux2Klein4B(), moss = mossImage();
   if (m !== 'video' && trimForeignLoras()) persistForm();
   // Picture labels and the slot limit depend on the model family.
@@ -1779,6 +1792,24 @@ function mossErrors() {
   return errs;
 }
 
+/* H3 takes every reference clip as 24 fps without looking, so a 30 fps clip would play slow against its
+   own sound. ComfyUI has no node that only changes the rate, but Concatenate Video brings every clip to
+   the rate of the first: put one frame at 24 fps in front, then drop it. That frame is encoded on the
+   way, and 4:4:4 lets it have an odd width or height, as GIFs often do. A clip already at 24 fps skips
+   all this, because the switch runs only the side it picks.
+   Before 0.46, Concatenate Video stops with an error when the rates differ. The node looks the same in
+   both, so check() goes by ComfyUI's version. */
+const comfyBefore = (major, minor) => {
+  const v = /^v?(\d+)\.(\d+)/.exec(S.comfy);
+  return Boolean(v) && (+v[1] - major || +v[2] - minor) < 0;
+};
+function refFrames(g, video, comps) {
+  const lead = g.add('CreateVideo', { images: L(g.add('ImageFromBatch', { image: L(comps, 0), batch_index: 0, length: 1 })), fps: 24, chroma_subsampling: '444' });
+  const joined = g.add('ConcatenateVideo', { 'videos.video0': L(lead), 'videos.video1': L(video), codec: 'auto', complete_audio: L(comps, 1) });
+  const at24 = g.add('ImageFromBatch', { image: L(g.add('GetVideoComponents', { video: L(joined) })), batch_index: 1, length: 4096 });
+  const is24 = g.add('ComfyMathExpression', { expression: 'abs(a - 24) < 0.1', 'values.a': L(comps, 2) });
+  return L(g.add('ComfySwitchNode', { switch: L(is24, 2), on_true: L(comps, 0), on_false: L(at24) }));
+}
 function buildVideo(seed) {
   const g = Graph(), vm = radio('vmode'), name = val('model');
   const W = r32(+val('vWidth')), H = r32(+val('vHeight')), length = frameCount(+val('vSec'));
@@ -1796,8 +1827,8 @@ function buildVideo(seed) {
     const inputs = { clip: L(clip), vae: L(vae), audio_vae: L(avae), prompt: val('prompt'), width: W, height: H, length, ref_image_size: val('refSize') };
     S.lists.refImg.forEach((a, i) => { inputs[`ref_images.ref_image_${i}`] = img(a); });
     S.lists.refVid.forEach((a, i) => {
-      const comps = g.add('GetVideoComponents', { video: L(g.add('LoadVideo', { file: loaderName(a) })) });
-      inputs[`ref_videos.ref_video_${i}`] = L(comps, 0);
+      const video = g.add('LoadVideo', { file: loaderName(a) }), comps = g.add('GetVideoComponents', { video: L(video) });
+      inputs[`ref_videos.ref_video_${i}`] = refFrames(g, video, comps);
       if (val('refVidAudio')) inputs[`ref_video_audios.ref_video_audio_${i}`] = L(comps, 1);
     });
     S.lists.refAud.forEach((a, i) => { inputs[`ref_audios.ref_audio_${i}`] = L(g.add('LoadAudio', { audio: loaderName(a) })); });
@@ -1837,10 +1868,16 @@ function buildVideo(seed) {
 }
 const build = seed => (S.mode === 'video' ? buildVideo(seed) : buildImage(seed));
 
+const noVideoModel = vm => {
+  const ref = vm === 'ref';
+  return (ref ? 'References needs its own H3 video model.' : 'This video type needs the H3 video model for text and frames.')
+    + (window.sutdio?.models ? ` Open Models in the sidebar and download "MiniMax H3 Video${ref ? ', References' : ''} (w6a8)".`
+      : ` Put minimax_h3_${ref ? 'ref2va' : 'fl2va'}_pruned_w6a8.safetensors (16 GB, from Comfy-Org/MiniMax-H3 on Hugging Face) in models/diffusion_models, then reload this page.`);
+};
 function check() {
   const m = S.mode, vm = radio('vmode'), errs = [];
   if (!val('prompt').trim()) errs.push('Write a prompt.');
-  if (!val('model')) errs.push('No supported diffusion model found in ComfyUI.');
+  if (!val('model')) errs.push(m === 'video' ? noVideoModel(vm) : 'No supported diffusion model found in ComfyUI.');
   if (m !== 'video' && modelContradictsProfile())
     errs.push(`The selected checkpoint is not ${PROFILE_LABELS[explicitProfile()]}. Choose its file under Models & LoRAs, or pick another model.`);
   if (m === 'i2i' && !S.lists.i2i.length) errs.push('Add the source image.');
@@ -1857,6 +1894,8 @@ function check() {
   if (m === 'video') {
     if ((vm === 'first' || vm === 'firstlast') && !S.lists.first.length) errs.push('Add the first frame.');
     if (vm === 'firstlast' && !S.lists.last.length) errs.push('Add the last frame.');
+    if (vm === 'ref' && S.lists.refVid.length && (!S.info.ConcatenateVideo || comfyBefore(0, 46)))
+      errs.push('Reference videos need ComfyUI 0.46 or newer. Update it, then reload this page.');
     if (!val('avae')) errs.push('No MiniMax H3 audio VAE found.');
     if (S.guides.some(gd => !gd.asset)) errs.push('A keyframe guide has no file; add one or remove the guide.');
   }
@@ -2408,23 +2447,28 @@ async function refineResult(asset) {
   const what = $('#bSubjects .bwhat'); if (what) what.focus();
 }
 function restore(run) {
-  const r = run.restore;
+  const r = run.restore, form = cleanSnap(r.form), used = form.v.model;
+  // References once ran on the text and frames model. Ask for the same build of the model that fits.
+  if (r.mode === 'video' && typeof used === 'string') form.v = { ...form.v, model: asVideoType(used, form.v['radio:vmode']) };
   persistForm();
   S.mode = r.mode; save('mode', r.mode);
   $$('#tabs button').forEach(b => { const on = b.dataset.mode === r.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   S.sel.clear(); updateBulk();
   fillModeOptions();
-  applySnap(cleanSnap(r.form));
+  applySnap(form);
   // The first pass selects the run's model. Rebuild loader options for that model,
   // then apply the form again so its encoder and VAE are available.
   fillModeOptions();
-  applySnap(cleanSnap(r.form));
+  applySnap(form);
   S.lists = { control: [], regions: [], ...JSON.parse(JSON.stringify(cleanLists(r.lists))) };
   S.guides = Array.isArray(r.guides) ? JSON.parse(JSON.stringify(r.guides.filter(validGuide))) : [];
   S.mossTask = mossTask();   // the run's own settings stand
   setVal('seed', run.seed);
   renderLoras(); changed(); persistForm();
   syncLastModel();
+  if (form.v.model !== used)
+    toast('warn', 'This run used a different model', `It ran on ${used}, which is not made for ${radio('vmode') === 'ref' ? 'References' : 'this video type'}. `
+      + (val('model') ? `${val('model')} is selected instead, so the result will differ.` : 'No model that fits is selected.'));
 }
 function modal(html) {
   rememberFocus();
@@ -2463,11 +2507,12 @@ async function heartbeat() {
   try {
     const st = await api('system_stats');
     const was = S.online; S.online = true;
+    S.comfy = String(st.system?.comfyui_version || '');
     const d = st.devices?.[0];
     const gpu = d ? d.name.replace(/^cuda:\d+\s*/, '').split(':')[0].trim() : '';
     $('#vram').textContent = d ? `${(d.vram_free / 2 ** 30).toFixed(1)} GB free` : '';
     $('#connText').textContent = 'Connected';
-    $('#statusInfo').innerHTML = [`Connected · version ${esc(st.system?.comfyui_version || 'unknown')}`,
+    $('#statusInfo').innerHTML = [`Connected · version ${esc(S.comfy || 'unknown')}`,
       d && esc(gpu), d && `VRAM ${(d.vram_free / 2 ** 30).toFixed(1)} of ${(d.vram_total / 2 ** 30).toFixed(1)} GB free`]
       .filter(Boolean).map(x => `<span>${x}</span>`).join('');
     $$('[data-act="start"]').forEach(b => b.classList.add('hidden'));
