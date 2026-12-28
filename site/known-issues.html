@@ -154,6 +154,23 @@
     </header>
     <div class="card reveal" style="overflow:hidden">
       <article class="issue">
+        <span class="chip fixed">Fixed in v0.5.0-beta.1</span>
+        <h3>Videos could stay blank</h3>
+        <p>SUTDio's server left out a header that Chromium needs to load a video. Chromium is the engine behind
+          the app, Chrome and Edge.</p>
+      </article>
+      <article class="issue">
+        <span class="chip fixed">Fixed in v0.5.0-beta.1</span>
+        <h3>Video references used the wrong model</h3>
+        <p>References now uses the H3 model made for it, a separate 16 GB download under <strong>Models</strong>.
+          Clips also keep their speed.</p>
+      </article>
+      <article class="issue">
+        <span class="chip fixed">Fixed in v0.5.0-beta.1</span>
+        <h3>Stop ComfyUI could stop another program</h3>
+        <p>It stopped whatever was using ComfyUI's port. Now it checks that the program is ComfyUI first.</p>
+      </article>
+      <article class="issue">
         <span class="chip fixed">Fixed in v0.3.0-beta.1</span>
         <h3>The installer is checked by CI, not by hand</h3>
         <p>The Windows job now builds, writes a SHA-256, installs silently, checks the packaged files and launches
