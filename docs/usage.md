@@ -101,7 +101,7 @@ Under Sampling, MOSS-Image also has CFG, a negative prompt and skip-layer guidan
 
 ## Prompt builder
 
-Opens as a sheet from **Prompt Builder** in the composer, on Text to Image and the edit modes. You fill in short numbered steps and it writes a full prompt in the order the official guide asks for. The **Preview** column shows that prompt as you type.
+Opens as a sheet from **Prompt Builder** in the composer, in every mode. You fill in short numbered steps and it writes a full prompt in the order the official guide asks for. The **Preview** column shows that prompt as you type.
 
 Most text steps have phrase chips underneath (for example "a wide shot", "golden-hour sunlight", "watermarks"). Click one to add the phrase to the field; click it again to take it out. A chip is lit while its phrase is in the field, including when you typed it yourself. Each step's number turns into a tick once it is filled, and the sheet's title shows how many steps are done.
 
@@ -122,7 +122,32 @@ Most text steps have phrase chips underneath (for example "a wide shot", "golden
 4. What changes: the finished state, not instructions. The chips use physical wording (light direction and colour, which way new shadows fall, matching grain and sharpness) because a line like "lighting matches the scene" gives the model nothing to act on. If the draft asks for the rest of the picture to stay unchanged while also changing the whole picture (rain, night, a new season, a painting style), the Preview column warns that the model can't do both and suggests naming what stays instead.
 5. Text in the image: optional.
 
-While you edit, the Preview column offers `<Picture N>` and `<Subject N>` chips (`image N` under FLUX.2) that insert the tag where you are typing.
+**Video: Text to Video, First frame, First + last frame**
+
+1. Style (optional): the kind of film, its light and its colours.
+2. Shots: one card per shot. Say what happens, and pick the framing and how the camera moves, how far and how fast. **Add speech** asks who speaks, the exact words, the language and the tone. **Add shot** starts a new shot, with the second at which it begins.
+3. Sounds: places, objects and movement, but not speech. Left empty, the prompt asks for natural sound.
+4. Background music: instruments, speed and volume. Left empty, there is none.
+
+These three types share one draft. For the frame types, the builder writes the opening line that tells H3 where your pictures fall, using the video's real length (5 s becomes 5.17 s). If you change the duration after **Use Prompt** in First + last frame, the hint under the prompt box says the line is out of date.
+
+**Video: References**
+
+References has its own draft, and two steps before the ones above:
+
+1. Your references: one card per picture, clip and sound, asking what it is for.
+   - A picture can be someone or something to show, another view of the same subject, a style, or the first or last frame.
+   - A clip can be something to show, the clip to edit, the clip to continue, or a guide for camera moves and pacing.
+   - A sound can be a voice, the background music, the whole soundtrack or a style of music. A clip's own sound gets a card too, unless **Use each reference video's soundtrack** is off.
+2. The video in one sentence.
+
+To edit a clip, set its card to **The clip to edit**, say what must stay the same, and describe the change in step 2 and in the shot. If the video's length or shape does not suit the clip, the card offers to set them. It picks the longest length H3 can fill from the clip, so a 7 s clip gives 6.58 s.
+
+Everything you want to show gets a `<Subject N>` tag. Put it in each shot where it appears, using the chips in the Preview column. The numbers can change when you add, move or remove a reference, and the builder updates the tags in its steps to match. It does not touch a prompt you already placed in the prompt box, so press **Use Prompt** again. If you remove a reference, its tag reads `<Subject ?>` until you change it or take it out. Adding a new reference does not fill it in.
+
+In Video the Preview column warns about shots that start too late or out of order, tags with no reference, and subjects that are in no shot. The format comes from MiniMax's guides: see the [writing notes](prompt-notes-video.md).
+
+While you edit an image, the Preview column offers `<Picture N>` and `<Subject N>` chips (`image N` under FLUX.2) that insert the tag where you are typing.
 
 **With FLUX.2 Klein**
 
@@ -157,7 +182,7 @@ Variables:
 - **Reference clip speed**: H3 reads every clip as 24 fps, so SUTDio converts clips at other frame rates first and their speed stays right. Reference videos need ComfyUI 0.46 or newer. Only the first part of a clip is used, up to the duration you set. Converting holds several copies of the clip in RAM for a moment, so cut long 1080p clips down first if memory is short.
 - **Reference image size**: `match` (generation area, faster) or `max` (2048 px, best identity, slower).
 - **Duration**: 0.5–15 s slider; output frame count is `max(5, round(sec × 24))` advanced to `n % 17 === 5` (H3 samples on a 17k+5 frame grid; the trained range is ≈ 5–15 s / 124–362 frames).
-- **Frame rate (output)**: default 24 fps.
+- **Frame rate (output)**: default 24 fps. H3 always makes 24 frames a second, so another value only makes the saved file play faster or slower, and its sound no longer matches the picture. Times in the Prompt Builder follow H3's 24 fps.
 - **Output**: container (auto/mp4/mkv/webm), codec (auto/h264/av1), optional H.264 CRF (blank = auto), bit depth (auto/8/10), colour space (sRGB/HDR/HDR PQ), and a **Include generated audio track** toggle.
 - **Sigma shift**: optional override for video and audio (off by default; the node chain applies its own shift when unchecked).
 

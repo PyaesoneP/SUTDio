@@ -183,7 +183,7 @@
           <option value="flux2-base">FLUX.2 Klein 4B base</option>
           <option value="moss">MOSS-Image</option>
         </select></label>
-        <button type="button" class="plain small" id="bldBtn" data-show="t2i i2i multi" aria-controls="builder"><svg class="i"><use href="#i-wand"/></svg>Prompt Builder</button>
+        <button type="button" class="plain small" id="bldBtn" aria-controls="builder"><svg class="i"><use href="#i-wand"/></svg>Prompt Builder</button>
         <button type="button" class="plain small" id="expandBtn" title="Turn a short idea into a detailed prompt, using a language model on this computer"><svg class="i"><use href="#i-text"/></svg><span>Expand</span></button>
         <button type="button" class="plain small hidden" id="undoExpand">Undo</button>
         <span class="cm-hint" id="promptHint"></span>
@@ -458,12 +458,50 @@
           <div id="bTextsEdit"></div>
           <button type="button" class="ghost" data-addtext>Add text</button>
         </section>
+
+        <!-- Video. Numbered by renderVideoSteps, because References has two steps more. -->
+        <section class="bstep" data-bld="ref">
+          <h4><span class="num">1</span> Your references <small>Say what each picture, clip or sound is for.</small></h4>
+          <div id="bRefs"></div>
+          <div class="row">
+            <button type="button" class="ghost" data-addref="refImg">Add pictures…</button>
+            <button type="button" class="ghost" data-addref="refVid">Add videos…</button>
+            <button type="button" class="ghost" data-addref="refAud">Add sounds…</button>
+          </div>
+        </section>
+        <section class="bstep" data-bld="ref">
+          <h4><span class="num">2</span> The video in one sentence <small id="bVSumHint"></small></h4>
+          <textarea id="b-vsummary" rows="2"></textarea>
+        </section>
+        <section class="bstep" data-bld="video ref">
+          <h4><span class="num">1</span> Style <small>Optional. The kind of film, its light and its colours.</small></h4>
+          <input type="text" id="b-vstyle" aria-label="Style" placeholder="pick a few below, or write your own">
+          <div class="presets bsugg" data-for="b-vstyle"></div>
+        </section>
+        <section class="bstep" data-bld="video ref">
+          <h4><span class="num">2</span> Shots <small>What we see and hear, in order. Put words that appear on screen in "quotes".</small></h4>
+          <p class="bwarn bnote hidden" id="bVFrames"></p>
+          <div id="bShots"></div>
+          <button type="button" class="ghost" id="bAddShot">Add shot</button>
+          <p class="bhint" id="bVLen"></p>
+          <datalist id="bWho"></datalist><datalist id="bLangs"></datalist>
+        </section>
+        <section class="bstep" data-bld="video ref">
+          <h4><span class="num">3</span> Sounds <small>Places, objects and movement, but not speech. Left empty, the prompt asks for natural sound.</small></h4>
+          <input type="text" id="b-vsound" aria-label="Sounds" placeholder="steady rain on the awning, quick footsteps in puddles">
+          <div class="presets bsugg" data-for="b-vsound"></div>
+        </section>
+        <section class="bstep" data-bld="video ref">
+          <h4><span class="num">4</span> Background music <small>Instruments, speed and volume. Leave it empty for no music.</small></h4>
+          <input type="text" id="b-vmusic" aria-label="Background music" placeholder="pick a few below, or write your own">
+          <div class="presets bsugg" data-for="b-vmusic"></div>
+        </section>
       </div>
 
       <aside class="bldside">
         <div class="bldout">
           <div class="row between"><b>Preview</b><span class="muted small" id="bCount"></span></div>
-          <div class="budget" id="bBudget" data-family="h3" title="Length against the 4096-token limit (approximate)"><i id="bBudgetFill"></i></div>
+          <div class="budget" id="bBudget" data-family="h3" data-bld="t2i edit" title="Length against the 4096-token limit (approximate)"><i id="bBudgetFill"></i></div>
           <div id="bOut"></div>
           <p class="bhint hidden" id="bNeg"></p>
           <p class="bwarn hidden" id="bWarn" role="status"></p>
@@ -480,7 +518,7 @@
             <button type="button" class="ghost" id="bCopy">Copy</button>
             <button type="button" class="ghost" id="bClear">Clear</button>
           </div>
-          <button type="button" class="plain small bguide" id="bGuide"><svg class="i"><use href="#i-info"/></svg> <span data-family="h3">Official writing guide</span><span data-family="flux2">FLUX.2 writing notes</span><span data-family="moss">MOSS-Image writing notes</span></button>
+          <button type="button" class="plain small bguide" id="bGuide"><svg class="i"><use href="#i-info"/></svg> <span data-family="h3" data-bld="t2i edit">Official writing guide</span><span data-bld="video ref">Video writing notes</span><span data-family="flux2">FLUX.2 writing notes</span><span data-family="moss">MOSS-Image writing notes</span></button>
         </div>
       </aside>
     </div>
