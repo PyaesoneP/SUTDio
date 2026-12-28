@@ -4,6 +4,13 @@ All notable changes to SUTDio are recorded here. This project is pre-release: ta
 
 ## Unreleased
 
+### Fixed
+
+- A run no longer sticks on **waiting** while ComfyUI is already working on it. ComfyUI sometimes reports the start before SUTDio has added the run to its list, and that report was dropped.
+- Generating the same picture again shows the result straight away. ComfyUI can finish a repeat before it answers SUTDio, and the card then stayed **Queued** for good.
+- Reloading the page during a run no longer leaves its card on **Queued**. SUTDio finds the run again within a few seconds.
+- If ComfyUI restarts and loses a run, the card says so instead of waiting forever.
+
 ## [v0.5.0-beta.1]: 2026-12-28
 
 Video gets the Prompt Builder, and References runs on the H3 model made for it. This release also closes ways for other web pages to reach SUTDio's local server.
